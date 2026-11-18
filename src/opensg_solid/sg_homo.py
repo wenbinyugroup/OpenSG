@@ -1886,7 +1886,10 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     if mixed and n_model == 1:
         raise ValueError("mixed element types: the beam (n_model 1) "
                          "KKT route is single-batch; split the mesh or "
-                         "use one element type: %s nodes/elem" % nn)
+                         "use one element type: %s nodes/elem (a 3-D "
+                         "beam SG with mixed elements runs on the solid "
+                         "segment route, `aperiodic: 1` in the header, "
+                         "which takes mixed meshes)" % nn)
     if mixed and solver in ("cg", "stream", "amg", "gamg"):
         raise ValueError("mixed element types need solver='direct' "
                          "(the EBE/Chebyshev CG operators and the amg "

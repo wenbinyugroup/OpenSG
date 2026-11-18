@@ -35,7 +35,7 @@ There is no `dim:` key. The dimension is read from the mesh, differently in the 
 |---|---|---|---|---|
 | 1-D shell SG: cross-section contour | `opensg_shell` | 2-node lines | 1, 3 | `examples/OpenSG_shell/1_get_beam_props_from_shell_cross_section/iea_s10_shell.yaml` |
 | 3-D shell SG: surface unit cell | `opensg_shell` | 3-node triangles and 4-node quads, mixed or not | 3 | `examples/OpenSG_shell/4_get_solid_props_from_shell_3D_SG/schwarz_p_3Dshell.yaml` |
-| 3-D shell segment: tapered or aperiodic piece of a beam | `opensg_shell` | 4-node quads | 1, with `refined: 1` | `examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/BAR_URC_numEl_52_segment_12.yaml` |
+| 3-D shell segment: tapered or aperiodic piece of a beam | `opensg_shell` | 4-node quads | 1, with `refined: 1` and `aperiodic: 1` | `examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/BAR_URC_numEl_52_segment_12.yaml` |
 | 1-D solid SG: laminate through the thickness | `opensg_solid` | lines of 2 to 5 nodes | 2, 3 | `examples/OpenSG-solid/1_get_plate_props_from_1DSG/1dsg.yaml`, generated from `layup_db.yaml` |
 | 2-D solid SG: cross-section or unit cell | `opensg_solid` | 3- and 6-node triangles, 4- and 9-node quads | 1, 2, 3 | `examples/OpenSG-solid/3_get_plate_props_from_2D_SG/RHC_SW_2UC_45.yaml` |
 | 3-D solid SG: unit cell | `opensg_solid` | 4- and 10-node tetrahedra, 8-node hexahedra | 1, 2, 3 | `examples/OpenSG-solid/6_get_solid_props_from_3D_SG/sample_1/Sample_1.sc` |
@@ -154,7 +154,7 @@ serves the beam (`n_model: 1`) and the equivalent solid (`n_model: 3`) of a cros
 | cross-section ring | `n_model: 1` with `refined: 1`, or `n_model: 3`; 2-node lines | 4-node quad of the one-element strip | 6 per node `[w1, w2, w3, om1, om2, om3]`, 24 per element | MITC (mixed interpolation of tensorial components) tying of $\gamma_{23}$ only (`mitc4_g23`) | one Lagrange multiplier per element |
 | classical cross-section | `n_model: 1`, `refined: 0`; 2-node lines | Hermite C1 cubic along the contour arc | value and arc slope of $w_1, w_2, w_3$: 6 per node, 12 per element | none (Kirchhoff-Love wall) | none |
 | 3-D shell SG | `n_model: 3`; 3- and 4-node elements | native 3-node triangle and 4-node quad, assembled as two batches | 6 per node: 18 per triangle, 24 per quad | MITC3 on a triangle, MITC4 on a quad | one Lagrange multiplier per element |
-| segment | `n_model: 1`, `refined: 1`; 4-node elements | 4-node quad | 6 per node, 24 per element | displacement-based (`full`) | one Lagrange multiplier per element |
+| segment | `n_model: 1`, `refined: 1` and `aperiodic: 1`, with 4-node elements | 4-node quad | 6 per node, 24 per element | displacement-based (`full`) | one Lagrange multiplier per element |
 ```
 
 Under span invariance $\gamma_{13}$ is algebraic in the directors and carries no fluctuation gradient, so the ring ties
@@ -195,7 +195,10 @@ two end cross-sections from the topology: a mesh edge used by exactly one quad i
 components of the free-edge graph are the ends. The beam axis is the coordinate direction between the two end
 centroids. Each end is solved as a ring, and its warping is imposed on the segment as Dirichlet data. The route also
 writes each end as a runnable 1-D shell SG, for example `boundary_BAR_URC_numEl_52_segment_12_boundaries_L.yaml` and
-`..._R.yaml` next to the segment yaml. A mesh with fewer than two free-edge loops, or with a triangle, is refused.
+`..._R.yaml` next to the segment yaml. Its nodes and per-element frames are written in ring axes (cross-section
+coordinates first, the beam axis third). Run at the segment's reference, the plain ring loader gives the segment's
+end-ring 6x6 to round-off. The ring command refits the wall transverse-shear stiffness, so its shear and torsion
+terms can differ by a few percent on sandwich walls. A mesh with fewer than two free-edge loops, or with a triangle, is refused.
 
 ```{figure} ../_static/aperiodic_segment_bar_urc.png
 :width: 70%

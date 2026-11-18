@@ -1854,6 +1854,12 @@ def segment_timo_from_3dyaml(seg_yaml, workdir=None, lam_space="elem",
                              return_full=False, ref="oml"):
     """Timoshenko 6x6 of a shell SEGMENT with aperiodic (Dirichlet) ends.
 
+    Calling this function is the opt-in to the boundary-solution segment
+    route: it does not read the yaml header's `aperiodic:` key and always
+    solves with the boundary rings' V0/V1 as Dirichlet data.  The command
+    (opensg_shell.cli, `opensg <yaml>`) requires `aperiodic: 1` and refuses
+    a segment yaml without it before calling this function.
+
     Zeroth order (Euler-Bernoulli):
         Dhh_a V0 = -Dhe_a   with  V0 = V0_ring  on both end sections
         A_EB    = (Dee + V0^T Dhe_a) / L                       (4x4)

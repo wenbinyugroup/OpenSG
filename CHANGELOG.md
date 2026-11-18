@@ -1,5 +1,66 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Periodic 3-D solid beam SG (`msg: solid`, `n_model: 1`, a 3-D mesh, no `aperiodic: 1`). 2.1.1 gave no law: NaN
+  in all 36 terms at `refined: 1` and a singular 4x4 at `refined: 0`, because the beam macro map treated the 3-D
+  SG as a 1-D one (y2 = 0, y3 = the mesh `x` column: the kappa3 row and column were zero), the periodic map tied
+  the mesh `x` faces, and the mass matrix integrated a hex8 as the quad of its first four nodes. The route now
+  uses the solid segment route's axes (mesh `z` = the beam axis x1, mesh `x` = x2, mesh `y` = x3, with the law
+  about the mesh `z` axis per unit length of the period, omega = the `z` span). The second-order Timoshenko
+  blocks are divided by omega like the classical part, and the mass matrix is the volume integral of the period
+  per unit length. A mesh whose end faces `z_min`, `z_max` do not pair node for node (absolute 1e-6, as in a
+  taper or a twist) is refused before the solve with a pointer to `aperiodic: 1`. The elements are hex8, tet4 or
+  tet10, one type per mesh (a mixed mesh is refused with a pointer to `aperiodic: 1`, whose segment route takes
+  it). `opensg <yaml> D` and the API recovery refuse a 3-D beam SG. A prismatic bar gives its 2-D section's law
+  and mass matrix: the evaluation's aluminium bar (0.10 m x 0.04 m, 4 x 2 x 3 hex8) equals its 2-D section and
+  SwiftComp 2.1 on the same periodic 3-D deck to 1e-16 of max|K| (Timoshenko 6x6, Euler-Bernoulli 4x4 and mass
+  matrix: every printed digit). See `docs/user_guide/solid_segment.md`.
+- `opensg sc_to_yaml` on a SwiftComp 3-D beam deck (`--n_model 1`, nSG 3). The nodes are written on the 3-D beam SG
+  axes (`y1 y2 y3` -> mesh `z x y`), with the global frame row in the beam spelling on every element, `refined:`
+  from the deck's submodel line unless `--refine` states it, and no `aperiodic:` key. The trailing value (the
+  period along `y1`) is dropped, with a note only when it differs from the mesh `z` span. A deck whose header is not
+  a beam header, a Vlasov or trapeze submodel, initial curvatures, an oblique section, a nonzero control flag or a
+  commented header is refused before anything is written. The `.msh` writer takes hex8, so every hex8 deck (and
+  `inp_to_yaml`'s hex8 route) now gets its `.msh`. 2.1.1 stopped with `8 nodes unsupported for 3D` after writing
+  the yaml. 2-D beam decks and every plate or solid deck give the same yaml as before.
+- `opensg sc_to_yaml` no longer keeps an existing yaml of a SwiftComp 3-D beam deck when its mesh is not the deck's
+  mesh on the 3-D beam axes, such as the yaml 2.1.1's failed conversion left behind (y1 on mesh `x`): it refuses
+  and asks to delete the yaml and the `.msh`. That yaml would otherwise run along the wrong axis, and it still
+  does when run directly (`opensg <base>.yaml`): delete the yaml of every 3-D beam deck 2.1.1 converted.
+  `--n_model 1` over a plate or solid deck's kept yaml is refused and leaves that yaml untouched.
+- msg-shell 3-D segment (`n_model: 1` on a surface mesh). Without `aperiodic: 1` (key absent, empty, 0 or any
+  other integer) 2.1.1 ran the boundary-solution segment route under a periodic request, with exit 0 and no
+  warning. OpenSG has no periodic shell beam route, so the command now refuses such a yaml before any solve and
+  before any file is written, says which of the three header states it found (no key, a key with no value, a
+  value other than 1) and names the remedy. A non-integer `aperiodic:` value is refused with a message. With
+  `aperiodic: 1` the law is unchanged.
+- Shell segment end rings (`boundary_<stem>_L.yaml`, `_R.yaml`). The frame rows are written in ring axes, with the
+  same permutation as the nodes. 2.1.1 copied them in segment axes, with exit 0. Run through the ring command at
+  the OML against the segment's own end rings, the written rings of example 5's isotropic cylinder (a segment along
+  mesh `x`) gave GA -4.7 %, GJ +5.6 %, EI +11.1 % and a spurious K23 of -6.76e8 N and K56 of 1.40e9 N m^2 (after
+  the fix: 6e-7 of max|K|), and the [45/-45] tube of `tests/unit/fixtures/f4_seg_tube_pm45.yaml` gave GA -6.3 %,
+  GJ +4.0 %, EI +11.1 % and a spurious K23 of -2.54e8 N and K56 of 2.45e8 N m^2 (after: 3.4e-5 of max|K|, the
+  ring command's refit of the wall transverse-shear stiffness). At `--center` the isotropic cylinder's rings were
+  already right, and a segment along mesh `z` was not affected. The boundary rings of example 5's tube segments
+  are regenerated (frame rows only), and the BAR-URC rings come out byte-identical.
+
+### Changed
+
+- Help texts (`opensg --help`, `opensg_solid --help`, `opensg_shell --help`, `opensg sc_to_yaml --help`) and the
+  user guide and manual pages on the header keys, the routes, the SG measure and the converters say the above.
+
+### Known issues
+
+- No recovery for a 3-D solid beam SG, periodic or segment: it is refused. Recover on the 2-D section SG.
+- The shell segment route with the beam axis along mesh `y` gives a wrong law in memory (an isotropic tube with
+  t/R 0.1: GA, GJ and EI about 22 % high at the OML and 0.03 to 0.17 % off at `--center`, and K14 67 % low on a
+  [45/-45] tube) with exit 0. Beam axes along mesh `x` and `z` are right. Not fixed yet.
+- `opensg_shell.helper.msh_to_yaml` with `n_model: 1` writes no `aperiodic:` key (the command refuses its output)
+  and node rows the segment route cannot read, so it does not produce a runnable shell segment yet.
+
 ## 2.2.3 (2026-12-08)
 
 ### Added

@@ -52,6 +52,13 @@
                             in <base>.out.  The end faces z_min / z_max
                             must pair node for node (a taper is refused:
                             use aperiodic: 1).  Homogenization only
+    opensg <shell_seg.yaml> the msg-shell surface segment (`msg: shell`,
+                            `n_model: 1`, 3/4-node elements) needs
+                            `aperiodic: 1` and `refined: 1`: OpenSG has
+                            no periodic shell beam route, so a segment
+                            without `aperiodic: 1` is refused before any
+                            solve (a prismatic beam's periodic law: run
+                            its 1-D cross-section ring)
 
     opensg gen_windio_cs <windio.yaml>
                             every blade station -> VABS-layout .out records
@@ -89,7 +96,9 @@
                             ...) the user adds BY HAND
                             in the emitted yaml header.  An existing
                             <base>.yaml is therefore KEPT (hand edits
-                            win) -- delete it to re-emit
+                            win) -- delete it to re-emit; a 3-D beam
+                            deck's yaml only when it is on the 3-D beam
+                            axes (a 2.1.1 one is refused)
 
     opensg yaml_to_sc <file.yaml> [...]
                             the REVERSE: SG yaml -> SwiftComp <base>.sc.
@@ -393,7 +402,11 @@ def sc_to_yaml(argv):
     explicit --refine disagrees with the kept yaml's own header: an
     explicit flag is an emission request (the msh_to_yaml rule), so
     the yaml is re-emitted.  A stale pair (the .sc is newer) re-emits
-    either way.  Delete the yaml to force a fresh emit.
+    either way.  Delete the yaml to force a fresh emit.  A 3-D beam
+    deck's yaml is kept only when it is the deck's mesh on the 3-D beam
+    SG axes; another (the yaml OpenSG 2.1.1 left in the deck's own axes)
+    is refused with the remedy, and --n_model 1 over a plate or solid
+    deck's yaml is refused without touching it (sc_to_yaml.convert).
 
     In:  argv (list[str]) -- everything after the `sc_to_yaml` keyword:
          .sc paths/globs + --n_model {1,2,3} [--refine {0,1}]
@@ -405,7 +418,8 @@ def sc_to_yaml(argv):
         prog="opensg sc_to_yaml",
         description="SwiftComp .sc -> OpenSG solid SG yaml (+ gmsh "
                     ".msh).  An existing up-to-date <base>.yaml is kept"
-                    " -- hand edits win; delete it to re-emit")
+                    " -- hand edits win; delete it to re-emit (a 3-D beam"
+                    " deck's yaml only when it is on the 3-D beam axes)")
     p.add_argument("sc", metavar="file.sc",
                    help="the SwiftComp .sc to convert")
     p.add_argument("--n_model", "--n-model", dest="n_model", type=int,

@@ -59,8 +59,10 @@ is left in code, so each file runs on its own:
     opensg_shell meshes/seg_iso_hR0.1.yaml
 
 n_model 1 + refined 1 on a SURFACE mesh is the segment route (the mesh, not
-a key, picks the engine); `aperiodic: 1` records that this SG is closed by
-the two boundary rings' V0/V1 Dirichlet data instead of axial periodicity.
+a key, picks the engine); the command requires `aperiodic: 1` (a segment
+without it is refused before any solve: OpenSG has no periodic shell beam
+route), the key saying that this SG is closed by the two boundary rings'
+V0/V1 Dirichlet data instead of axial periodicity.
 """
 
 import os

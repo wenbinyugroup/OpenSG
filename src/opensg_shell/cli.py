@@ -667,8 +667,12 @@ def main(argv=None):
             " beam, run its 1-D cross-section ring\n(2-node line elements)"
             " instead."
             % (os.path.basename(path),
-               "no `aperiodic:` key" if _ap_raw is None
-               else "`aperiodic: %s`" % (_ap_raw,),
+               # three header states: key absent, key present with no value
+               # (`aperiodic:` = yaml null), key with a value other than 1
+               "no `aperiodic:` key" if "aperiodic" not in hdr
+               else ("an `aperiodic:` key with no value (read as null)"
+                     if _ap_raw is None
+                     else "`aperiodic: %s`" % (_ap_raw,)),
                "" if refined else "  and  refined: 1"))
 
     if want_mesh:

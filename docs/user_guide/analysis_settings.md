@@ -31,7 +31,7 @@ the SG measure $\omega$ is measured from the mesh unless `omega:` declares it.
 | `analysis` | `H` \| `D` | Homogenization or dehomogenization, when the switch is carried in the file. The command-line token wins. | `H` |
 | `epsilon_bar` | 6 floats | The macro state a `D` run recovers from: `[e11 e22 2e12 k11 k22 2k12]` (plate, solid) or `[ext sh2 sh3 twist bend2 bend3]` (beam). A `<base>.ff` file next to the yaml supersedes it. | none |
 | `omega` | float | Optional user SG measure, overriding the measured one. Solid: 3-D solid macro model only. Shell: the `n_model: 3` routes. | measured from the mesh |
-| `aperiodic` | `1` | Optional, only for an SG that is not periodic: zero fluctuation on every node of the bounding-box faces instead of the periodic tie. Omit the key for a periodic SG. Shell: the `n_model: 3` 3-D shell SG. | periodic |
+| `aperiodic` | `1` | Optional, only for an SG that is not periodic: zero fluctuation on every node of the bounding-box faces instead of the periodic tie. Omit the key for a periodic SG. Solid, `n_model: 1` on a 3-D mesh: `aperiodic: 1` selects the segment route ({doc}`solid_segment`), and without it the mesh is one period of a periodic 3-D beam SG. Shell: the `n_model: 3` 3-D shell SG (optional), and REQUIRED for the `n_model: 1` surface segment, which is boundary-solution only (OpenSG has no periodic shell beam route, so the command refuses a segment without `aperiodic: 1`). | periodic |
 | `junction` | `off` \| `flag` \| `exclude` | Shell, `D` only: the junction-aware recovery tier (see {doc}`recovery`). | `flag` |
 | `junction_bl` | float | Shell, `D` only: the junction boundary-layer radius, in units of the thickest wall there. | `1.0` |
 | `junction_ang` | float, deg | Shell, `D` only: the tangent-grouping tolerance of the junction detector, between 0 and 90. | `1.0` |
@@ -94,17 +94,18 @@ combination and the file the homogenization writes; the file layout is described
 |---|---|---|---|---|---|
 | shell | 1 | 0 | contour (2-node lines) | Euler-Bernoulli beam $4\times4$, `[eps11 kappa1 kappa2 kappa3]` | `<base>_EB.out` |
 | shell | 1 | 1 | contour (2-node lines) | Timoshenko beam $6\times6$, `[eps11 gam12 gam13 kappa1 kappa2 kappa3]` | `<base>_Timo.out`, `<base>_ABDG.out` |
-| shell | 1 | 1 | surface segment (4-node quads) | Timoshenko beam $6\times6$ of a tapered or aperiodic segment | `<base>_Timo.out` |
+| shell | 1, `aperiodic: 1` | 1 | surface segment (4-node quads) | Timoshenko beam $6\times6$ of a tapered or aperiodic segment | `<base>_Timo.out` |
 | shell | 3 | ignored | contour (2-node lines) | Cauchy continuum $6\times6$, `[11 22 33 23 13 12]` | `<base>_C3D.out`, `<base>_ABDG.out` |
 | shell | 3 | ignored | surface (3-node triangles, 4-node quads) | Cauchy continuum $6\times6$, `[11 22 33 23 13 12]` | `<base>_C3D.out`, `<base>_ABDG.out` |
-| solid | 1 | 0 / 1 | 2-D or 3-D SG | Euler-Bernoulli beam $4\times4$ / Timoshenko beam $6\times6$ | `<base>.out` |
+| solid | 1 | 0 / 1 | 2-D or 3-D SG. A 3-D SG is one period along mesh $z$ (mesh $z$ = $x_1$, mesh $x$ = $x_2$, mesh $y$ = $x_3$, the segment route's axes), and its $z$ end faces must pair, see {ref}`sec-ug-periodic-beam-sg3d` | Euler-Bernoulli beam $4\times4$ / Timoshenko beam $6\times6$, and the mass matrix when a material has a density | `<base>.out` |
 | solid | 1, `aperiodic: 1` | 0 / 1 | 3-D segment (hex8, tet4, mixed, tet10) | Euler-Bernoulli beam $4\times4$ / Timoshenko beam $6\times6$ and the mass matrix of a prismatic or tapered segment, see {doc}`solid_segment` | `<base>.out`, `<base>_ends.out` |
 | solid | 2 | 0 / 1 | 1-D, 2-D or 3-D SG | classical plate $6\times6$ `[N11 N22 N12 M11 M22 M12]` / Reissner-Mindlin $8\times8$ `[N11 N22 N12 M11 M22 M12 Q1 Q2]` | `<base>.out` |
 | solid | 3 | ignored | 1-D, 2-D or 3-D SG | Cauchy continuum $6\times6$ and the engineering constants | `<base>.out` |
 ```
 
 `<base>_ABDG.out` is the wall plate law of every section, the halfway point of the two-step shell reduction. The
-segment route returns the Timoshenko $6\times6$ only, so a shell segment needs `refined: 1`. The solid segment route
+segment route returns the Timoshenko $6\times6$ only, so a shell segment needs `refined: 1`, and it needs
+`aperiodic: 1`, because OpenSG has no periodic shell beam route. The solid segment route
 ({doc}`solid_segment`) takes a 3-D solid mesh of a beam segment with `n_model: 1` and `aperiodic: 1`, and writes each
 end section's $6\times6$ to `<base>_ends.out`. A dehomogenization (`D`)
 is available for the shell cross-section ring with `n_model: 1` and `refined: 1`, and for the solid engine; see
@@ -140,8 +141,12 @@ Schwarz-P shell SG of {doc}`../examples/shell_solid_3d_tpms` shows in {numref}`t
 :::{tip}
 Use the periodic default for any property reported as the effective stiffness of a unit cell, and for every
 comparison with a SwiftComp `.K`. Use `aperiodic: 1` when the SG is not periodic: blade segments, cut-outs, one-off
-cells. A shell segment (`n_model: 1` on a surface mesh) is aperiodic by construction, because its two end
-cross-sections carry their own warping as Dirichlet data; there the key only documents the case.
+cells. A shell segment (`n_model: 1` on a surface mesh) has only the boundary-solution route, in which its two end
+cross-sections carry their own warping as Dirichlet data, and OpenSG has no periodic shell beam route. Its header
+must therefore carry `aperiodic: 1`: the command refuses a shell segment without the key, or with `aperiodic: 0`,
+before any solve and before any file is written. A solid beam mesh (`n_model: 1` on a 3-D mesh) has both routes:
+`aperiodic: 1` runs the solid segment route, and without the key the mesh is one period of a periodic 3-D beam SG
+({ref}`sec-ug-periodic-beam-sg3d`).
 :::
 
 Periodicity ties whatever cell it is given, so the cell must be a genuine unit cell. A wall lying on the cell boundary
@@ -160,8 +165,8 @@ resolve. It is measured from the mesh:
 - a plate: the in-plane span of the SG (a length for a 2-D SG, an area for a 3-D SG), for example `omega 35.248001`
   on the banner of `examples/OpenSG-solid/3_get_plate_props_from_2D_SG/RHC_SW_2UC_45.out`; a 1-D plate SG has
   $\omega = 1$;
-- a beam from a 2-D SG: 1, the cross-section itself being the measure; from a 3-D SG: the span of the first SG
-  coordinate;
+- a beam from a 2-D SG: 1, the cross-section itself being the measure, and from a 3-D SG the mesh $z$ span, the
+  period along the beam axis;
 - a shell cross-section homogenized to a 3-D solid: the area of the node bounding box, not the convex hull of the
   contour;
 - a 3-D shell SG homogenized to a 3-D solid: the volume of the node bounding box.

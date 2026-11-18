@@ -128,11 +128,27 @@ integrated a hex8 as the quad of its first four nodes.
 
 ## Checks
 
-The periodic 3-D beam SG is tested in `tests/unit/test_beam_sg3d_periodic.py`: a prismatic hex8 or tet4 bar equals its
-2-D section and the segment route to $10^{-15}$ of the largest entry (law and mass), also with two materials across
-the section, an off-origin section and rotated frame rows; a tet10 bar differs from its tri6 section by
-$3\times10^{-5}$; the aluminium bar of the knowledge base equals SwiftComp 2.1 on the same periodic 3-D deck to every
-printed digit; a taper is refused before the solve.
+The periodic 3-D beam SG is tested in `tests/unit/test_beam_sg3d_periodic.py`, with a gate of $10^{-8}$ of the
+largest entry against the 2-D section and the segment route. The levels measured on the test meshes:
+
+- A prismatic hex8 or tet4 bar of one material equals its 2-D section and the segment route to between $10^{-16}$
+  and $2\times10^{-15}$ of the largest entry (law and mass), and so do the tests with two isotropic materials across
+  the section, an off-origin section and orthotropic frame rows turned 30 degrees about $x_3$.
+- The levels grow with the contrast and the frames: on a bar of an orthotropic and an isotropic material, the
+  orthotropic half under a general frame row (turned about all three axes), with the section off the origin, an
+  independent check measured the Timoshenko $6\times6$ at $7.6\times10^{-13}$ of the largest entry from its 2-D
+  section and $1.1\times10^{-12}$ from the segment route, the Euler-Bernoulli $4\times4$ at $2.4\times10^{-15}$ and
+  $1.3\times10^{-15}$, the mass at $6\times10^{-16}$.
+- A tet10 bar differs from its tri6 section by $3\times10^{-5}$ (the discretization: the 3-D quadratic space holds
+  warping the tri6 section does not).
+- The aluminium bar of the knowledge base equals SwiftComp 2.1 on the same periodic 3-D deck to every printed digit.
+- A taper is refused before the solve.
+
+A section that varies along $z$ converges slowly in bending with linear hex8 elements: with two layers of
+$\nu = 0$ materials ($E$ = 70 and 210 GPa) in one period, $EI_2$ came out $+24\,\%$ above $I$ times the harmonic mean
+of $E$ at 2 elements per period and $+1.5\,\%$ at 16 ($EI_3$ $+10\,\%$ and $+0.26\,\%$, with $EA$ and the mass exact
+at every level), so mesh each layer with several elements along $z$. Quadratic tet10 elements, which hold a quadratic
+deflection inside one element, should also help (not measured on a layered bar).
 
 The segment route is tested in `tests/unit/test_solid_segment.py` on small generated segments.
 

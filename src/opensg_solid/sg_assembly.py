@@ -49,7 +49,7 @@ core, resolved by opensg_solid/__init__ via $FE_JAX_CORE.
 #                       Ge: columns 0, 1 of a 2-D SG (nodes [y2 y3 0]),
 #                       columns 1, 2 of a 3-D SG in the solver order
 #                       (x1, x2, x3) (column 0 = the beam axis)
-#   dehomo_data        {dphi_dx (E,Q,N,d), Ge (E,Q,6,H), dV_q (E,Q)}
+#   dehomo_data         {dphi_dx (E,Q,N,d), Ge (E,Q,6,H), dV_q (E,Q)}
 #   Psi, Dc             (N_primal, 4) rigid-body kernel + constraint matrix
 #   C_ett, C_assembled  build_lagrange_constraint_matrix element/global rows
 #   aug_row/col/data    COO streams of the augmented KKT matrix

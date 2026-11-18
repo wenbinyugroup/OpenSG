@@ -554,7 +554,11 @@ key & values & meaning \\
   & a user SG measure, overriding the one measured from the mesh \\
 \texttt{aperiodic} & \texttt{1}
   & zero fluctuation on every bounding-box-face node instead of periodicity;
-    omit the key for the periodic default \\
+    omit the key for the periodic default.  msg-shell: optional for the
+    \texttt{n\_model: 3} 3-D shell SG, and required for the
+    \texttt{n\_model: 1} surface segment, which is boundary-solution only
+    (OpenSG has no periodic shell beam route, so the command refuses a segment
+    without \texttt{aperiodic: 1}) \\
 \texttt{junction} & \texttt{off} $|$ \texttt{flag} $|$ \texttt{exclude}
   & msg-shell \texttt{D} only: the junction-aware recovery tier \\
 \texttt{junction\_bl} & float

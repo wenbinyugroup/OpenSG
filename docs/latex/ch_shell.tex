@@ -1447,7 +1447,10 @@ beam axis. A \textbf{tapered} segment has no such periodicity, because its two e
 cross-sections differ. \texttt{opensg\_shell.sg\_homo.segment\_timo\_from\_3dyaml}
 handles this by replacing the axial periodic condition with Dirichlet data taken
 from the two ends. The input is no longer a 1-D ring but a genuine 3-D surface
-mesh of a slice of the beam.
+mesh of a slice of the beam. The header must carry \texttt{aperiodic: 1}
+(and \texttt{refined: 1}): OpenSG has no periodic shell beam route, and the
+command refuses a surface-mesh beam SG without the key, or with
+\texttt{aperiodic: 0}, before any solve and before any file is written.
 
 \captree{
   \node[inputnode] (y) {3-D shell segment yaml\\ \texttt{meshes/seg\_iso\_hR0.1.yaml} or\\ \texttt{BAR\_URC\_numEl\_52\_segment\_12.yaml}\\ quads, sections, materials};

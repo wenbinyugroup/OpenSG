@@ -33,26 +33,31 @@ usage: opensg sc_to_yaml [-h] --n_model {1,2,3} [--refine {0,1}] file.sc
 |---|---|---|
 | `file.sc` | the SwiftComp `.sc` to convert | required |
 | `--n_model {1,2,3}` | the `n_model:` header key: 1 beam, 2 plate, 3 solid | required |
-| `--refine {0,1}` (also `--refined`) | the `refined:` header key: 0 classical, 1 shear-refined | 0 |
+| `--refine {0,1}` (also `--refined`) | the `refined:` header key: 0 classical, 1 shear-refined | the deck's submodel line for a 3-D beam deck, else 0 |
 
 The converter writes `<base>.yaml` (the canonical solid dialect of {doc}`materials_and_layups`)
 and `<base>.msh`, a gmsh 2.2 mesh with the material id as physical and elementary tag. An
 existing, up-to-date `<base>.yaml` is kept, because hand edits win: every other header key
 (`omega:` and the rest) is added by hand after the conversion. Delete the yaml to re-emit it. An
 explicit `--refine` that disagrees with the kept header re-emits it, and so does a `.sc` newer
-than the yaml.
+than the yaml. A 3-D beam deck's yaml is kept only when it is the deck's mesh on the 3-D beam SG
+axes (the nodes as mesh (z, x, y), one frame row per element). The yaml that OpenSG 2.1.1 left for
+such a deck (the deck's own axes, no frame rows) is refused with the remedy: delete `<base>.yaml`
+and `<base>.msh` and convert again. Run directly, `opensg <base>.yaml`, that old yaml would run
+along the wrong axis, so delete it. `--n_model 1` over a plate or solid deck's kept yaml is refused
+and leaves the yaml as it is.
 
 The reader expects this anatomy:
 
 % source: docs/input_format.md (the SwiftComp .sc input); src/opensg_solid/io/sc_to_yaml.py
 | block | content |
 |---|---|
-| model header | 1 to 3 short lines (submodel flags and similar) |
+| model header | 1 to 3 short lines (submodel flags and similar), and 4 lines in a beam deck: submodel, `k11 k12 k13`, `cos11 cos21`, `analysis elem_flag trans_flag temp_flag` |
 | size line | `dim  n_nodes  n_elems  n_mats` followed by further integers; the first line holding at least five integers |
 | node records | `n_nodes` lines of `id  x [y [z]]` |
 | element records | `n_elems` lines of `id  mat_id  conn`, the connectivity zero-padded to a fixed slot count; the padding zeros are not nodes |
 | material blocks | per material a header `mat_id  mat_type  n`, an auxiliary line such as `0 0`, then the properties: type 0 is `E  nu`, type 1 is `E1 E2 E3 / G12 G13 G23 / v12 v13 v23`, type 2 the 21 upper-triangular constants of the $6\times6$ over six lines |
-| trailing line | the SG measure $\omega$ (volume or thickness normalization), kept for the cross-check below |
+| trailing line | the SG measure $\omega$ (volume or thickness normalization, or the period length along $y_1$ for a 3-D beam deck), kept for the cross-check below |
 
 The trailing value is not written as a header key, because OpenSG measures $\omega$ from the mesh,
 and the two agree for a correct conversion: the `RHC_SW_2UC_45` run prints
@@ -61,6 +66,24 @@ the mesh and the `.sc` header describe the same cell.
 The one exception is a 3-D SG homogenized to a 3-D solid (`n_model: 3`): there the value is
 written as `omega:` when it differs from the node bounding-box volume by more than $10^{-6}$
 relative, and dropped otherwise, with a printed note when it disagrees with the measurement.
+
+A beam deck with a 3-D SG (`--n_model 1` on a deck whose size line starts with 3) is written in the
+axes of OpenSG's 3-D beam SG ({ref}`sec-ug-periodic-beam-sg3d`): SwiftComp's beam axis $y_1$
+becomes mesh $z$, $y_2$ mesh $x$ and $y_3$ mesh $y$, so node `id y1 y2 y3` is written as
+`[y2, y3, y1]`. This is the cyclic permutation the 2-D beam decks already follow ($y_2$ to $x$,
+$y_3$ to $y$), and it keeps the orientation of every hex8, tet4 and tet10 element. Every element
+gets the global frame row `[0,0,1, 1,0,0, 0,1,0]` under `orientation:` (material axes 1, 2, 3
+along $y_1$, $y_2$, $y_3$, as in SwiftComp). The header is `n_model: 1`, `refined:` from the
+deck's submodel line (0 classical, 1 Timoshenko) unless `--refine` states it, and no `aperiodic:`
+key, because a SwiftComp beam SG is periodic along $y_1$. The trailing value is the period length
+along $y_1$, the same quantity OpenSG measures from the mesh ($\omega$ = the mesh $z$ span), so it
+is dropped, and a note is printed only when it differs from that span by more than $10^{-6}$
+relative. The converter refuses, before it writes anything, a deck whose header is not a beam
+header (a plate or solid deck given `--n_model 1`), a Vlasov (2) or trapeze (3) submodel, initial
+curvatures, an oblique section, a nonzero control flag (a `trans_flag 1` frame block or thermal
+data) and comment text in the header. 2-D beam decks and every plate or solid deck convert to the
+same yaml as before. A hex8 deck of any kind now also gets its `.msh` (up to 2.1.1 the writer
+stopped with `8 nodes unsupported for 3D` after the yaml was written).
 
 In `examples/OpenSG-solid/3_get_plate_props_from_2D_SG/RHC_SW_2UC_45.sc` the size line is
 `2 4251 6640 3 0 0` (a 2-D SG with 4251 nodes, 6640 elements and 3 materials) and the file ends
@@ -304,7 +327,11 @@ Each facet gets $e_3$ = the facet normal, $e_2$ = its first edge and $e_1 = e_2 
 `layup_<k>` element set is written per gmsh physical tag. Only 3-node triangles (gmsh type 2) and
 4-node quads (type 3) are accepted; the 0-D and 1-D entities that gmsh writes for physical points
 and curves are skipped, and any other element type is an error. The `sections:` and `materials:`
-blocks are written first, above the mesh, because they are the part you edit.
+blocks are written first, above the mesh, because they are the part you edit. The header carries
+`n_model` (default 3) and `refined` (default 0). A surface written with `n_model=1` does not yet
+run as a beam segment. The command requires `aperiodic: 1` for a segment, because OpenSG has no
+periodic shell beam route, and the converter does not write that key. The segment route, which
+also needs `refined=1`, cannot read the node rows the converter writes.
 
 The blade sub-commands `gen_windio_cs`, `windio_st` and `pynumad` are listed in
 {doc}`../getting_started/running` and walked through in {doc}`../examples/blade_windio_pipeline`

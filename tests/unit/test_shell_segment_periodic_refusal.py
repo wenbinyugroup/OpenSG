@@ -7,7 +7,7 @@ boundary-solution law -- the same digits as `aperiodic: 1` -- under a
 `_Timo.out` header that says "tapered/aperiodic segment", with no refusal or
 warning.  Now:
 
-  (1) no key / `aperiodic: 0` -> SystemExit naming the cause and the remedy
+  (1) no key / `aperiodic: 0` / `aperiodic:` with no value -> SystemExit naming the cause and the remedy
       (`aperiodic: 1`), before any solve and before any file is written
       (not the --mesh picture, not the boundary yamls, not the .out);
   (2) `aperiodic: 1` -> the law is unchanged: the `_Timo.out` stiffness equals
@@ -85,6 +85,9 @@ def _stiffness(out_path):
 @pytest.mark.parametrize("line,shown", [
     (None, "no `aperiodic:` key"),
     ("aperiodic: 0", "`aperiodic: 0`"),
+    # the key present with no value: yaml null, refused like an absent key,
+    # and the message says the key has no value
+    ("aperiodic:", "an `aperiodic:` key with no value"),
 ])
 def test_periodic_shell_segment_is_refused(tmp_path, line, shown, engine):
     """A periodic request on a 3-D shell beam SG is refused before anything
