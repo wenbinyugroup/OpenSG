@@ -78,8 +78,14 @@
                             SwiftComp .sc -> <base>.yaml + <base>.msh (the
                             solid-dialect SG yaml opensg_solid reads).
                             --refine {0,1} writes the `refined:` header
-                            (an explicit flag re-emits a kept yaml whose
-                            header disagrees); everything else (omega,
+                            (default: a 3-D beam deck's submodel line,
+                            else 0; an explicit flag re-emits a kept
+                            yaml whose header disagrees).  A 3-D beam
+                            deck (--n_model 1, nSG 3) maps y1 y2 y3 ->
+                            mesh z x y (mesh z = beam axis) with global
+                            frame rows; Vlasov/trapeze, curved, oblique
+                            and trans_flag/thermal decks are refused.
+                            Everything else (omega,
                             ...) the user adds BY HAND
                             in the emitted yaml header.  An existing
                             <base>.yaml is therefore KEPT (hand edits
@@ -375,7 +381,12 @@ def sc_to_yaml(argv):
 
     A thin batch driver over opensg_solid.io.sc_to_yaml.convert.
     --refine {0,1} writes the `refined:` header key (io convert()
-    always carried the argument; this flag exposes it).  Every other
+    always carried the argument; this flag exposes it); without it a
+    3-D beam deck (--n_model 1 on an nSG 3 deck) takes its submodel
+    line and every other deck 0.  A 3-D beam deck lands in the 3-D
+    beam SG axes: nodes (y1 y2 y3) -> mesh (z x y), the global frame
+    rows in the beam spelling, no aperiodic key; its header is checked
+    first (sc_to_yaml.beam_header).  Every other
     header key (omega:, ...) the user adds BY HAND in the emitted yaml
     afterwards, so an existing UP-TO-DATE <base>.yaml is KEPT, never
     overwritten (convert()'s hand-edits-win rule) -- EXCEPT when an
@@ -403,8 +414,10 @@ def sc_to_yaml(argv):
     p.add_argument("--refine", "--refined", dest="refined", type=int,
                    choices=(0, 1), default=None,
                    help="yaml header refined: 0 classical | 1 shear-"
-                        "refined; an explicit flag re-emits a kept yaml"
-                        " whose header disagrees")
+                        "refined (default: the deck's submodel line"
+                        " for a 3-D beam deck, else 0); an explicit"
+                        " flag re-emits a kept yaml whose header"
+                        " disagrees")
     a = p.parse_args(argv)
 
     paths = sorted(glob.glob(a.sc)) or [a.sc]
@@ -432,8 +445,7 @@ def sc_to_yaml(argv):
                           " --refine %d differs from the kept header"
                           % (base, a.refined))
             from opensg_solid.io.sc_to_yaml import convert
-            convert(sc, n_model=a.n_model,
-                    refined=0 if a.refined is None else a.refined)
+            convert(sc, n_model=a.n_model, refined=a.refined)
             if kept:
                 print("sc_to_yaml: kept the existing %s.yaml (hand"
                       " edits win) -- delete it to re-emit from the"
