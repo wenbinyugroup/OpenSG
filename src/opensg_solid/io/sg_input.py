@@ -950,8 +950,10 @@ def sg_omega(nodes, dim, n_model, cells=None):
                             is solid through.
         n_model 2 (plate)   the in-plane span(s): ptp(y1) ptp(y2) for a 3-D
                             SG, ptp(y1) for a 2-D SG, 1.0 for a 1-D SG
-        n_model 1 (beam)    ptp(y1) for a 3-D SG, 1.0 otherwise -- the
-                            section itself is the measure
+        n_model 1 (beam)    the mesh z span for a 3-D SG (the beam axis of
+                            the periodic 3-D beam SG, sg_homo.plate_homo_2d:
+                            mesh z = x1, x2 = mesh x, x3 = mesh y), 1.0
+                            otherwise -- the section itself is the measure
 
     Measured against this repo's decks: RHC_SW_2UC_45.sc's trailing 35.248
     is the y1 span of its 2-D plate SG (the mesh gives 35.248001, the
@@ -968,6 +970,9 @@ def sg_omega(nodes, dim, n_model, cells=None):
             nd = np.asarray(nodes, float)
             return float(np.prod((nd.max(axis=0) - nd.min(axis=0))[:dim]))
         return integrated_measure(nodes, cells, dim)
+    if n_model == 1 and dim == 3:
+        nd = np.asarray(nodes, float)
+        return float(np.ptp(nd[:, 2]))
     keep = {3: dim, 2: dim - 1, 1: dim - 2}[n_model]
     if keep <= 0:
         return 1.0

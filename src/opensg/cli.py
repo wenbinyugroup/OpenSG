@@ -43,6 +43,15 @@
                             its Timoshenko 6x6 and mass matrix per unit
                             length in <base>.out and each end section's
                             6x6 in <base>_ends.out.  Homogenization only
+    opensg <period.yaml>    the periodic 3-D beam SG: the same yaml
+                            without `aperiodic: 1`, on the same axes
+                            (mesh z = the beam axis x1, mesh x = x2,
+                            mesh y = x3, the law about the mesh z axis)
+                            is one period along z: its Timoshenko 6x6
+                            (or EB 4x4) and mass matrix per unit length
+                            in <base>.out.  The end faces z_min / z_max
+                            must pair node for node (a taper is refused:
+                            use aperiodic: 1).  Homogenization only
 
     opensg gen_windio_cs <windio.yaml>
                             every blade station -> VABS-layout .out records

@@ -694,6 +694,16 @@ def _beam_dehom(r: Dict[str, Any], epsilon_bar, beam_force):
     In:  r (beam plate_homo_2d dict); epsilon_bar (6,) | None;
          beam_force (6,) | None -- exactly one of the two.
     Out: (Gamma_eqs, Sigma_eqs, U_eqd) np, (E, Q, 6/6/3)."""
+    if int(r.get("n_sg", 2)) == 3:
+        # the periodic 3-D beam SG solves in the solver order (x1, x2,
+        # x3) = (mesh z, mesh x, mesh y): its fields, coordinates and
+        # displacements would come out permuted against the mesh, and
+        # the 3-D beam recovery has no verification yet
+        raise ValueError(
+            "a 3-D beam SG has no recovery yet: the periodic 3-D beam SG "
+            "(and the solid segment) give the beam law only (run it "
+            "without D); recover the local fields on the 2-D section SG "
+            "of the same section")
     if (epsilon_bar is None) == (beam_force is None):
         raise ValueError(
             "the beam recovery takes exactly one driver: epsilon_bar (the"

@@ -41,6 +41,17 @@ leading scalar keys above the mesh blocks), and every key has a default
                         #   Timoshenko 6x6 and mass matrix in <base>.out
                         #   and each end section's 6x6 in <base>_ends.out
                         #   (H only).
+                        #   Without it, n_model: 1 on a 3-D mesh is the
+                        #   PERIODIC 3-D beam SG, on the same axes: mesh z
+                        #   = the beam axis x1, mesh x = x2, mesh y = x3,
+                        #   frame rows in the 2-D beam SG spelling, the
+                        #   law about the mesh z axis (x = y = 0) per unit
+                        #   length of the period (omega = the z span).
+                        #   The end faces z = z_min and z = z_max must
+                        #   pair node for node (1e-6 absolute; a taper is
+                        #   refused: use aperiodic: 1); hex8, tet4 or
+                        #   tet10; H only.  A prismatic bar gives its 2-D
+                        #   section's law and mass matrix.
     omega: 1.0          # OPTIONAL user SG measure (3-D solid only).
                         #   The measure is normally taken from the mesh:
                         #   a 3-D SG is a periodic unit cell, so it is the
@@ -246,6 +257,14 @@ def main(argv=None):
         raise SystemExit("refused: %s is a solid segment (n_model 1,"
                          " aperiodic 1, a 3-D mesh), and the segment route"
                          " has no recovery yet: run it without D"
+                         % os.path.basename(path))
+    if (analysis == "D" and str(hdr.get("n_model", "")) == "1"
+            and node_span_dim(path) == 3):
+        raise SystemExit("refused: %s is a periodic 3-D beam SG (n_model 1,"
+                         " a 3-D mesh, beam axis mesh z), and the 3-D beam"
+                         " SG has no recovery yet: run it without D for the"
+                         " law, and recover the local fields on the 2-D"
+                         " section SG of the same section"
                          % os.path.basename(path))
     import time as _time
     _t0 = _time.perf_counter()

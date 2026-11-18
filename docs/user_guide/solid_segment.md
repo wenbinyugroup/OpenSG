@@ -3,7 +3,8 @@
 The solid segment route gives the beam properties of a 3-D solid beam segment with aperiodic ends. The segment is any
 piece of a beam you mesh in solid elements: prismatic or tapered, from a CAD model or from a generator. OpenSG returns
 the Timoshenko $6\times6$, the Euler-Bernoulli $4\times4$ and the $6\times6$ mass matrix of the segment, and the
-Timoshenko $6\times6$ of each end section.
+Timoshenko $6\times6$ of each end section. Without `aperiodic: 1` the same yaml is a periodic 3-D beam SG on the same
+axes ({ref}`sec-ug-periodic-beam-sg3d`).
 
 ## The header
 
@@ -92,9 +93,48 @@ r["C_eff"], r["C_eff_EB"], r["Mass"]                    # 6x6, 4x4, 6x6 per unit
 [e["C_eff"] for e in r["ends"]]                         # each end section's 6x6
 ```
 
+(sec-ug-periodic-beam-sg3d)=
+## The periodic 3-D beam SG
+
+Drop `aperiodic: 1` from the header and the same yaml runs as a periodic 3-D beam SG: one period of a beam that
+repeats along its axis. The axes, frames and origin are those of the segment route above: mesh $z$ is the beam axis
+$x_1$, mesh $x$ is $x_2$, mesh $y$ is $x_3$, the `orientation` rows use the 2-D beam SG spelling, and the law is
+referred to the line $x = y = 0$ of the mesh.
+
+% source: src/opensg_solid/sg_homo.py (plate_homo_2d, check_periodic_beam_ends, periodic_beam_mass)
+- **Period.** The period is the $z$ span $L = z_{max} - z_{min}$ (`omega` in the `.out` banner). Every energy term and
+  the mass integrals are divided by $L$, so the law and the mass matrix are per unit length.
+- **Periodic ends.** The nodes of the end face $z = z_{max}$ are tied to those of $z = z_{min}$. Both faces must carry
+  the same nodes, shifted by $L$, within OpenSG's periodic tolerance ($10^{-6}$, absolute). A taper, a twist or any
+  mesh whose end faces differ is refused before the solve, with the largest gap and the advice to add
+  `aperiodic: 1` (the segment route) or to mesh one period whose end faces match.
+- **Elements.** hex8, tet4 or tet10, one type per mesh. Mixed hex8 and tet4 runs on the segment route only.
+- **Outputs.** `<base>.out` in the layout of the 2-D beam route: the Timoshenko $6\times6$ (`refined: 1`) or the
+  Euler-Bernoulli $4\times4$ (`refined: 0`), its compliance and the 6X6 mass matrix when a material has a density. The
+  banner reads `msg-solid beam model, omega L, periodic 3-D SG along mesh z (x1), x2 = mesh x, x3 = mesh y`, and the
+  log has the lines ` beam axis : mesh z (x1), x2 = mesh x, x3 = mesh y, periodic along z, period L` and
+  ` reference :`.
+- **Recovery.** A dehomogenization (`D`) is refused with one line: the 3-D beam SG has no recovery yet. Recover the
+  local fields on the 2-D section SG of the same section.
+
+A prismatic bar gives the law and the mass matrix of its 2-D section. A section whose material changes along $z$
+(layers along the beam axis) gives the series law of the period: with $\nu = 0$ the extension stiffness is
+$A$ times the harmonic mean of $E$ exactly, and the bending stiffnesses approach $I$ times that mean as the mesh is
+refined along $z$ (linear hex8 elements cannot hold the quadratic deflection inside the period).
+
+Up to OpenSG 2.1.1 this route gave no law: the beam macro map took the beam axis for $x_3$ (NaN in all 36 terms at
+`refined: 1`, a singular $4\times4$ at `refined: 0`), the periodic map tied the mesh $x$ faces, and the mass matrix
+integrated a hex8 as the quad of its first four nodes.
+
 ## Checks
 
-The route is tested in `tests/unit/test_solid_segment.py` on small generated segments.
+The periodic 3-D beam SG is tested in `tests/unit/test_beam_sg3d_periodic.py`: a prismatic hex8 or tet4 bar equals its
+2-D section and the segment route to $10^{-15}$ of the largest entry (law and mass), also with two materials across
+the section, an off-origin section and rotated frame rows; a tet10 bar differs from its tri6 section by
+$3\times10^{-5}$; the aluminium bar of the knowledge base equals SwiftComp 2.1 on the same periodic 3-D deck to every
+printed digit; a taper is refused before the solve.
+
+The segment route is tested in `tests/unit/test_solid_segment.py` on small generated segments.
 
 - A prismatic hex8, tet4 or mixed segment equals its end section to $10^{-14}$ of the largest entry, and each end
   section equals OpenSG's 2-D beam route on the same face mesh to $2\times10^{-15}$.

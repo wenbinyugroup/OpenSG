@@ -45,7 +45,11 @@ core, resolved by opensg_solid/__init__ via $FE_JAX_CORE.
 #   D_hh_e..D_le_e      element bilinear forms from AD of the energies
 #   Dhh, Dll, Dhl       sparse COO (N_primal, N_primal); Dhe, Dle
 #                       (N_primal, 4); Dee (4, 4)
-#   dehomo_data         {dphi_dx (E,Q,N,d), Ge (E,Q,6,H), dV_q (E,Q)}
+#   y2_q, y3_q          (Q,) the section coordinates of the beam macro map
+#                       Ge: columns 0, 1 of a 2-D SG (nodes [y2 y3 0]),
+#                       columns 1, 2 of a 3-D SG in the solver order
+#                       (x1, x2, x3) (column 0 = the beam axis)
+#   dehomo_data        {dphi_dx (E,Q,N,d), Ge (E,Q,6,H), dV_q (E,Q)}
 #   Psi, Dc             (N_primal, 4) rigid-body kernel + constraint matrix
 #   C_ett, C_assembled  build_lagrange_constraint_matrix element/global rows
 #   aug_row/col/data    COO streams of the augmented KKT matrix
@@ -712,6 +716,15 @@ def assemble_system_matrices(
             if n_sg == 2:
                 y2_q = x_q[:, 0]
                 y3_q = x_q[:, 1]
+            elif n_sg == 3:
+                # a 3-D beam SG in the solver order (x1, x2, x3): x1 the
+                # beam axis (column 0 = mesh z after the node permutation
+                # of sg_homo.plate_homo_2d), y2 / y3 the section columns
+                # 1 and 2.  Until v2.1.1 a 3-D SG fell into the n_sg 1
+                # branch below (y2 = 0, y3 = the beam axis): the kappa3
+                # row and column of Dee were exactly zero.
+                y2_q = x_q[:, 1]
+                y3_q = x_q[:, 2]
             else:
                 y2_q = jnp.zeros_like(x_q[:, 0])
                 y3_q = x_q[:, 0]

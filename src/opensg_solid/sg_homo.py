@@ -5,7 +5,12 @@ public plate_homo_2d.  Element kernels / assembly / solvers live in
 sg_assembly.py, materials in sg_materials.py, input in sg_mesh.py,
 recovery in sg_dehom.py.  The beam KKT path needs n_sg >= 2 (the shared
 EB kernels still cover the 1-D-SG beam via
-full_homogenization_pipeline).
+full_homogenization_pipeline).  A 3-D beam SG (n_model 1, n_sg 3) is
+periodic along mesh z on the solid segment route's axes (sg_segment THE
+CONTRACT): its nodes enter the KKT path permuted to (x1, x2, x3) =
+(mesh z, mesh x, mesh y), its end faces must pair node for node
+(check_periodic_beam_ends) and its mass is the segment route's volume
+integral per unit length (periodic_beam_mass).
 
 Voigt/order conventions: 3-D strain/stress order is the SwiftComp
 (xx, yy, zz, yz, xz, xy) with y3 = the plate thickness direction being
@@ -62,6 +67,18 @@ the LAST SG coordinate; the plate law rows are
 #   B_tim, C_tim, Q_base/Q_tim, Ginv/G_tim, Y_tim, A_tim
 #                       the Timoshenko reduction blocks
 #   er                  (E, 9) elem_rotation (identity tile when None)
+# working (periodic 3-D beam SG, n_model 1, n_sg 3, no aperiodic)
+#   BEAM_SG3D_AXES      the axes text: mesh z = x1 (beam axis), x2 = mesh x,
+#                       x3 = mesh y (sg_segment THE CONTRACT)
+#   PERIODIC_ATOL       1e-6, the absolute periodic tolerance (fe_jax)
+#   period / L          the z span = omega, the length of one period
+#   a, b, gap_ab/gap_ba (n, 2) end-face (x, y) at z_min / z_max and the
+#                       nearest-partner gaps of check_periodic_beam_ends
+#   points              (V, 3) nodes permuted to the solver order (x1, x2,
+#                       x3) = (mesh z, mesh x, mesh y), periodic_beam_points
+#   V0DllV0, DhlV0, DhlTV0Dle   divided by omega for n_sg 3 (per unit
+#                       length, as C_eb) before the Timoshenko reduction
+#   r["period"], r["beam_axes"]  the period and the axes text
 # outputs
 #   C_eff               (6, 6) macro law (Timo 6x6 for beam); C_eff_EB (4, 4)
 #   C_timo / Deff_srt   (6, 6) [eps11 gam12 gam13 kap1 kap2 kap3]
@@ -1031,6 +1048,13 @@ def mass_matrix_2d(sc, density):
          density: (n_mat,) per material in mat-id order, or {mat_id: rho}.
     Out: (M, info): M (6, 6); info dict mpus / mass_center (2,) /
          i22 / i33 / i23 about the section origin."""
+    if sc.get("dim") is not None and int(sc["dim"]) == 3:
+        # a hex8 would be integrated as the quad of its first 4 nodes in
+        # the (x, y) columns: silently wrong.  A 3-D beam SG has its own
+        # volume integration (periodic_beam_mass, sg_segment.segment_mass)
+        raise ValueError("mass_matrix_2d integrates a 2-D section; a 3-D "
+                         "beam SG takes periodic_beam_mass (periodic) or "
+                         "sg_segment.segment_mass (aperiodic segment)")
     nd = np.asarray(sc["nodes"], float)[:, :2]
     mats = np.asarray(sc["mat_id"], int)
     if isinstance(density, dict):
@@ -1081,6 +1105,93 @@ def mass_matrix_2d(sc, density):
     info = dict(mpus=m, mass_center=np.array([S2 / m, S3 / m]) if m else
                 np.zeros(2), i22=I22, i33=I33, i23=I23)
     return M, info
+
+
+# ------------------------------------------------ the periodic 3-D beam SG
+# The axes of a 3-D beam SG, periodic or segment (sg_segment THE CONTRACT)
+BEAM_SG3D_AXES = ("mesh z (x1), x2 = mesh x, x3 = mesh y")
+# OpenSG's periodic tolerance: absolute, the atol of fe_jax periodic_map
+PERIODIC_ATOL = 1e-6
+# 3-D elements of the periodic beam KKT route (one type per mesh)
+_BEAM3D_ELEMENTS = {4: "tet4", 8: "hex8", 10: "tet10"}
+
+
+def periodic_beam_points(sc):
+    """(V, 3) nodes of a 3-D beam SG in the solver order (x1, x2, x3) =
+    (mesh z, mesh x, mesh y): the segment route's permutation
+    (sg_segment._PERM3), so the KKT pieces see the beam axis as their
+    column 0."""
+    from .sg_segment import _PERM3
+    return np.asarray(sc["nodes"], float)[:, :3][:, _PERM3]
+
+
+def check_periodic_beam_ends(sc, atol=PERIODIC_ATOL):
+    """Refuse, before any solve, a 3-D beam SG the periodic route cannot
+    run, and give its period.
+
+    The two end faces z = z_min and z = z_max must carry the same nodes
+    shifted by the period L = z_max - z_min, each within OpenSG's
+    periodic tolerance (absolute, `atol`): the periodic map ties every
+    z_max node to its z_min partner.  A taper, a twist or a mesh whose
+    end faces differ is not periodic along the beam axis.  The element
+    type must be one of the route's (hex8, tet4, tet10; one type).
+
+    In:  sc dict (load_sg_input) of a 3-D SG in mesh axes; atol float
+    Out: float L, the period along mesh z.
+    Raises ValueError with the cause and what to do instead."""
+    from scipy.spatial import cKDTree
+    nn = sorted({len(c) for c in sc["cells"]})
+    bad = [n for n in nn if n not in _BEAM3D_ELEMENTS]
+    if bad:
+        raise ValueError(
+            "the periodic 3-D beam SG takes hex8, tet4 or tet10 elements "
+            "(one type per mesh), not %s-node elements: remesh it in one "
+            "of those" % "/".join(str(n) for n in bad))
+    nodes = np.asarray(sc["nodes"], float)[:, :3]
+    z = nodes[:, 2]
+    z0, z1 = float(z.min()), float(z.max())
+    L = z1 - z0
+    if not L > atol:
+        raise ValueError("the periodic 3-D beam SG has no length along "
+                         "mesh z (the beam axis x1)")
+    a = nodes[np.abs(z - z0) < atol][:, :2]
+    b = nodes[np.abs(z - z1) < atol][:, :2]
+    gap_ab = cKDTree(a).query(b)[0] if len(a) and len(b) else np.inf
+    gap_ba = cKDTree(b).query(a)[0] if len(a) and len(b) else np.inf
+    gap = float(max(np.max(gap_ab), np.max(gap_ba)))
+    if len(a) != len(b) or not gap < atol:
+        raise ValueError(
+            "the periodic 3-D beam SG needs matching end faces: the %d "
+            "nodes at z = %.8g and the %d nodes at z = %.8g do not pair "
+            "one to one under the period %.8g (largest gap %.4g, the "
+            "periodic tolerance is %.0e absolute), so the mesh is not "
+            "periodic along the beam axis (mesh z; a taper or a twist is "
+            "not). Run it as a solid segment with `aperiodic: 1` in the "
+            "header (the boundary-solution segment route, same axes), or "
+            "mesh one period whose end faces match"
+            % (len(a), z0, len(b), z1, L, gap, atol))
+    return L
+
+
+def periodic_beam_mass(sc, density=None):
+    """The 6x6 beam mass matrix of a periodic 3-D beam SG per unit length,
+    about the mesh z axis (x = y = 0), in the 2-D route's layout
+    (mass_matrix_2d): the volume integrals of rho, rho x2, rho x3 and the
+    second moments over the period divided by its length -- the segment
+    route's integration (sg_segment.segment_mass), exact for hex8, tet4
+    and tet10 with straight edges.  A prismatic SG gives its section's
+    mass matrix.
+
+    In:  sc dict (load_sg_input) of a 3-D SG in mesh axes; density
+         (n_mat,) in material-id order, or None (the blocks' `density:`)
+    Out: (M (6, 6), info dict mpus, mass_center (x2, x3), i22, i33, i23
+         per unit length, mass of the period)."""
+    from .sg_segment import (_density_per_element, segment_mass,
+                             segment_mesh)
+    E = len(sc["cells"])
+    rho_e = _density_per_element(sc, density)
+    seg = segment_mesh(sc, np.zeros((E, 6, 6)), rho_e)
+    return segment_mass(seg)
 
 
 def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
@@ -1175,6 +1286,14 @@ def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
         V_aug = _sparse_direct_solve(A_augmented, R_aug, sym=True)
         V1s_raw = jnp.array(V_aug[:N_primal, :])
         sg_progress.solve(1.0)
+    if n_sg == 3:
+        # a 3-D SG integrates its energies over the period: the
+        # second-order blocks B_tim and C_tim (built from these three)
+        # are per unit length only after the division by omega, as
+        # C_eb above.  A 2-D SG has omega 1 and keeps its path untouched.
+        V0DllV0 = V0DllV0 / omega
+        DhlV0 = DhlV0 / omega
+        DhlTV0Dle = DhlTV0Dle / omega
     C_timo, _B_tim, _C_tim, V1s = finalize_v1_and_compute_deff(
         V1s_raw, V0, C_eb, V0DllV0, DhlV0, DhlTV0Dle, Psi, Dc)
 
@@ -1547,7 +1666,10 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     file runs as plate_homo_2d("file.yaml") with no arguments --
     explicit arguments always win over the header.  Without header or
     argument the legacy defaults apply (plate; refined as above).
-    n_model=1 routes through the Beam_solid KKT engine (n_sg >= 2);
+    n_model=1 routes through the Beam_solid KKT engine (n_sg >= 2; a
+    3-D SG without `aperiodic` is one period along mesh z, mesh x = x2,
+    mesh y = x3, the segment route's axes, and a mesh whose z end faces
+    do not pair is refused before the solve);
     elem_rotation is consumed by every model (beam, plate and solid).
     solver: "direct" (default; one sparse factorization for all columns),
     "cg" (the verbatim SSDM Chebyshev-CG pipeline), "amg" (iter 2: the
@@ -1769,7 +1891,20 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         raise ValueError("mixed element types need solver='direct' "
                          "(the EBE/Chebyshev CG operators and the amg "
                          "assembly are single-batch): %s nodes/elem" % nn)
-    points = jnp.array(np.asarray(sc["nodes"], float)[:, 0:n_sg])
+    if n_model == 1 and n_sg == 3:
+        # the periodic 3-D beam SG: the solid segment route's axes (mesh z
+        # = x1 the beam axis, mesh x = x2, mesh y = x3, sg_segment THE
+        # CONTRACT), one period along mesh z.  The nodes enter the solver
+        # in the order (x1, x2, x3), so the periodic map, omega and the
+        # beam macro map see the beam axis as their column 0.
+        period = check_periodic_beam_ends(sc)
+        points = jnp.array(periodic_beam_points(sc))
+        print(" beam axis : %s, periodic along z, period %.8g"
+              % (BEAM_SG3D_AXES, period))
+        print(" reference : the law is about the line x = y = 0 of the mesh "
+              "(the mesh z axis), per unit length of the period")
+    else:
+        points = jnp.array(np.asarray(sc["nodes"], float)[:, 0:n_sg])
     cell_domain_ids = jnp.array(np.asarray(sc["mat_id"], int) - 1)
     V = points.shape[0]
 
@@ -1937,9 +2072,18 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                        for _, m in sorted(sc["materials"].items())]
             density = aux_rho if any(r_ > 0 for r_ in aux_rho) else None
         M6 = None
-        if density is not None:
+        if density is not None and n_sg == 3:
+            # the volume integrals of the period divided by its length,
+            # about the mesh z axis: the segment route's mass integration
+            # (sg_segment.segment_mass, exact for hex8/tet4/tet10)
+            M6, minfo = periodic_beam_mass(sc, density)
+            r["Mass"] = M6; r["mass_info"] = minfo
+        elif density is not None:
             M6, minfo = mass_matrix_2d(sc, np.asarray(density, float))
             r["Mass"] = M6; r["mass_info"] = minfo
+        if n_sg == 3:
+            r["period"] = period
+            r["beam_axes"] = BEAM_SG3D_AXES
         if refined == 0:
             r["law"] = np.asarray(r["C_eff_EB"])
             r["law_title"] = ("Euler-Bernoulli Beam Stiffness Matrix  "
@@ -1952,8 +2096,10 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
             _nm = "Timoshenko Beam"
         write_sc_K(base + ".out", r["law"],
                    solve_time=r["solve_time"],
-                   model="msg-solid beam model, omega %.8g"
-                         % float(r["omega"]),
+                   model=("msg-solid beam model, omega %.8g"
+                          % float(r["omega"])
+                          + (", periodic 3-D SG along mesh z (x1), x2 = "
+                             "mesh x, x3 = mesh y" if n_sg == 3 else "")),
                    constants=False, name=_nm, mass=M6,
                    thermal=r.get("thermal"))
         _emit_plot()

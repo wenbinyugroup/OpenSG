@@ -31,6 +31,10 @@ THE CONTRACT
             refined 1 or the Euler-Bernoulli 4x4 for refined 0, the
             compliance, the 6X6 mass matrix) and <base>_ends.out with
             each end section's Timoshenko 6x6, compliance and mass matrix.
+  periodic  the same yaml without `aperiodic: 1` is the periodic 3-D
+            beam SG of sg_homo.plate_homo_2d on these axes, frames and
+            origin: one period along mesh z (omega = L), its nodes
+            permuted by _PERM3, its mass by segment_mass below.
 
 THE ALGORITHM
   1. The two end sections are extracted from the 3-D mesh (the faces in
