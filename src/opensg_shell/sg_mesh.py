@@ -47,7 +47,8 @@ name, opensg_solid.io.sg_keys; the FEniCS spelling is still read):
   nodes  = [cross1, cross2, axial]     (the two in-plane coords + the axial coord)
   elements = 1-indexed line pairs
   sections/sets = all layups, edges grouped by subdomain
-  orientation = the PARENT quad's full 9-component orientation per edge
+  orientation = the PARENT quad's e1|e2|e3 per edge, each vector in ring axes
+                (the same [cross1, cross2, axial] permutation as the nodes)
   materials
 plus the e1/e2/e3 orientation PNG precheck and an .npz bundle (same schema the
 solver consumes) with node2seg = the boundary node's own segment id (identity).
@@ -328,13 +329,32 @@ def _write_boundary_yaml(comp, oedges, oq, nodes, ori, subdom, sections, ax_idx,
         path: str -- output YAML path.
     Out:
         (int, int) -- (node count, edge count) written.
+    Variables:
+        loc: dict {int: int} -- segment node id -> 0-based ring node index.
+        cross: list[int] -- the two cross-section coordinate indices.
+        perm: list[int] -- ring axes [cross[0], cross[1], ax_idx]: the node
+            columns AND the components of each frame vector e1, e2, e3.
+        d_nodes, d_elems: ring nodes [cross1, cross2, axial] and 1-based edges.
+        edge_sub: list[int] -- element-set index per edge.
+        edge_ori: list[list[float]] -- per edge the parent quad's e1|e2|e3 in
+            ring axes (each vector permuted by perm): what load_ring_ref reads
+            (e3 = row[6:9], e2 = row[3:6] for k22).  For the segment's own
+            ring frames this is e1 = [0,0,1], e2 = the edge's unit tangent a->b
+            (the edges are oriented along the parent e2) and e3 = the inward
+            wall normal; on a tapered wall e1/e3 keep the parent quad's tilt
+            out of the section plane, exactly as the in-memory ring uses them.
     """
     loc = {n: i for i, n in enumerate(comp)}
     cross = [j for j in range(3) if j != ax_idx]
-    d_nodes = [[float(nodes[n, cross[0]]), float(nodes[n, cross[1]]), float(nodes[n, ax_idx])] for n in comp]
+    perm = [cross[0], cross[1], ax_idx]
+    d_nodes = [[float(nodes[n, c]) for c in perm] for n in comp]
     d_elems = [[loc[a] + 1, loc[b] + 1] for (a, b) in oedges]
     edge_sub = [int(subdom[q]) for q in oq]
-    edge_ori = [[float(v) for v in ori[q]] for q in oq]                    # parent quad 9-comp
+    # The frame rows take the SAME axis permutation as the nodes.  Rows copied
+    # unchanged (segment axes) were read by the ring loader in ring axes: e1 . x1
+    # = 0 on every element and a rotated e3, so the ring route at the OML ran a
+    # wrong law with exit 0 (F7).
+    edge_ori = [[float(ori[q][3 * a + c]) for a in range(3) for c in perm] for q in oq]
     # sets: 1-indexed edge labels grouped by layup name
     lay_names = [s["elementSet"] for s in sections]
     sets = []
@@ -352,9 +372,16 @@ def _write_boundary_yaml(comp, oedges, oq, nodes, ori, subdom, sections, ax_idx,
     with open(path, "w") as f:
         # msg-shell SG header: an end cross-section is a 1-D ring, so it is a
         # runnable SG in its own right -- `opensg_shell boundary_<tag>_L.yaml`
-        # returns that ring's own Timoshenko 6x6 (the C6L/C6R the segment run
-        # reports).  The ring IS periodic along the beam axis, so no
-        # `aperiodic:` key here -- only the segment that owns it carries one.
+        # returns that ring's own Timoshenko 6x6 (nodes and frames both in
+        # ring axes), run at the segment's reference (OML default; `--center`
+        # for a segment run with ref="center").  load_ring_ref + c6 on this
+        # file give the segment's in-memory C6L/C6R to round-off; the ring CLI
+        # differs from them only by its wall shear G (the MSG refit, where the
+        # segment keeps the laminate G of _material_by_section): 6e-7 to 1.4e-5
+        # of max|K| on the example-5 tubes, but GA3 -4.3 % and GJ -1.5 % on
+        # the BAR-URC segment-12 rings at the OML.  The ring IS periodic along
+        # the beam axis, so no `aperiodic:` key here -- only the segment that
+        # owns it carries one.
         f.write("n_model: 1      # 1 = beam, 2 = plate (opensg_solid),"
                 " 3 = solid -- the macro model this SG homogenizes to\n"
                 "refined: 1      # 0 = classical (beam EB 4x4, KL wall);"
