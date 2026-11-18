@@ -92,9 +92,13 @@ Input files are in `examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/`
 
 ## Input
 
-Every segment yaml opens with the same header. `aperiodic: 1` documents that the ends carry the
-boundary rings' own $V_0$ and $V_1$; on a surface mesh with `n_model: 1` the route is aperiodic by
-construction.
+Every segment yaml opens with the same header. `aperiodic: 1` is required: it states that the ends
+carry the boundary rings' own $V_0$ and $V_1$ as Dirichlet data. OpenSG has no periodic shell beam
+route. The segment route is the only 3-D shell beam route, and it always uses the boundary
+solution. For that reason, the command refuses a surface mesh with `n_model: 1` when its header has
+no `aperiodic:` key or has `aperiodic: 0`. The refusal comes before any solve and before any file
+is written, and its message asks for `aperiodic: 1`. To get the periodic law of a prismatic beam,
+run its 1-D cross-section ring instead. The ring route ignores the key.
 
 % source: examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/BAR_URC_numEl_52_segment_12.yaml
 ```yaml

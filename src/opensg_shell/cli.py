@@ -122,22 +122,29 @@ a classical beam homogenization at the OML reference.
                         #               never a penalty).  A wall passing
                         #               THROUGH the node is never touched.
                         #   (NOT the `junction:` dehom recovery tier above)
-    aperiodic: 1        # OPTIONAL, and only for the n_model 3 3-D shell
-                        #   SG: replace periodicity by the BOUNDARY
-                        #   SOLUTION (w = 0 Dirichlet on the bounding-box
-                        #   faces, a kinematic upper bound on one cell).
-                        #   Omit the key for the periodic default.  The
-                        #   3-D shell SEGMENT route (n_model 1 on a
-                        #   surface mesh) is aperiodic by construction --
-                        #   its ends carry the boundary rings' own V0/V1
-                        #   -- so there the key only documents the case.
+    aperiodic: 1        # two meanings, by macro model and mesh:
+                        #   n_model 3 on a 3-D shell SG (OPTIONAL): replace
+                        #   periodicity by the BOUNDARY SOLUTION (w = 0
+                        #   Dirichlet on the bounding-box faces, a kinematic
+                        #   upper bound on one cell).  Omit the key for the
+                        #   periodic default.
+                        #   n_model 1 on a surface mesh (REQUIRED): the 3-D
+                        #   shell SEGMENT route is the only 3-D shell beam
+                        #   route, and it is a boundary-solution route --
+                        #   its two ends carry the boundary rings' own V0/V1
+                        #   as Dirichlet data.  OpenSG has NO periodic shell
+                        #   beam route, so a segment yaml without
+                        #   `aperiodic: 1` (key absent or 0) is REFUSED
+                        #   before any solve and before any file is written.
+                        #   The key is ignored by the 1-D ring (2-node
+                        #   elements).
 
 The MESH picks the engine inside a macro model -- 2-node line elements
 are a 1-D cross-section (ring) SG, 3/4-node elements a 3-D shell SG:
 
     n_model 1, ring  -> RM ring        (sg_homo.build_rm_bundle)
-    n_model 1, 3-D   -> aperiodic/tapered segment
-                        (sg_homo.segment_timo_from_3dyaml)
+    n_model 1, 3-D   -> aperiodic/tapered segment, needs `aperiodic: 1`
+                        and `refined: 1` (sg_homo.segment_timo_from_3dyaml)
     n_model 3, ring  -> equivalent solid of a cross-section
                         (sg_homo.build_solid_bundle)
     n_model 3, 3-D   -> equivalent solid of a 3-D shell SG
@@ -603,6 +610,15 @@ def main(argv=None):
     if junction_twist not in ("hinged", "kirchhoff"):
         raise SystemExit("junction_twist must be hinged | kirchhoff, got %r"
                          % (hdr.get("junction_twist"),))
+    # boundary treatment: n_model 3 3-D shell SG = optional boundary solution
+    # (sg_homo.shell_sg3d reads the key itself); n_model 1 surface mesh =
+    # REQUIRED opt-in to the boundary-solution segment route (checked below,
+    # once the mesh kind is known)
+    _ap_raw = hdr.get("aperiodic")
+    try:
+        aperiodic = int(_ap_raw or 0)
+    except (TypeError, ValueError):
+        raise SystemExit("aperiodic must be 0 or 1, got %r" % (_ap_raw,))
 
     _t0 = _time.perf_counter()
     _ap = os.path.abspath(path).replace("\\", "/").split("/")
@@ -614,7 +630,7 @@ def main(argv=None):
                                else "dehomogenization"))
     print(" macro model: %s, %s%s"
           % (_MDL[n_model], "shear-refined" if refined else "classical",
-             ", aperiodic" if int(hdr.get("aperiodic", 0) or 0) else ""))
+             ", aperiodic" if aperiodic else ""))
     print(" reference : %s" % describe(ref))
     _note = reference_note(path, ref)   # a leftover `reference:` yaml key
     if _note:
@@ -632,6 +648,28 @@ def main(argv=None):
                 " remove the key or set it to hinged." % junction_twist)
         print(" junction  : twist %s (ending walls tied to 2g13 = 0 at the"
               " junction nodes)" % junction_twist)
+    if n_model == 1 and kind != 1 and aperiodic != 1:
+        # a 3-D shell beam SG asks for the PERIODIC beam law unless the
+        # header opts into the boundary solution; OpenSG has no periodic
+        # shell beam route (segment_timo_from_3dyaml reads no header key and
+        # would write the boundary-solution law under the periodic request),
+        # so refuse here: before the mesh files, the boundary yamls and the
+        # solve.  The refined-0 refusal below still guards `aperiodic: 1`.
+        raise SystemExit(
+            "periodic 3-D shell beam SG refused: %s is a shell surface mesh\n"
+            "(3/4-node elements) with n_model 1 (beam) and %s in its"
+            " header.\nOpenSG has NO periodic shell beam route: the only 3-D"
+            " shell beam route is the\nboundary-solution SEGMENT route"
+            " (sg_homo.segment_timo_from_3dyaml), whose two end\n"
+            "cross-sections carry the boundary rings' own V0/V1 as Dirichlet"
+            " data (no axial\nperiodicity).  Add  aperiodic: 1%s  to the yaml"
+            " header to run that route;\nfor the periodic law of a prismatic"
+            " beam, run its 1-D cross-section ring\n(2-node line elements)"
+            " instead."
+            % (os.path.basename(path),
+               "no `aperiodic:` key" if _ap_raw is None
+               else "`aperiodic: %s`" % (_ap_raw,),
+               "" if refined else "  and  refined: 1"))
 
     if want_mesh:
         # the picture and the gmsh twin come BEFORE the solve, so a failing
