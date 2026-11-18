@@ -5,8 +5,11 @@ opensg_solid.rm_plate_1D.helper.sc_to_yaml re-exports it unchanged.
 
 The .sc anatomy this reads (SwiftComp MSG-native input):
 
-    <model header lines>            1-3 short lines (submodel flags etc.);
-                                    a beam deck has 4 (THE 3-D BEAM DECK)
+    <model header lines>            1-3 short records (submodel flags etc.);
+                                    a beam deck has 4 records: submodel /
+                                    k11 k12 k13 / cos11 cos21 / analysis
+                                    elem_flag trans_flag temp_flag (THE
+                                    3-D BEAM DECK)
     dim  n_nodes  n_elems  n_mats  ...   <- the META line (>= 5 integers)
     <n_nodes>  id  x [y [z]]
     <n_elems>  id  mat_id  conn... (zero-padded; the zeros are NOT nodes)
@@ -30,7 +33,9 @@ The .sc anatomy this reads (SwiftComp MSG-native input):
         mat_type 1: E1 E2 E3 / G12 G13 G23 / v12 v13 v23  (orthotropic)
         mat_type 2: 21 constants, upper-triangular 6x6 C over SIX lines
                     (these are typically PRE-ROTATED ply stiffnesses)
-    <trailing scale line>           (volume/thickness normalization)
+    <trailing scale line>           (volume/thickness normalization; a
+                                    3-D beam deck: the period length
+                                    along y1)
 
 WHAT THE EMITTED YAML CARRIES (the format opensg_solid reads today):
 
@@ -80,11 +85,16 @@ vendor beam2D.sc1 and SwiftComp-solved 3-D beam decks): the submodel
 line, the curvature line k11 k12 k13, the oblique pair cos11 cos21, the
 control line analysis elem_flag trans_flag temp_flag.  The converter
 refuses, before writing anything, a deck whose header is not that
-(a plate or solid deck given n_model 1), a Vlasov or trapeze submodel,
+(a plate or solid deck given n_model 1, or comment text in a header
+record: comments are not read), a Vlasov or trapeze submodel,
 an initial curvature or oblique section (the yaml has no slot for them),
 and a nonzero control flag (a trans_flag 1 frame block, a thermal
 material layout: read_sc reads neither).  2-D beam decks and every
-plate / solid deck are written exactly as before.
+plate / solid deck are written exactly as before.  An up-to-date
+<base>.yaml of a 3-D beam deck is kept (hand edits win) only when it is
+the deck's mesh on these axes; a yaml OpenSG 2.1.1 wrote (the deck's
+own axes, no orientation block) or one that no longer matches the deck
+is refused before anything is written (convert, beam3d_kept_cause).
 
 THE `omega:` RULE.  The solver measures omega itself (sg_assembly:
 3-D SG -> node bounding-box VOLUME, i.e. the periodic unit cell; a
@@ -99,7 +109,12 @@ trailing value is dropped -- it is not an SG measure the solver would
 consume, and in the shipped 1-D/2-D files it is variously the in-plane
 span (RHC_SW_2UC_45.sc: 35.248 = the measured omega already) or a
 left-over material constant -- and convert() prints a one-line note when
-the dropped value disagrees with the measurement.
+the dropped value disagrees with the measurement.  A 3-D beam deck is the
+one case where the trailing value is not a volume: SwiftComp writes the
+period length along y1 there, the same quantity the 3-D beam SG measures
+(omega = the mesh z span after the permutation), so a matching value is
+dropped without a note, and beam3d_omega_note (not header_omega) prints
+one only when the two differ by more than 1e-6 relative.
 
 # ----------------------------------------------------------------------------
 # ALL VARIABLES USED IN THIS MODULE
@@ -113,10 +128,18 @@ the dropped value disagrees with the measurement.
 #   conn, mat_id        0-based element connectivity; 1-based material ids
 #   aux                 the .sc per-material line [temperature, density]
 #   meas                the bounding-box SG measure of the emitted n_model
+#   scale               the .sc trailing value (read_sc; 1.0 when absent)
+#   yml, msh            convert()'s output paths <base>.yaml, <base>.msh
+#   note                convert()'s one-line note on a dropped trailing
+#                       value (header_omega; beam3d_omega_note for a 3-D
+#                       beam deck), None when there is nothing to say
 #   head                the .sc records before the META line (token lists)
-#   shape               the token count of each header record (a beam
-#                       deck: [1, 3, 2, 4])
-#   hdr                 convert()'s parsed beam header (beam_header's dict)
+#   shape               beam_header's token count of each header record
+#                       (a beam deck: [1, 3, 2, 4]; a plate deck [1, 2, 4],
+#                       a solid deck [1, 4] or [4])
+#   hdr                 convert()'s parsed beam header (beam_header's dict
+#                       {submodel, curv, oblique, control}), stored as
+#                       sc["header"] for a 3-D beam deck
 #   beam_note           convert()'s note when a stated refined differs
 #                       from the deck's submodel line
 #   period              a 3-D beam deck's mesh z span (the y1 period) that
@@ -131,6 +154,21 @@ the dropped value disagrees with the measurement.
 #                       (y2, y3, y1) of a 3-D beam deck
 #   BEAM_GLOBAL_FRAME   the global frame row in the beam spelling
 #   orientation         (E, 9) frame rows written for a 3-D beam deck
+#   kept                convert()'s load_sg_input dict of an up-to-date
+#                       <base>.yaml (the keep branch)
+#   yaml_n_model        that yaml's `n_model:` header (yaml_header_int;
+#                       None when absent)
+#   cause               beam3d_kept_cause's reason why a kept 3-D beam
+#                       yaml is not the deck's SG on the 3-D beam axes
+#                       (None: keep it); raised with the remedy
+#   raw, want, yn       the deck's nodes as read (deck_nodes), the same
+#                       under BEAM3D_PERM, the kept yaml's nodes
+#   n_cells, frames     the kept yaml's element count and orientation rows
+#   tol, gap            the node match tolerance (_KEEP_NODE_RTOL of the
+#                       largest deck coordinate) and the largest difference
+#   _KEEP_NODE_RTOL     1e-12 of the largest deck coordinate: the kept
+#                       nodes vs the deck's parsed nodes (finer than the
+#                       printed digits: a hand-moved node is refused)
 # outputs
 #   sc                  {dim, nodes, cells, mat_id, materials, scale}
 #                       (+ orientation, header for a 3-D beam deck)
@@ -328,7 +366,11 @@ def beam_header(path):
     """Parse and check a SwiftComp BEAM deck's header for the 3-D beam
     branch: submodel / k11 k12 k13 / cos11 cos21 / analysis elem_flag
     trans_flag temp_flag (the layout of the vendor beam2D.sc1 and of the
-    SwiftComp-solved beam decks).  Refuses what the yaml cannot carry.
+    SwiftComp-solved beam decks).  Refuses what the yaml cannot carry:
+    a non-numeric (commented) header token, a header whose record token
+    counts (`shape`) are not [1, 3, 2, 4], a submodel other than 0 or 1,
+    nonzero curvatures, an oblique pair other than (1, 0) and any
+    nonzero control flag.
 
     In:  path str -- the .sc
     Out: dict {submodel int (0 | 1), curv [3 float], oblique [2 float],
@@ -409,6 +451,116 @@ def beam3d_to_contract(sc):
     return out
 
 
+def deck_meta(path):
+    """The META line of a .sc (read_sc's rule: the first record with >= 5
+    tokens), without reading past it.
+
+    In:  path str -- the SwiftComp .sc
+    Out: (dim, n_nodes, n_elems) ints; ValueError when there is none."""
+    with open(path) as f:
+        for ln in f:
+            parts = ln.split()
+            if len(parts) >= 5:
+                return int(parts[0]), int(parts[1]), int(parts[2])
+    raise ValueError("no META line (>=5 integers) in %s" % path)
+
+
+def deck_nodes(path):
+    """The node table of a .sc as read_sc reads it (columns beyond `dim`
+    zero), without the elements and materials -- the cheap half of a
+    re-parse, for checking a kept yaml against its deck.
+
+    In:  path str -- the SwiftComp .sc
+    Out: (dim int, n_elems int, nodes (n_nodes, 3) float)."""
+    dim, n_nodes, n_elems = deck_meta(path)
+    nodes = np.zeros((n_nodes, 3))
+    seen, got = False, 0
+    with open(path) as f:
+        for ln in f:
+            parts = ln.split()
+            if not parts:
+                continue
+            if not seen:
+                seen = len(parts) >= 5          # the META line
+                continue
+            if got == n_nodes:
+                break
+            i = int(parts[0]) - 1
+            for d in range(dim):
+                nodes[i, d] = float(parts[1 + d])
+            got += 1
+    return dim, n_elems, nodes
+
+
+def yaml_header_int(path, key):
+    """An integer header key of an SG yaml (`n_model:`, `refined:`) read
+    from the file's first 64 KiB without parsing the mesh, or None when
+    the key is absent there.
+
+    In:  path str -- the yaml; key str
+    Out: int | None."""
+    import re
+    with open(path) as f:
+        text = f.read(65536)
+    m = re.search(r"^%s:\s*(-?\d+)" % re.escape(key), text, re.M)
+    return int(m.group(1)) if m else None
+
+
+_KEEP_NODE_RTOL = 1e-12     # a kept yaml's nodes vs the deck's parsed nodes
+
+
+def beam3d_kept_cause(sc_path, kept, yaml_n_model=1):
+    """Why an up-to-date <base>.yaml is NOT this 3-D beam deck's SG on the
+    3-D beam SG axes, or None when it is (and may be kept: hand-edited
+    header keys and comments win).
+
+    The yaml must carry the deck's node and element counts, the deck's
+    nodes under BEAM3D_PERM (mesh (x, y, z) = (y2, y3, y1)) to
+    _KEEP_NODE_RTOL of the largest coordinate (convert() writes the
+    parsed doubles exactly, so a hand-moved node fails) and one orientation row
+    per element.  A yaml whose nodes are the deck's (y1, y2, y3) as mesh
+    (x, y, z) without an orientation block is the OpenSG 2.1.1 output and
+    is named as such.  A node-count mismatch is confirmed with a full
+    read_sc first (a 9-slot tet10 deck compacts orphan midside nodes).
+
+    In:  sc_path str -- the .sc (dim 3); kept dict (load_sg_input of the
+         yaml); yaml_n_model int | None -- the yaml's `n_model:` header
+    Out: cause str | None."""
+    dim, n_elems, raw = deck_nodes(sc_path)
+    yn = np.asarray(kept["nodes"], float)
+    n_cells = len(kept["cells"])
+    if yn.shape[0] != raw.shape[0]:
+        raw = np.asarray(read_sc(sc_path)["nodes"], float)
+    if yn.shape != raw.shape or n_cells != n_elems:
+        return ("it no longer matches the deck: %d nodes and %d elements in "
+                "the yaml, %d and %d in the deck"
+                % (yn.shape[0], n_cells, raw.shape[0], n_elems))
+    tol = _KEEP_NODE_RTOL * (float(np.abs(raw).max()) or 1.0)
+    frames = kept.get("orientation")
+    if frames is None and float(np.abs(yn - raw).max()) <= tol:
+        if yaml_n_model == 1:
+            return ("it is in OpenSG 2.1.1's axes (the deck's y1 on mesh x, "
+                    "y2 on mesh y, y3 on mesh z; no orientation block), not "
+                    "the 3-D beam SG axes (mesh z = y1, mesh x = y2, mesh "
+                    "y = y3)")
+        return ("it is an n_model %s yaml in the deck's own axes (y1 on mesh "
+                "x; no orientation block), not the 3-D beam SG axes (mesh "
+                "z = y1, mesh x = y2, mesh y = y3)" % yaml_n_model)
+    want = raw[:, BEAM3D_PERM]
+    gap = float(np.abs(yn - want).max())
+    if gap > tol:
+        return ("its nodes are not the deck's nodes on the 3-D beam SG axes "
+                "(mesh x, y, z = y2, y3, y1): largest difference %.6g -- it "
+                "no longer matches the deck" % gap)
+    if frames is None:
+        return ("it has no orientation block (the 3-D beam SG carries one "
+                "frame row per element)")
+    if len(frames) != n_cells:
+        return ("its orientation block has %d rows for %d elements"
+                % (len(frames), n_cells))
+    return None
+
+
 _GMSH_1D = {2: 1, 3: 8, 4: 26, 5: 27}
 _GMSH_2D = {3: 2, 4: 3, 6: 9, 9: 10}
 _GMSH_3D = {4: 4, 8: 5, 10: 11}   # 8: hex8, read_sc keeps its 8 corners
@@ -469,7 +621,9 @@ def header_omega(sc, n_model):
     consumes it and measures the same quantity: n_model 3 on a 3-D SG,
     whose measure is exactly the node bounding-box volume, and only when
     it differs from that volume by more than 1e-6 relative.  See the
-    module docstring for why the other cases are dropped.
+    module docstring for why the other cases are dropped.  A 3-D beam
+    deck's trailing value is its y1 period, not a volume: convert() takes
+    that deck's note from beam3d_omega_note instead of this one.
 
     In:  sc dict (read_sc); n_model int
     Out: (omega float | None, note str | None) -- note is a one-line
@@ -524,8 +678,10 @@ def beam3d_omega_note(sc):
                                                          abs(scale))):
         return None
     return ("the .sc trailing value %.6g differs from the beam SG's period "
-            "along y1 (the mesh z span) %.6g -- dropped (the 3-D beam SG "
-            "measures its period from the mesh)" % (scale, period))
+            "along y1 (the mesh z span) %.6g -- dropped: the 3-D beam SG "
+            "takes its period (omega) from the mesh; for a beam deck the "
+            "trailing value should be that same period length, so check "
+            "the deck" % (scale, period))
 
 
 def yaml_materials(materials):
@@ -629,8 +785,10 @@ def convert(sc_path, out_base=None, n_model=None, refined=None):
     3-D BEAM DECK): the beam header is checked before anything is written,
     the nodes go to the 3-D beam SG axes with the global frame rows, and
     `refined` None takes the deck's submodel line (a stated value wins,
-    with a note when it differs from the deck).  Every other deck: refined
-    None = 0, the output unchanged.
+    with a note when it differs from the deck), and the trailing value
+    (the y1 period) is dropped, with a note only when it differs from the
+    mesh z span.  Every other deck: refined None = 0, the output
+    unchanged.
 
     Up-to-date sidecars short-circuit the conversion: when <base>.yaml and
     <base>.msh are both newer than the .sc, the yaml is loaded back
@@ -638,7 +796,17 @@ def convert(sc_path, out_base=None, n_model=None, refined=None):
     re-parse plus the yaml/msh rewrite of a 3-D SG costs ~40 s otherwise.
     An existing yaml therefore WINS over `n_model`/`refined`: the file may
     be hand-edited, and this converter never overwrites it.  Delete
-    <base>.yaml to re-emit the header from the .sc.
+    <base>.yaml to re-emit the header from the .sc.  One exception, a
+    3-D deck asked as a beam (n_model 1) or whose kept yaml says
+    `n_model: 1`: the yaml is kept only when it is the deck's mesh on the
+    3-D beam SG axes (beam3d_kept_cause: the node and element counts, the
+    permuted nodes to 1e-12 of the largest coordinate, an orientation row
+    per element); otherwise -- an OpenSG 2.1.1 yaml in the deck's own
+    axes, or one that no longer matches the deck -- a ValueError naming
+    the cause and the remedy (delete <base>.yaml and <base>.msh, convert
+    again) is raised before anything is written.  n_model 1 asked over
+    the plate or solid yaml of a deck that is not a beam deck is refused
+    too, leaving that yaml alone (convert without n_model 1 to keep it).
 
     In:  sc_path str -- the .sc; out_base str basename for the sidecars
          (None -> the .sc stem); n_model 1 beam | 2 plate | 3 solid
@@ -655,6 +823,35 @@ def convert(sc_path, out_base=None, n_model=None, refined=None):
             and os.path.getmtime(yml) >= os.path.getmtime(sc_path)
             and os.path.getmtime(msh) >= os.path.getmtime(sc_path)):
         from opensg_solid.sg_mesh import load_sg_input   # call-time: no cycle
+        yaml_n_model = yaml_header_int(yml, "n_model")
+        if (((n_model is not None and int(n_model) == 1)
+                or yaml_n_model == 1) and deck_meta(sc_path)[0] == 3):
+            # a 3-D beam deck: keep the yaml only when it IS the deck's
+            # mesh on the 3-D beam SG axes (a v2.1.1 yaml in the deck's
+            # own axes would run periodic along y3 with exit 0)
+            if yaml_n_model is not None and yaml_n_model != 1:
+                # n_model 1 asked over this deck's plate or solid yaml: a
+                # deck that is not a beam deck cannot become one, so its
+                # yaml (hand edits included) is left alone, no delete advice
+                try:
+                    beam_header(sc_path)
+                except ValueError as e:
+                    raise ValueError(
+                        "%s: n_model 1 asks for a 3-D beam SG, but the deck is "
+                        "not a SwiftComp beam deck (%s).  The existing %s "
+                        "(n_model %d) is left as it is: convert without "
+                        "n_model 1 to keep using it"
+                        % (sc_path, e, yml, yaml_n_model))
+            kept = load_sg_input(yml)
+            cause = beam3d_kept_cause(sc_path, kept, yaml_n_model)
+            if cause is not None:
+                raise ValueError(
+                    "%s: the existing %s is not this deck's 3-D beam SG: "
+                    "%s.  It is newer than the deck, so it would be kept "
+                    "(hand edits win) and run on the wrong axes or mesh -- "
+                    "refused, nothing written.  Delete %s and %s, then "
+                    "convert again" % (sc_path, yml, cause, yml, msh))
+            return kept
         return load_sg_input(yml)
     sc = read_sc(sc_path)
     n_model = default_n_model(sc["dim"]) if n_model is None else int(n_model)
