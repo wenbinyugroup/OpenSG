@@ -153,7 +153,15 @@ how the $6\times6$ is built, with the SwiftComp material codes:
 |---|---|---|
 | `angle` | ply angle in degrees about the thickness axis $y_3$, applied when the stiffness is built from constants | 0.0 |
 | `density` | mass density; used by the beam route's $6\times6$ mass matrix | none |
+| `cte` | coefficients of thermal expansion per degree, in the material axes: one number, `[a11, a22, a33]`, or the six values `[a11, a22, a33, 2a23, 2a13, 2a12]` | none |
 | `aux` | the auxiliary line of a converted `.sc` (temperature and density), carried through; the elastic path does not use it | none |
+
+A solid-model run (`n_model: 3`) of a yaml in which any material gives `cte` also solves a unit temperature
+change, as one more load case on the same matrix as the six unit strains. It prints the effective coefficients
+`alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12` in the `.out` after the engineering constants. A material
+without `cte` then counts as 0. The ply `angle` and the element frames rotate the expansion as a strain. Both
+spellings take the key. A yaml that gives no `cte` runs as before and writes the same `.out`. A plate or beam
+yaml that gives it prints one NOTE line and ignores it.
 
 Type 1 with `angle` is the recommended form, because the ply data stays visible in one place.
 The honeycomb sandwich of example 3 writes its two face laminae and its core this way ({numref}`fig-mat-solid-materials`):

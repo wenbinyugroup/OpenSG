@@ -19,6 +19,8 @@ core, resolved by opensg_solid/__init__ via $FE_JAX_CORE.
 #   dphi_dxi_qnp        (Q, N, p) parametric basis gradients
 #   phi_qn              (Q, N) basis values;  W_q (Q,) quadrature weights
 #   C_ess / C_in        (E, 6, 6) / (6, 6) per-element stiffness
+#   a_ess               (E, 6) per-element free thermal strain per unit
+#                       temperature (the temperature load case)
 #   periodic_cells, reduced_periodic_cells
 #                       (E, N) master-node (periodic) connectivity
 #   u_g_flat            (n_unique,) unraveled dof vector (zero seed)
@@ -36,6 +38,9 @@ core, resolved by opensg_solid/__init__ via $FE_JAX_CORE.
 #   inv_blocks          (nodes, 3, 3) block-Jacobi inverse diagonals
 #   eig_max, eig_min, theta   power-method bounds + Chebyshev shifts
 #   D_bar, omega        (H, H) direct Ge^T C Ge integral; SG measure
+#   Dha, Dea, Daa       temperature case: (n_unique,) load column, (6,)
+#                       direct C a integral, () direct a^T C a integral
+#   v_e, b_es           (E,) element measures, (E, 6) C a per element
 # working (beam KKT)
 #   D_hh_e..D_le_e      element bilinear forms from AD of the energies
 #   Dhh, Dll, Dhl       sparse COO (N_primal, N_primal); Dhe, Dle
@@ -254,6 +259,79 @@ def calculate_RHS_and_Ke_batch_periodic(
     rhs_matrix = R_global_cases.reshape(num_cases, -1).T
     rhs_matrix = rhs_matrix.at[0:3, :].set(0.0)
     return rhs_matrix, J_uu_batch
+
+
+@partial(jax.jit, static_argnames=['n_sg'])
+def temperature_case_periodic(
+    x_end: jnp.ndarray, dphi_dxi_qnp: jnp.ndarray, phi_qn: jnp.ndarray,
+    W_q: jnp.ndarray, C_ess: jnp.ndarray, a_ess: jnp.ndarray,
+    periodic_cells, u_g_flat: jnp.ndarray, n_sg: int
+):
+    """The temperature load case of the solid model: one more strain case,
+    the free thermal strain a_ess of each element, on the same matrix.
+
+    In:
+        x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, periodic_cells, u_g_flat,
+            n_sg: as calculate_RHS_and_Ke_batch_periodic.
+        a_ess: (E, 6) per-element strain case, Voigt xx yy zz yz xz xy.
+    Out:
+        Dha: (n_unique,) = sum int B^T C a dV, scattered like Dhe, rows
+            0:3 zeroed (pinned dofs).
+        Dea: (6,) = sum int C a dV.
+        Daa: () = sum int a^T C a dV.
+    """
+    N = x_end.shape[1]
+    U = 3
+    u0 = jnp.zeros((N, U), dtype=x_end.dtype)
+
+    def element_residual(x_nd, C_ss, a_s):
+        return _element_residual_single_case(
+            u0, x_nd, dphi_dxi_qnp, phi_qn, W_q, C_ss, a_s)
+
+    batch_processor = jax.vmap(element_residual, in_axes=(0, 0, 0))
+    # the element axis in slabs, with the budget rule of
+    # calculate_RHS_and_Ke_batch_periodic (OPENSG_SLAB_BYTES)
+    E_tot = int(x_end.shape[0])
+    _budget = float(os.environ.get("OPENSG_SLAB_BYTES", 4e9))
+    _chunk = max(1, int(_budget / (int(W_q.shape[0]) * (N * U) ** 2 * 8)))
+    if E_tot <= _chunk:
+        R_e = batch_processor(x_end, C_ess, a_ess)
+    else:
+        _n_ch = -(-E_tot // _chunk)
+        _pad_n = _n_ch * _chunk - E_tot
+
+        def _pad(arr):
+            if not _pad_n:
+                return arr
+            return jnp.concatenate(
+                [arr, jnp.repeat(arr[-1:], _pad_n, axis=0)], axis=0)
+
+        _x, _C, _a = _pad(x_end), _pad(C_ess), _pad(a_ess)
+        R_sl = jax.lax.map(
+            lambda t: batch_processor(*t),
+            (_x.reshape((_n_ch, _chunk) + _x.shape[1:]),
+             _C.reshape((_n_ch, _chunk) + _C.shape[1:]),
+             _a.reshape((_n_ch, _chunk) + _a.shape[1:])))
+        R_e = R_sl.reshape((_n_ch * _chunk,) + R_sl.shape[2:])[:E_tot]
+
+    Dha = transform_element_node_to_global_unraveled_sum(
+        periodic_cells=periodic_cells, v_en=R_e,
+        num_nodes=u_g_flat.shape[0] // 3).reshape(-1)
+    Dha = Dha.at[0:3].set(0.0)
+
+    def element_measure(x_nd):
+        J_qdp = jnp.einsum("nd,qnp->qdp", x_nd, dphi_dxi_qnp)
+        if n_sg > 1:
+            detJ_q = jnp.abs(jnp.linalg.det(J_qdp))
+        else:
+            detJ_q = jnp.abs(J_qdp[..., 0, 0])
+        return jnp.sum(detJ_q * W_q)
+
+    v_e = jax.vmap(element_measure)(x_end)
+    b_es = jnp.einsum("eij,ej->ei", C_ess, a_ess)
+    Dea = jnp.einsum("ei,e->i", b_es, v_e)
+    Daa = jnp.einsum("ei,ei,e->", a_ess, b_es, v_e)
+    return Dha, Dea, Daa
 
 
 def ebe_jacobian_product_periodic(J_uu, periodic_cells, n_unique_u,

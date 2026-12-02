@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Effective coefficients of thermal expansion of the solid model (`n_model: 3`). A material block may give `cte`
+  (per degree, in the material axes): one number, `[a11, a22, a33]`, or the six values
+  `[a11, a22, a33, 2a23, 2a13, 2a12]`. When any material of the yaml gives it, the run solves one more load
+  case, a unit temperature change, on the same matrix as the six unit strains. The `.out` gains the block "The
+  Effective Coefficients of Thermal Expansion" (`alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12`) after the
+  engineering constants. A material without `cte` counts as 0, and all zeros print six zeros without a solve.
+  The ply `angle` and the element frames rotate the expansion as a strain. `read_k_blocks` returns the six
+  values under `cte`.
+- A yaml that gives no `cte` runs as before and writes the same `.out`. A plate or beam yaml that gives `cte`
+  runs as before and prints one NOTE line. The `gamg` solver refuses a non-zero `cte`.
+- Checked against SwiftComp 2.1 on a plain-weave SG with yarn frames (44,544 tet4 elements): the 6x6 stiffness
+  and the six coefficients agree in every printed digit. `tests/unit/test_cte.py` holds 31 tests.
+
 ## 2.1.1 (2026-11-04)
 
 ### Solid segment route

@@ -153,7 +153,7 @@ def _cheb_reduce(V0_matrix, Dhe, x_end, dphi_dxi_qnp, phi_qn, W_q,
 
 def full_homogenization_pipeline(
     x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
-    periodic_cells, unique_dofs, n_unique, n_model, n_sg
+    periodic_cells, unique_dofs, n_unique, n_model, n_sg, tcase=None
 ):
     """SSDM Chebyshev-preconditioned CG homogenization: solve the periodic
     fluctuation columns and reduce to the effective macro law (selectable
@@ -169,9 +169,12 @@ def full_homogenization_pipeline(
          weights; C_ess (E, 6, 6) per-element stiffness; periodic_cells
          (E, N) master connectivity; unique_dofs (n_unique,) global dof
          ids; n_unique int solve size; n_model 1 beam / 2 plate /
-         3 solid; n_sg SG dimension
+         3 solid; n_sg SG dimension, tcase dict {Dha (n_unique,),
+         Dea (6,)} of the temperature load case or None
     Out: C_eff (H, H) effective stiffness; V0_matrix (n_unique, H)
-         fluctuation columns; omega float SG measure."""
+         fluctuation columns; omega float SG measure.  With tcase the
+         column -Dha is solved with the others and tcase gains "row"
+         (6,) = Dea + Dhe^T V7 and "col" (6,) = Dea + V0^T Dha."""
     # this route FUSES assembly and preconditioner setup into one
     # opaque jit, so the bar carries the indeterminate marker across
     # it (never a faked percentage) -- sg_progress
@@ -198,6 +201,9 @@ def full_homogenization_pipeline(
     # small but above tol means the interval is fine and CG simply ran
     # out of iterations -> 4x the cap (widening would only slow it).
     B = -Dhe.T
+    if tcase is not None:
+        # the temperature load case: one more row of B, the same solve
+        B = jnp.vstack([B, -jnp.asarray(tcase["Dha"], B.dtype)[None, :]])
     bnorm = jnp.maximum(jnp.linalg.norm(B, axis=1), 1e-300)
     A_op = jax.tree_util.Partial(
         ebe_jacobian_product_periodic, J_euu, periodic_cells, n_unique)
@@ -223,6 +229,12 @@ def full_homogenization_pipeline(
             "iter1 cg did not converge (worst relres %.2e, tol %.0e)"
             " after 4 attempts -- run --solver direct or --solver amg"
             " for this SG" % (worst, _CHEB_TOL))
+    if tcase is not None:
+        H = Dhe.shape[1]
+        X, D = np.asarray(V0T).T, np.asarray(Dhe)
+        tcase["row"] = tcase["Dea"] + D.T @ X[:, H]
+        tcase["col"] = tcase["Dea"] + X[:, :H].T @ tcase["Dha"]
+        V0T = V0T[:H]
     V0_matrix = V0T.T
     C_eff, omega = _cheb_reduce(V0_matrix, Dhe, x_end, dphi_dxi_qnp,
                                 phi_qn, W_q, C_ess, n_model, n_sg)
@@ -231,7 +243,7 @@ def full_homogenization_pipeline(
 
 def _homo_direct(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
                  periodic_cells, unique_dofs, n_unique, n_model, n_sg,
-                 bdofs=None):
+                 bdofs=None, tcase=None):
     """Direct-sparse variant of full_homogenization_pipeline (the
     default): SAME element kernels and the SAME pinned-first-node system
     the EBE operator applies (rows 0:3 -> identity, zero RHS), assembled
@@ -247,18 +259,31 @@ def _homo_direct(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
          (E, 6, 6) per-element stiffness; periodic_cells (E, N)
          connectivity; unique_dofs (n_unique,) global dof ids; n_unique
          int solve size; n_model 1 beam / 2 plate / 3 solid; n_sg SG
-         dimension; bdofs (n_b,) int global DOFs or None (periodic)
+         dimension; bdofs (n_b,) int global DOFs or None (periodic),
+         tcase dict {Dha (n_unique,), Dea (6,)} of the temperature load
+         case or None
     Out: C_eff (H, H) effective stiffness; V0_matrix (n_unique, H)
-         fluctuation columns; omega float SG measure."""
+         fluctuation columns; omega float SG measure.  With tcase the
+         column -Dha is solved on the same factorization and tcase gains
+         "row" (6,) = Dea + Dhe^T V7 and "col" (6,) = Dea + V0^T Dha."""
     # slab-streamed assembly by default (OPENSG_ASSEMBLY=device for the
     # historical all-device program) -- live memory stays slab-bounded
     Dhe, A_csr, pin = assemble_rhs_and_pinned_csr(
         x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, periodic_cells,
         u_0_g[unique_dofs], n_model, n_sg, n_unique, bdofs=bdofs)
     RHS = -np.asarray(Dhe)              # rows 0:3 already zeroed
+    if tcase is not None:
+        # the temperature load case: the seventh right-hand side
+        RHS = np.hstack([RHS, -np.asarray(tcase["Dha"], float)[:, None]])
     if bdofs is not None:
         RHS[pin] = 0.0                  # w = 0 on the boundary nodes
-    V0_matrix = jnp.asarray(_sparse_direct_solve(A_csr, RHS, sym=True))
+    X = _sparse_direct_solve(A_csr, RHS, sym=True)
+    if tcase is not None:
+        H = np.asarray(Dhe).shape[1]
+        tcase["row"] = tcase["Dea"] + np.asarray(Dhe).T @ X[:, H]
+        tcase["col"] = tcase["Dea"] + X[:, :H].T @ tcase["Dha"]
+        X = X[:, :H]
+    V0_matrix = jnp.asarray(X)
     D1 = jnp.einsum('ni,nj->ij', V0_matrix, Dhe)
     D_bar, omega = compute_homogenized_constants(
         x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, n_model, n_sg)
@@ -1191,7 +1216,7 @@ def _knum(v):
 
 
 def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
-               mass=None):
+               mass=None, cte=None):
     """Write an effective stiffness in the SwiftComp .K format (as a .out
     file): stiffness, compliance and (3-D solid law only) the orthotropic-
     approximated engineering constants; OpenSG banner at the top, 'Time
@@ -1208,7 +1233,10 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
          'Cauchy Continuum' (3-D solid 6x6);  '' -> 'The Effective
          Stiffness Matrix' (no macro law names itself that -- do not use);
          mass (6, 6) | None -- beam mass matrix, written VABS .K style
-         ('The 6X6 Mass Matrix') after the compliance
+         ('The 6X6 Mass Matrix') after the compliance,
+         cte (6,) | None -- effective CTEs [11 22 33 23 13 12] of the
+         3-D solid law, engineering shears, written after the engineering
+         constants (constants=True only)
     Out: the .out file at path; returns None."""
     C = np.asarray(C, float)
     if not np.isfinite(C).all():
@@ -1254,6 +1282,13 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
                        ("nu13", -S[0, 2]/S[0, 0]),
                        ("nu23", -S[1, 2]/S[1, 1])):
             f.write("  %-4s=%s\n" % (lbl, _knum(v)))
+        if cte is not None:
+            f.write("\n The Effective Coefficients of Thermal Expansion\n"
+                    " ----------------------------------------------------------\n")
+            for lbl, v in zip(("alpha11", "alpha22", "alpha33", "2alpha23",
+                               "2alpha13", "2alpha12"),
+                              np.asarray(cte, float).ravel()):
+                f.write("  %-8s=%s\n" % (lbl, _knum(v)))
         if solve_time is not None:
             f.write("\n Time taken: %.2f sec\n" % solve_time)
 
@@ -1493,6 +1528,27 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                  if frames_are_noop(sc["orientation"]) else "applied"))
     elif elem_rotation is None:
         print(" frames    : none in the file (material angle only)")
+    # the effective CTEs: the yaml is the request.  A material block that
+    # mentions `cte` makes the solid model report the effective CTEs, and
+    # a non-zero value adds the temperature load case (a block without
+    # the key counts as zero, all zeros give six zeros without a solve).
+    # No `cte` anywhere: none of this runs.
+    a_ess, a_ref, cte_asked = None, 0.0, False
+    if any(m.get("cte") is not None for m in sc["materials"].values()):
+        if n_model != 3:
+            print(" NOTE: the cte values are used by the solid model"
+                  " (n_model 3) only, this n_model %d run ignores them"
+                  % n_model)
+        else:
+            from .sg_materials import get_heterogeneous_cte
+            cte_asked = True
+            a_ess = get_heterogeneous_cte(sc, material_param, angles,
+                                          elem_rotation)
+            a_ref = float(jnp.max(jnp.abs(a_ess)))
+        if a_ref > 0.0 and solver == "gamg":
+            raise ValueError("the effective CTEs are not available with"
+                             " solver gamg, run solver direct, cg, amg or"
+                             " stream")
     n_sg = sc["dim"]
 
     def _emit_plot():
@@ -1695,16 +1751,36 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     _print_solver(solver)
 
     u_0_g_full = jnp.zeros(shape=(V * 3))
+    tcase = None          # the temperature load case, solid model only
+    if a_ref > 0.0:
+        # the strain case a_ess / a_ref has the size of a unit-strain
+        # column, beta_eff = a_ref times its row of the reduction
+        from .sg_assembly import temperature_case_periodic
+        a_unit = jnp.asarray(a_ess) / a_ref
+        parts = ([(b["x_end"], b["dphi_dxi_qnp"], b["phi_qn"], b["W_q"],
+                   b["C_ess"], a_unit[jnp.asarray(b["idx"])],
+                   b["periodic_cells"]) for b in bat] if mixed else
+                 [(x_end, dphi_dxi_qnp, phi_qn, W_q, jnp.asarray(C_ess),
+                   a_unit, periodic_cells_en)])
+        Dha, Dea, Daa = 0.0, 0.0, 0.0
+        for x_b, dphi_b, phi_b, W_b, C_b, a_b, pc_b in parts:
+            Dha_b, Dea_b, Daa_b = temperature_case_periodic(
+                x_b, dphi_b, phi_b, W_b, C_b, a_b, pc_b,
+                u_0_g_full[unique_dofs], n_sg)
+            Dha = Dha + np.asarray(Dha_b, float)
+            Dea = Dea + np.asarray(Dea_b, float)
+            Daa = Daa + float(Daa_b)
+        tcase = {"Dha": Dha, "Dea": Dea, "Daa": Daa}
     _amg_ctx = None       # iter 2 hierarchy handle (ladder reuses it)
     if mixed:
         C_eff, V0_matrix, omega = homo_direct_batched(
             bat, u_0_g_full, unique_dofs, n_unique, points, n_model,
-            n_sg, bdofs=bdofs)
+            n_sg, bdofs=bdofs, tcase=tcase)
     elif solver == "direct":
         C_eff, V0_matrix, omega = _homo_direct(
             x_end, u_0_g_full, dphi_dxi_qnp, phi_qn, W_q, C_ess,
             periodic_cells_en, unique_dofs, n_unique, n_model, n_sg,
-            bdofs=bdofs)
+            bdofs=bdofs, tcase=tcase)
     elif solver == "amg":
         # iter 2: assembled-CSR smoothed-aggregation AMG-preconditioned
         # CG (sg_amg) -- hierarchy built ONCE on CPU (pyamg), V-cycle +
@@ -1715,7 +1791,7 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         C_eff, V0_matrix, omega, _amg_ctx = amg_homo(
             x_end, u_0_g_full, dphi_dxi_qnp, phi_qn, W_q, C_ess,
             periodic_cells_en, unique_dofs, n_unique, n_model, n_sg,
-            points, cells)
+            points, cells, tcase=tcase)
     elif solver == "gamg":
         # iter 4: the SAME pinned CSR handed to a PETSc KSP -- CG with
         # PC GAMG (smoothed aggregation) via petsc4py
@@ -1736,11 +1812,12 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         from opensg_solid.sg_stream import stream_homo
         C_eff, V0_matrix, omega = stream_homo(
             x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess,
-            periodic_cells_en, n_unique, n_model, n_sg)
+            periodic_cells_en, n_unique, n_model, n_sg, tcase=tcase)
     else:
         C_eff, V0_matrix, omega = full_homogenization_pipeline(
             x_end, u_0_g_full, dphi_dxi_qnp, phi_qn, W_q, C_ess,
-            periodic_cells_en, unique_dofs, n_unique, n_model, n_sg)
+            periodic_cells_en, unique_dofs, n_unique, n_model, n_sg,
+            tcase=tcase)
         # iter 1: hand the refined-plate ladder a device-resident
         # constrained solver (sg_assembly.make_constrained_solver).
         # Without this ctx the "GPU route" silently fell back to a
@@ -1756,6 +1833,19 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         # divided by omega_user inside the assembly
         C_eff = np.asarray(C_eff) * (float(omega) / omega_user)
         omega = omega_user
+    if tcase is not None:
+        # the effective CTEs: beta_eff from the seventh row, divided by
+        # the omega C_eff was divided by, then alpha = C_eff^-1 beta
+        beta_eff = a_ref * np.asarray(tcase["row"], float) / float(omega)
+        cte_eff = np.linalg.solve(np.asarray(C_eff, float), beta_eff)
+        cte_rec = float(np.linalg.norm(tcase["row"] - tcase["col"])
+                        / max(np.linalg.norm(tcase["row"]), 1e-300))
+        if cte_rec > 1e-6:
+            print(" WARNING: CTE reciprocity %.2e (seventh row against"
+                  " seventh column, above 1e-6)" % cte_rec)
+    elif cte_asked:
+        # `cte` mentioned with every value zero: six zeros, no solve
+        beta_eff, cte_eff, cte_rec = np.zeros(6), np.zeros(6), 0.0
 
     if not mixed:
         r = {"C_eff": np.asarray(C_eff), "V0": V0_matrix, "C_ess": C_ess,
@@ -1792,6 +1882,9 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     # argument or the blocks; the beam branch above stores the same)
     r["ply_angles"], r["ply_angles_as_given"] = ply_angles_used(
         sc, material_param, angles)
+    if cte_asked:
+        r["beta_eff"], r["cte_eff"] = beta_eff, cte_eff
+        r["cte_reciprocity"] = cte_rec
 
     if shear_refined:
         # (the model/shear_refined guard lives at the top of the function)
@@ -1976,6 +2069,7 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                                                  _bc),
                    constants=(n_model == 3),
                    name="Classical Plate" if n_model == 2
-                        else "Cauchy Continuum")
+                        else "Cauchy Continuum",
+                   cte=r.get("cte_eff"))
     _emit_plot()
     return r

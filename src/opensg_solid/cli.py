@@ -340,6 +340,11 @@ def main(argv=None):
         raise SystemExit("refused: %s" % _e)
     print(r["law_title"] + ":")
     print(r["law"])
+    if r.get("cte_eff") is not None:
+        # the effective CTEs, when a material of the yaml mentions `cte`
+        print("Effective CTE  [alpha11 alpha22 alpha33 2alpha23 2alpha13"
+              " 2alpha12]:")
+        print(r["cte_eff"])
     if analysis == "H":
         print("Homogenization stored in %s.out" % base)
         print("Time taken: %.2f sec" % float(r["solve_time"]))

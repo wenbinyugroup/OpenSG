@@ -428,7 +428,29 @@ def _load_yaml(path):
     return normalize_orientation_key(raw, path)
 
 
-def _material_from_list_entry(m):
+def _cte_values(v, name):
+    """The optional `cte` of one material block as a list of floats.
+
+    One value (isotropic), three (material axes 1 2 3) or six
+    ([a11 a22 a33 2a23 2a13 2a12]), every one a finite number.
+
+    In:  v -- the yaml `cte` value, a number or a list of numbers, name --
+         the material name or id, quoted in the message
+    Out: list[float] of length 1, 3 or 6 (raises ValueError otherwise)."""
+    items = list(v) if isinstance(v, (list, tuple)) else [v]
+    try:
+        out = [float(x) for x in items]
+    except (TypeError, ValueError):
+        out = None
+    if out is None or len(out) not in (1, 3, 6) \
+            or not all(np.isfinite(out)):
+        raise ValueError(
+            "material %s: cte needs 1, 3 or 6 finite numbers, got %d "
+            "value(s) %r" % (name, len(items), v))
+    return out
+
+
+def _material_from_list_entry(m, mid=None):
     """One entry of the LIST-form `materials:` block -> a canonical block.
 
     The 2-D solid dialect spells a material either flat
@@ -436,8 +458,9 @@ def _material_from_list_entry(m):
     {E,G,nu}`, io.msh_to_yaml).  Both are the nine engineering
     constants, i.e. a type-1 block.
 
-    In:  m dict
-    Out: {"type": 1, "engineering": [9], "density": rho, "name": str}."""
+    In:  m dict, mid int | None -- the 1-based material id, for messages
+    Out: {"type": 1, "engineering": [9], "density": rho, "name": str,
+         "cte": [1 | 3 | 6] when the entry gives one}."""
     m = _num(m)
     el = m.get("elastic", m)
     if not all(k in el for k in ("E", "G", "nu")):
@@ -458,19 +481,22 @@ def _material_from_list_entry(m):
     ang = m.get("angle")
     if ang is not None and float(ang) != 0.0:
         out["angle"] = float(ang)
+    if "cte" in m:
+        out["cte"] = _cte_values(m["cte"], m.get("name", mid))
     if "name" in m:
         out["name"] = str(m["name"])
     return out
 
 
-def _material_from_dict_entry(m):
+def _material_from_dict_entry(m, mid=None):
     """One entry of the DICT-form `materials:` block -> a canonical block.
 
     The canonical solid dialect (what io.sc_to_yaml emits and
     sg_mesh.load_sg_input reads): `type` 0 (E/nu), 1 (nine `engineering`
-    constants) or 2 (the stored 6x6 `C`), plus optional `angle`/`density`.
+    constants) or 2 (the stored 6x6 `C`), plus optional `angle`/`density`
+    and `cte`.
 
-    In:  m dict
+    In:  m dict, mid int | None -- the material id, for messages
     Out: the same dict, numified and validated."""
     m = _num(m)
     t = int(m.get("type", ORTHO))
@@ -494,6 +520,8 @@ def _material_from_dict_entry(m):
     for k in ("angle", "density"):
         if m.get(k) is not None and float(m[k]) != 0.0:
             out[k] = float(m[k])
+    if "cte" in m:
+        out["cte"] = _cte_values(m["cte"], m.get("name", mid))
     if "name" in m:
         out["name"] = str(m["name"])
     return out
@@ -616,11 +644,12 @@ def read_opensg_yaml(path, dim=None):
     if mats_raw is None:
         raise ValueError("%s carries no `materials:` block" % path)
     if isinstance(mats_raw, dict):
-        materials = {int(k): _material_from_dict_entry(v)
+        materials = {int(k): _material_from_dict_entry(v, int(k))
                      for k, v in mats_raw.items()}
         mat_names = None
     else:
-        blocks = [_material_from_list_entry(m) for m in mats_raw]
+        blocks = [_material_from_list_entry(m, k + 1)
+                  for k, m in enumerate(mats_raw)]
         materials = {k + 1: b for k, b in enumerate(blocks)}
         mat_names = [b.get("name") for b in blocks]
 

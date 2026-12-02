@@ -439,6 +439,10 @@ def load_sg_input(path, out_base=None):
         cells = [[int(v) for v in c] for c in raw["cells"]]
     mat_id = np.asarray(raw["mat_id"], np.int64)
     materials = {int(k): _numify(v) for k, v in raw["materials"].items()}
+    for k, m in materials.items():
+        if isinstance(m, dict) and "cte" in m:    # the optional CTE values
+            from opensg_solid.io.sg_input import _cte_values
+            m["cte"] = _cte_values(m["cte"], m.get("name", k))
     scale = float(raw.get("scale", 1.0))
     ori = raw.get(ORIENTATION_KEY)            # optional (E, 9) frames, yaml order
     if ori is not None:
