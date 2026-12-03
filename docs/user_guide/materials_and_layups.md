@@ -166,7 +166,10 @@ A plate (`n_model: 2`) or beam (`n_model: 1`) run of such a yaml solves the same
 own matrix and prints, after the compliance, the thermal stress resultants per unit temperature change (plate
 `N11T N22T N12T M11T M22T M12T`, beam `F1T M1T M2T M3T`, the refined laws with zero transverse shear entries) and
 the free thermal strains of the law (its compliance times those resultants). The temperature is uniform over the
-SG and along the plate or beam.
+SG and along the plate or beam. The printed resultants are those of the free thermal stress C alpha, so they are
+positive where the material expands, the sign of the thermal resultants of classical lamination theory
+(N = A eps + B kappa - NT per unit temperature change). SwiftComp 2.1 prints the same numbers with the opposite
+sign.
 
 Type 1 with `angle` is the recommended form, because the ply data stays visible in one place.
 The honeycomb sandwich of example 3 writes its two face laminae and its core this way ({numref}`fig-mat-solid-materials`):

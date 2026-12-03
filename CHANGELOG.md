@@ -19,12 +19,19 @@
   `N11T N22T N12T M11T M22T M12T`, Reissner-Mindlin also `Q1T Q2T` = 0, Euler-Bernoulli beam `F1T M1T M2T M3T`,
   Timoshenko beam `F1T F2T F3T M1T M2T M3T` with `F2T = F3T = 0`) and "The Effective Thermal Strains per Unit
   Temperature Change" (the law's compliance times those resultants). `read_k_blocks` returns them under
-  `thermal_resultants` and `thermal_strains`. The solid segment route (aperiodic beam segment) prints one NOTE
+  `thermal_resultants` and `thermal_strains`. The resultants are those of the free thermal stress C alpha
+  (positive where the material expands, the sign of classical lamination theory). SwiftComp 2.1 prints them with
+  the opposite sign. The solid segment route (aperiodic beam segment) prints one NOTE
   line and ignores `cte`.
 - A yaml that gives no `cte` runs as before and writes the same `.out`. The `gamg` solver refuses a non-zero
   `cte`.
-- Checked against SwiftComp 2.1 on a plain-weave SG with yarn frames (44,544 tet4 elements): the 6x6 stiffness
-  and the six coefficients agree in every printed digit. `tests/unit/test_cte.py` holds 46 tests (plate and
+- Checked against SwiftComp 2.1. A plain-weave SG with yarn frames (44,544 tet4 elements) and two small solid SGs
+  (2-D and 3-D, two phases) agree in the 6x6 stiffness and the six coefficients in every printed digit. A
+  two-layer plate (Kirchhoff-Love) and a two-material beam section (Euler-Bernoulli and Timoshenko) agree in the
+  plate A and B blocks, the beam 4x4 and 6x6, the beam mass matrix and every thermal resultant, the resultants
+  with the opposite sign. On 2-node line elements SwiftComp's plate D block is 15/16 of the lamination value (one
+  Gauss point per element) and OpenSG's is 0.64 % above it (the linear element), so a 1-D plate SG needs
+  higher-order elements for an exact D. `tests/unit/test_cte.py` holds 46 tests (plate and
   beam: the free expansion of one material, classical lamination theory for a laminate, a beam section of two
   materials with zero Poisson ratios).
 
