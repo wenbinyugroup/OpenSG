@@ -1,10 +1,12 @@
-"""Effective CTEs of the solid model (n_model 3): the yaml key `cte` of the material blocks is the request.
+"""Thermal coefficients of the solid, plate and beam models: the yaml key `cte` of the material blocks is the request.
 
 Each test writes its own small SG into tmp_path and runs the engine. The expected values are closed forms computed
 here with numpy alone: one material (the CTE column itself), the ply rotation of the strain column, the laminate
 as a 1-D SG (book Eq. 4.74 and 4.77 with 4.69), and the two-phase identity between the effective stiffness and the
-effective thermal stress coefficients. Exact checks pass at 1e-8 relative to the largest entry, the iterative
-routes at 1e-5."""
+effective thermal stress coefficients. The plate and beam models: the free expansion of one material, the thermal
+stress resultants of a laminate (classical lamination theory, book Eq. 5.60 to 5.62) and of a beam section of two
+materials with zero Poisson ratios. Exact checks pass at 1e-8 relative to the largest entry, the iterative routes at
+1e-5."""
 import os
 import shutil
 import struct
@@ -203,9 +205,9 @@ def iso_block(E, nu, cte):
     return m
 
 
-def run(path, tmp_path, n_model=3, solver="direct"):
+def run(path, tmp_path, n_model=3, solver="direct", refined=0):
     from opensg_solid.sg_homo import plate_homo_2d
-    return plate_homo_2d(path, n_model=n_model, refined=0, plot=False, workdir=str(tmp_path),
+    return plate_homo_2d(path, n_model=n_model, refined=refined, plot=False, workdir=str(tmp_path),
                          recovery=False, solver=solver)
 
 
@@ -465,20 +467,151 @@ def test_all_zero_cte_prints_six_zeros(tmp_path):
     assert "cte" in k and np.all(k["cte"] == 0.0) and k["cte"].shape == (6,)
 
 
-def test_plate_model_ignores_cte_with_one_note(tmp_path, capsys):
-    nodes = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0],
-             [2.0, 1.0, 0.0]]
-    cells = [[0, 1, 4, 3], [1, 2, 5, 4]]
-    p0 = write_yaml(tmp_path, "plate0", 2, nodes, cells, [1, 1], {1: lam_block(angle=30.0, cte=None)})
-    r0 = run(p0, tmp_path, n_model=2)
-    capsys.readouterr()
-    pc = write_yaml(tmp_path, "platec", 2, nodes, cells, [1, 1], {1: lam_block(angle=30.0)})
-    rc = run(pc, tmp_path, n_model=2)
-    printed = capsys.readouterr().out
-    assert sum("NOTE" in ln and "cte" in ln for ln in printed.splitlines()) == 1
-    close(rc["law"], r0["law"], rtol=1e-12)
-    assert "cte_eff" not in rc
-    assert not _has_cte_block(out_of(pc, tmp_path))
+# ---------------------------------------------------------------- plate and beam models
+def plate_thermal_clt(C_list, a_list, z_list):
+    """Book (5.60) to (5.62), a laminate as a 1-D SG: per ply Q alpha_e = b_e - C_et C_tt^-1 b_t (b = C a, plane
+    stress), N^T = sum Q alpha_e (z1 - z0), M^T = sum Q alpha_e (z1^2 - z0^2) / 2, y3 measured from the node origin."""
+    e, t = [0, 1, 5], [2, 3, 4]
+    NT, MT = np.zeros(3), np.zeros(3)
+    for C, a, (z0, z1) in zip(C_list, a_list, z_list):
+        b = C @ a
+        qa = b[e] - C[np.ix_(e, t)] @ np.linalg.solve(C[np.ix_(t, t)], b[t])
+        NT += qa * (z1 - z0)
+        MT += qa * (z1 ** 2 - z0 ** 2) / 2.0
+    return np.concatenate([NT, MT])
+
+
+def _plate_sg(kind, tmp_path, name, block):
+    if kind == "1d":
+        nodes, cells = line1d([0.25, 0.25, 0.25, 0.25])
+    else:                                   # 2-D plate SG: x in the plane (periodic), y through the thickness
+        nodes, cells, _ = grid2d(4)
+    return write_yaml(tmp_path, name, 2, nodes, cells, [1] * len(cells), {1: block})
+
+
+@pytest.mark.parametrize("kind", ["1d", "2d"])
+def test_plate_one_material_expands_freely(tmp_path, kind):
+    E, nu, a = P1
+    r = run(_plate_sg(kind, tmp_path, "plate_one_" + kind, iso_block(E, nu, a)), tmp_path, n_model=2)
+    th = r["thermal"]
+    assert th["model"] == "plate" and th["resultant_labels"][0] == "N11T"
+    free = np.array([a, a, 0.0, 0.0, 0.0, 0.0])
+    close(th["strains"], free)
+    close(th["resultants"], np.asarray(r["C_eff"]) @ free)
+    assert th["reciprocity"] < 1e-10, th["reciprocity"]
+
+
+def test_plate_laminate_thermal_resultants_clt(tmp_path):
+    angles, h = [0.0, 30.0, -30.0, 90.0], 0.25
+    nodes, cells = line1d([h] * 4)
+    p = write_yaml(tmp_path, "plate_lam", 2, nodes, cells, [1, 2, 3, 4],
+                   {k + 1: lam_block(angle=t) for k, t in enumerate(angles)})
+    r = run(p, tmp_path, n_model=2)
+    C0 = c_ortho(L_ENG)
+    want = plate_thermal_clt([r_sig(t) @ C0 @ r_sig(t).T for t in angles],
+                             [r_eps(t) @ col3(L_CTE) for t in angles],
+                             [(k * h, (k + 1) * h) for k in range(4)])
+    th = r["thermal"]
+    close(th["resultants"], want)
+    close(th["strains"], np.linalg.solve(np.asarray(r["C_eff"]), want))
+    assert th["reciprocity"] < 1e-10, th["reciprocity"]
+
+
+def test_plate_reissner_mindlin_adds_zero_shear_entries(tmp_path):
+    angles, h = [0.0, 30.0, -30.0, 90.0], 0.25
+    nodes, cells = line1d([h] * 4)
+    p = write_yaml(tmp_path, "plate_rm", 2, nodes, cells, [1, 2, 3, 4],
+                   {k + 1: lam_block(angle=t) for k, t in enumerate(angles)})
+    r = run(p, tmp_path, n_model=2, refined=1)
+    th, tc = r["thermal"], r["thermal_classical"]
+    assert th["model"] == "plate_rm" and len(th["resultants"]) == 8
+    assert np.all(th["resultants"][6:] == 0.0)
+    assert np.array_equal(th["resultants"][:6], tc["resultants"])
+    close(th["strains"], np.linalg.solve(np.asarray(r["ABDG"]), th["resultants"]))
+
+
+@pytest.mark.parametrize("refined", [0, 1])
+def test_beam_one_material_expands_freely(tmp_path, refined):
+    E, nu, a = P1
+    nodes, cells, _ = grid2d(4)
+    p = write_yaml(tmp_path, "beam_one", 1, nodes, cells, [1] * len(cells), {1: iso_block(E, nu, a)})
+    r = run(p, tmp_path, n_model=1, refined=refined)
+    tc, th = r["thermal_classical"], r["thermal"]
+    close(tc["strains"], [a, 0.0, 0.0, 0.0])
+    close(tc["resultants"], np.asarray(r["C_eff_EB"]) @ np.array([a, 0.0, 0.0, 0.0]))
+    assert tc["reciprocity"] < 1e-10, tc["reciprocity"]
+    if refined:
+        assert th["model"] == "beam_timo" and th["resultant_labels"] == ("F1T", "F2T", "F3T", "M1T", "M2T", "M3T")
+        close(th["strains"], [a, 0.0, 0.0, 0.0, 0.0, 0.0])
+    else:
+        assert th is tc
+
+
+def _beam_two_materials(tmp_path, name):
+    """A unit square section, material 1 on the left half (y2 < 0.5), zero Poisson ratios."""
+    nodes, cells, _ = grid2d(4)
+    xy = np.asarray(nodes)[:, :2]
+    cen = np.array([xy[c].mean(0) for c in cells])
+    mat = [1 if y2 < 0.5 else 2 for y2 in cen[:, 0]]
+    mats = {1: iso_block(P1[0], 0.0, P1[2]), 2: iso_block(P2[0], 0.0, P2[2])}
+    return write_yaml(tmp_path, name, 1, nodes, cells, mat, mats), cen, np.asarray(mat)
+
+
+@pytest.mark.parametrize("solver", ["direct", "cg"])
+def test_beam_two_materials_zero_poisson_closed_form(tmp_path, solver):
+    p, cen, mat = _beam_two_materials(tmp_path, "beam_two_" + solver)
+    r = run(p, tmp_path, n_model=1, solver=solver)
+    Ea = np.where(mat == 1, P1[0] * P1[2], P2[0] * P2[2]) / 16.0      # E alpha dA of each element
+    want = np.array([Ea.sum(), 0.0, (Ea * cen[:, 1]).sum(), -(Ea * cen[:, 0]).sum()])
+    close(r["thermal"]["resultants"], want, rtol=EXACT if solver == "direct" else ROUTE)
+
+
+@pytest.mark.parametrize("n_model", [1, 2])
+def test_plate_and_beam_all_zero_cte(tmp_path, n_model):
+    nodes, cells, _ = grid2d(4)
+    p = write_yaml(tmp_path, "zero_%d" % n_model, n_model, nodes, cells, [1] * len(cells),
+                   {1: iso_block(P1[0], P1[1], 0.0)})
+    r = run(p, tmp_path, n_model=n_model)
+    assert np.all(r["thermal"]["resultants"] == 0.0) and np.all(r["thermal"]["strains"] == 0.0)
+
+
+@pytest.mark.parametrize("n_model", [1, 2])
+def test_plate_and_beam_blocks_read_back(tmp_path, n_model):
+    from opensg_solid.io.k_file import read_k_blocks
+    E, nu, a = P1
+    nodes, cells, _ = grid2d(4)
+    mat = [1 if k % 3 else 2 for k in range(len(cells))]
+    p = write_yaml(tmp_path, "rb_%d" % n_model, n_model, nodes, cells, mat,
+                   {1: iso_block(E, nu, a), 2: iso_block(P2[0], P2[1], P2[2])})
+    r = run(p, tmp_path, n_model=n_model)
+    k = read_k_blocks(out_of(p, tmp_path))
+    th = r["thermal"]
+    assert list(k["thermal_resultants"]) == list(th["resultant_labels"])
+    assert list(k["thermal_strains"]) == list(th["strain_labels"])
+    assert np.array_equal(list(k["thermal_resultants"].values()), [_knum_value(v) for v in th["resultants"]])
+    assert np.array_equal(list(k["thermal_strains"].values()), [_knum_value(v) for v in th["strains"]])
+
+
+@pytest.mark.parametrize("n_model", [1, 2])
+def test_plate_and_beam_without_cte_have_no_thermal_block(tmp_path, n_model):
+    nodes, cells, _ = grid2d(4)
+    p = write_yaml(tmp_path, "none_%d" % n_model, n_model, nodes, cells, [1] * len(cells),
+                   {1: iso_block(P1[0], P1[1], None)})
+    r = run(p, tmp_path, n_model=n_model)
+    assert "thermal" not in r
+    with open(out_of(p, tmp_path)) as f:
+        assert "Thermal" not in f.read()
+
+
+@pytest.mark.parametrize("solver", ["cg", "stream"])
+def test_plate_routes_agree_with_direct(tmp_path, solver):
+    nodes, cells, inner = grid2d(8)
+    mat = [1 if x else 2 for x in inner]
+    mats = {1: lam_block(angle=30.0), 2: iso_block(P2[0], P2[1], P2[2])}
+    p = write_yaml(tmp_path, "proute", 2, nodes, cells, mat, mats)
+    rd = run(p, tmp_path, n_model=2)
+    rs = run(p, tmp_path, n_model=2, solver=solver)
+    close(rs["thermal"]["resultants"], rd["thermal"]["resultants"], rtol=ROUTE)
 
 
 # ---------------------------------------------------------------- the .out block, the API and the command

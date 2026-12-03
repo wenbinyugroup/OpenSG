@@ -345,6 +345,16 @@ def main(argv=None):
         print("Effective CTE  [alpha11 alpha22 alpha33 2alpha23 2alpha13"
               " 2alpha12]:")
         print(r["cte_eff"])
+    if r.get("thermal") is not None:
+        # plate and beam laws: the thermal stress resultants and the free
+        # thermal strains per unit temperature change
+        _th = r["thermal"]
+        print("Thermal stress resultants per unit temperature  [%s]:"
+              % " ".join(_th["resultant_labels"]))
+        print(_th["resultants"])
+        print("Thermal strains per unit temperature  [%s]:"
+              % " ".join(_th["strain_labels"]))
+        print(_th["strains"])
     if analysis == "H":
         print("Homogenization stored in %s.out" % base)
         print("Time taken: %.2f sec" % float(r["solve_time"]))

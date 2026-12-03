@@ -160,8 +160,13 @@ A solid-model run (`n_model: 3`) of a yaml in which any material gives `cte` als
 change, as one more load case on the same matrix as the six unit strains. It prints the effective coefficients
 `alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12` in the `.out` after the engineering constants. A material
 without `cte` then counts as 0. The ply `angle` and the element frames rotate the expansion as a strain. Both
-spellings take the key. A yaml that gives no `cte` runs as before and writes the same `.out`. A plate or beam
-yaml that gives it prints one NOTE line and ignores it.
+spellings take the key. A yaml that gives no `cte` runs as before and writes the same `.out`.
+
+A plate (`n_model: 2`) or beam (`n_model: 1`) run of such a yaml solves the same unit temperature change on its
+own matrix and prints, after the compliance, the thermal stress resultants per unit temperature change (plate
+`N11T N22T N12T M11T M22T M12T`, beam `F1T M1T M2T M3T`, the refined laws with zero transverse shear entries) and
+the free thermal strains of the law (its compliance times those resultants). The temperature is uniform over the
+SG and along the plate or beam.
 
 Type 1 with `angle` is the recommended form, because the ply data stays visible in one place.
 The honeycomb sandwich of example 3 writes its two face laminae and its core this way ({numref}`fig-mat-solid-materials`):

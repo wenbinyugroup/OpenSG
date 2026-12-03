@@ -30,6 +30,14 @@ comparison tooling:
  ----------------------------------------------------------
   alpha11 = ...  2alpha12= ...
 
+ The Effective Thermal Stress Resultants per Unit Temperature Change   <- plate/beam, when a material gives cte
+ ----------------------------------------------------------
+  N11T     = ...  (beam: F1T M1T M2T M3T)
+
+ The Effective Thermal Strains per Unit Temperature Change             <- plate/beam, when a material gives cte
+ ----------------------------------------------------------
+  alpha11  = ...  (plate: ... kappa11T ..., beam: ... kappa1T ...)
+
  Time taken: <x.xx> sec
 ```
 
@@ -37,6 +45,7 @@ comparison tooling:
 - ` Time taken: X sec` **last line**. Never report a solve without it.
 - Engineering-constants block only for a 3-D law (`constants=False` for beam/plate).
 - Thermal-expansion block only for a solid-model run of a yaml that gives `cte` (`cte=` the six values).
+- The two thermal blocks of a plate or beam law only when a material of the yaml gives `cte` (`thermal=`).
 - The writer is size-generic — a beam 6x6 and a plate matrix format identically.
 
 ## `<Name>` — ONE table, and it is the console title

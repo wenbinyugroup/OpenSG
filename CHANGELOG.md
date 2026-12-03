@@ -12,10 +12,21 @@
   engineering constants. A material without `cte` counts as 0, and all zeros print six zeros without a solve.
   The ply `angle` and the element frames rotate the expansion as a strain. `read_k_blocks` returns the six
   values under `cte`.
-- A yaml that gives no `cte` runs as before and writes the same `.out`. A plate or beam yaml that gives `cte`
-  runs as before and prints one NOTE line. The `gamg` solver refuses a non-zero `cte`.
+- The plate and beam models take `cte` the same way: the unit temperature change is one more load column on
+  their own matrix (the beam: a fifth right-hand side on its KKT system), only the integral of the free thermal
+  stress over the macro strain map changes. The `.out` of a plate or beam law gains two blocks after the
+  compliance (and the mass): "The Effective Thermal Stress Resultants per Unit Temperature Change" (plate
+  `N11T N22T N12T M11T M22T M12T`, Reissner-Mindlin also `Q1T Q2T` = 0, Euler-Bernoulli beam `F1T M1T M2T M3T`,
+  Timoshenko beam `F1T F2T F3T M1T M2T M3T` with `F2T = F3T = 0`) and "The Effective Thermal Strains per Unit
+  Temperature Change" (the law's compliance times those resultants). `read_k_blocks` returns them under
+  `thermal_resultants` and `thermal_strains`. The solid segment route (aperiodic beam segment) prints one NOTE
+  line and ignores `cte`.
+- A yaml that gives no `cte` runs as before and writes the same `.out`. The `gamg` solver refuses a non-zero
+  `cte`.
 - Checked against SwiftComp 2.1 on a plain-weave SG with yarn frames (44,544 tet4 elements): the 6x6 stiffness
-  and the six coefficients agree in every printed digit. `tests/unit/test_cte.py` holds 31 tests.
+  and the six coefficients agree in every printed digit. `tests/unit/test_cte.py` holds 46 tests (plate and
+  beam: the free expansion of one material, classical lamination theory for a laminate, a beam section of two
+  materials with zero Poisson ratios).
 
 ## 2.1.1 (2026-11-04)
 

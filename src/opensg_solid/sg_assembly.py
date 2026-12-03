@@ -261,25 +261,33 @@ def calculate_RHS_and_Ke_batch_periodic(
     return rhs_matrix, J_uu_batch
 
 
-@partial(jax.jit, static_argnames=['n_sg'])
+@partial(jax.jit, static_argnames=['n_sg', 'n_model'])
 def temperature_case_periodic(
     x_end: jnp.ndarray, dphi_dxi_qnp: jnp.ndarray, phi_qn: jnp.ndarray,
     W_q: jnp.ndarray, C_ess: jnp.ndarray, a_ess: jnp.ndarray,
-    periodic_cells, u_g_flat: jnp.ndarray, n_sg: int
+    periodic_cells, u_g_flat: jnp.ndarray, n_sg: int, n_model: int = 3
 ):
-    """The temperature load case of the solid model: one more strain case,
-    the free thermal strain a_ess of each element, on the same matrix.
+    """The temperature load case of the solid and plate models: one more
+    strain case, the free thermal strain a_ess of each element, on the same
+    matrix.  The load column Dha is the same for every macro model, only
+    Dea carries the model's macro strain map Ge (the beam model has its own
+    builder, beam_temperature_case, on its KKT assembly).
 
     In:
         x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, periodic_cells, u_g_flat,
             n_sg: as calculate_RHS_and_Ke_batch_periodic.
         a_ess: (E, 6) per-element strain case, Voigt xx yy zz yz xz xy.
+        n_model: static int, 3 solid (Ge = I) or 2 plate (Ge of the plate
+            strains [e11 e22 2e12 k11 k22 2k12] through y3).
     Out:
         Dha: (n_unique,) = sum int B^T C a dV, scattered like Dhe, rows
             0:3 zeroed (pinned dofs).
-        Dea: (6,) = sum int C a dV.
+        Dea: (H,) = sum int Ge^T C a dV, H = 6 for both models.
         Daa: () = sum int a^T C a dV.
     """
+    if n_model not in (2, 3):
+        raise ValueError("temperature_case_periodic serves the plate and "
+                         "solid models, got n_model %r" % (n_model,))
     N = x_end.shape[1]
     U = 3
     u0 = jnp.zeros((N, U), dtype=x_end.dtype)
@@ -329,9 +337,76 @@ def temperature_case_periodic(
 
     v_e = jax.vmap(element_measure)(x_end)
     b_es = jnp.einsum("eij,ej->ei", C_ess, a_ess)
-    Dea = jnp.einsum("ei,e->i", b_es, v_e)
+    if n_model == 3:
+        Dea = jnp.einsum("ei,e->i", b_es, v_e)
+    else:
+        # the plate's Ge (masks of calculate_RHS_and_Ke_batch_periodic):
+        # e11 = E1 + y3 K1, e22 = E2 + y3 K2, 2e12 = E3 + y3 K3, so
+        # Ge^T b = [b11 b22 b12, y3 b11, y3 b22, y3 b12]; C a is uniform
+        # in an element, which leaves its measure and its first y3 moment
+        def element_y3_moment(x_nd):
+            J_qdp = jnp.einsum("nd,qnp->qdp", x_nd, dphi_dxi_qnp)
+            if n_sg > 1:
+                detJ_q = jnp.abs(jnp.linalg.det(J_qdp))
+            else:
+                detJ_q = jnp.abs(J_qdp[..., 0, 0])
+            y3_q = jnp.einsum("qn,n->q", phi_qn, x_nd[:, n_sg - 1])
+            return jnp.sum(detJ_q * W_q * y3_q)
+
+        m_e = jax.vmap(element_y3_moment)(x_end)
+        b_in = b_es[:, jnp.array([0, 1, 5])]
+        Dea = jnp.concatenate([jnp.einsum("ei,e->i", b_in, v_e),
+                               jnp.einsum("ei,e->i", b_in, m_e)])
     Daa = jnp.einsum("ei,ei,e->", a_ess, b_es, v_e)
     return Dha, Dea, Daa
+
+
+def beam_temperature_case(dphi_dx, Ge, dV_q, C_ess, a_ess, reduced_cells,
+                          n_primal):
+    """The temperature load case of the beam model (n_model 1): the free
+    thermal strain a_ess of each element as one more load column on the
+    beam's KKT matrix.  It is built from the quadrature data of the beam's
+    own energy-form assembly (assemble_system_matrices, its dehomo_data:
+    dphi_dx, Ge, dV_q), so the column and Dea match that assembly's Dhh and
+    Dhe term by term.  No row is pinned: the beam removes its rigid motions
+    with the four Lagrange constraints.
+
+    In:  dphi_dx (E, Q, N, D) physical basis gradients, D = SG dimension;
+         Ge (E, Q, 6, 4) beam macro strain map [e11 k1 k2 k3]; dV_q (E, Q)
+         quadrature measures; C_ess (E, 6, 6) element stiffness of the
+         assembly; a_ess (E, 6) strain case, Voigt xx yy zz yz xz xy;
+         reduced_cells (E, N) reduced node ids; n_primal int number of
+         fluctuation unknowns (3 per reduced node)
+    Out: Dha (n_primal,) np = sum int B^T C a dV;  Dea (4,) np =
+         sum int Ge^T C a dV."""
+    g = np.asarray(dphi_dx, float)
+    E, Q, N, D = g.shape
+    z = np.zeros((E, Q, N))
+    if D == 1:                      # the SG on the last slots of (y1, y2, y3)
+        g = np.stack([z, z, g[..., 0]], axis=-1)
+    elif D == 2:
+        g = np.stack([z, g[..., 0], g[..., 1]], axis=-1)
+    dx, dy, dz = g[..., 0], g[..., 1], g[..., 2]
+    b = np.einsum("eij,ej->ei", np.asarray(C_ess, float),
+                  np.asarray(a_ess, float))
+    dV = np.asarray(dV_q, float)
+    s = b[:, None, :] * dV[..., None]                    # (E, Q, 6) C a dV
+    # B^T s node by node, the strain rows of the assembly's compute_eps_h
+    Rx = (np.einsum("eq,eqn->en", s[..., 0], dx)
+          + np.einsum("eq,eqn->en", s[..., 5], dy)
+          + np.einsum("eq,eqn->en", s[..., 4], dz))
+    Ry = (np.einsum("eq,eqn->en", s[..., 5], dx)
+          + np.einsum("eq,eqn->en", s[..., 1], dy)
+          + np.einsum("eq,eqn->en", s[..., 3], dz))
+    Rz = (np.einsum("eq,eqn->en", s[..., 4], dx)
+          + np.einsum("eq,eqn->en", s[..., 3], dy)
+          + np.einsum("eq,eqn->en", s[..., 2], dz))
+    dofs = (np.asarray(reduced_cells, np.int64)[..., None] * 3
+            + np.arange(3))                              # (E, N, 3)
+    Dha = np.zeros(int(n_primal))
+    np.add.at(Dha, dofs.ravel(), np.stack([Rx, Ry, Rz], axis=-1).ravel())
+    Dea = np.einsum("eqip,ei,eq->p", np.asarray(Ge, float), b, dV)
+    return Dha, Dea
 
 
 def ebe_jacobian_product_periodic(J_uu, periodic_cells, n_unique_u,
