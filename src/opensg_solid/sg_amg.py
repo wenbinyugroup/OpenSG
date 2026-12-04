@@ -376,7 +376,7 @@ def solve_columns(levels, coarse, fine, RHS, rtol=_RTOL,
 
 def amg_homo(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
              periodic_cells, unique_dofs, n_unique, n_model, n_sg,
-             points, cells, rtol=_RTOL):
+             points, cells, rtol=_RTOL, tcase=None):
     """iter 2 variant of sg_homo._homo_direct: the SAME element kernels
     and the SAME pinned-first-node system, solved by AMG-preconditioned
     CG instead of a factorization.  Digit-safe swap: C_eff is
@@ -386,10 +386,15 @@ def amg_homo(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
          W_q quadrature basis tables; C_ess (E, 6, 6); periodic_cells
          (E, N); unique_dofs (n_unique,); n_unique int; n_model 2
          plate / 3 solid; n_sg SG dimension; points (V, n_sg) and
-         cells (E, N) the mesh (near-nullspace modes); rtol float
+         cells (E, N) the mesh (near-nullspace modes); rtol float,
+         tcase dict {Dha (n_unique,), Dea (6,)} of the temperature load
+         case or None
     Out: C_eff (H, H); V0_matrix (n_unique, H) jnp; omega float;
          ctx dict {levels, coarse, pin, rtol} -- the device hierarchy
-         the refined-plate ladder reuses (make_constrained_solver)."""
+         the refined-plate ladder reuses (make_constrained_solver).
+         With tcase the column -Dha is solved with the others on the
+         same hierarchy and tcase gains "row" (6,) = Dea + Dhe^T V7 and
+         "col" (6,) = Dea + V0^T Dha."""
     t0 = time.perf_counter()
     # slab-streamed assembly by default (OPENSG_ASSEMBLY=device for the
     # historical all-device program) -- live memory stays slab-bounded
@@ -413,11 +418,19 @@ def amg_homo(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
     # timed .out are the results; warnings alone are loud
     del nnz, t0
     RHS = -np.asarray(Dhe)
+    if tcase is not None:
+        # the temperature load case: the seventh right-hand side
+        RHS = np.hstack([RHS, -np.asarray(tcase["Dha"], float)[:, None]])
     RHS[np.asarray(pin, np.int64)] = 0.0
     # the solve phase: residual-driven, so an ETA rides it whenever the
     # window runs to 100% (no ladder ahead) -- sg_progress
     sg_progress.stage(sg_progress.solve_window(), "solve", eta=True)
     V0, iters, _ = solve_columns(levels, coarse, fine, RHS, rtol)
+    if tcase is not None:
+        H = np.asarray(Dhe).shape[1]
+        tcase["row"] = tcase["Dea"] + np.asarray(Dhe).T @ V0[:, H]
+        tcase["col"] = tcase["Dea"] + V0[:, :H].T @ tcase["Dha"]
+        V0 = V0[:, :H]
     V0_matrix = jnp.asarray(V0)
     D1 = jnp.einsum('ni,nj->ij', V0_matrix, Dhe)
     D_bar, omega = compute_homogenized_constants(

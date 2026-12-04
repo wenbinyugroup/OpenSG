@@ -36,16 +36,26 @@ Voigt order everywhere: (xx, yy, zz, yz, xz, xy), SwiftComp/laminate.
 #   angles              (n_mat,) deg per material or None
 #   R_flat              (9,) flattened per-element direction-cosine matrix
 #   elem_rotation       (E, 9) flattened DCs or None (parser yields none)
+#   m                   one material block of sc["materials"], its optional
+#                       `cte` key = 1, 3 or 6 CTE values in its own axes
+#   a                   (6,) CTE column [a11 a22 a33 2a23 2a13 2a12]
 # working
 #   S, C, C_mat         (6, 6) compliance / stiffness, SwiftComp order
 #   R_Sig               (6, 6) Voigt stress rotation, == rm_plate_1D
 #                       rotation_6x6 (the VABS sign, fiber at +t)
 #   K                   (6, 6) Voigt transform built from R_flat
+#   R_eps               (6, 6) Voigt strain rotation, R_Sig^-T (the CTE
+#                       column rotates as a strain)
+#   e, g                (3, 3) CTE tensor in the element frame / SG frame
+#   a_m                 (n_mat, 6) per-MATERIAL CTE columns after the ply angle
 #   ids                 (E,) 0-based per-element material ids (= mat_seq)
 # outputs
 #   C_m                 (n_mat, 6, 6) per-MATERIAL table (build_material_C)
 #   C_mat_e, C_asm_e    (E, 6, 6) per-ELEMENT tables: pre-elem-rotation
-#                       (recovery) and assembly (elem_rotation applied)
+#                       (element frame) and assembly (elem_rotation
+#                       applied; also the recovery's, sg_dehom)
+#   a_ess               (E, 6) per-ELEMENT free thermal strain per unit
+#                       temperature in the SG axes (get_heterogeneous_cte)
 # ----------------------------------------------------------------------------
 """
 import jax
@@ -128,6 +138,44 @@ def _rotate_C_np(C, t):
     return R_Sig @ np.asarray(C, float) @ R_Sig.T
 
 
+def _cte_column(m):
+    """The CTE column of one material block in its own axes.
+
+    In:  m material block with the key `cte`: one value (isotropic), three
+         values (along the material axes 1 2 3) or six values (the order
+         a11 a22 a33 2a23 2a13 2a12, in the frame of a type-2 block's C).
+    Out: (6,) numpy column [a11 a22 a33 2a23 2a13 2a12]."""
+    v = np.atleast_1d(np.asarray(m["cte"], float)).ravel()
+    if v.size == 1:
+        return np.array([v[0], v[0], v[0], 0.0, 0.0, 0.0])
+    if v.size == 3:
+        return np.array([v[0], v[1], v[2], 0.0, 0.0, 0.0])
+    if v.size == 6:
+        return v.copy()
+    raise ValueError("cte needs 1, 3 or 6 values, got %d" % v.size)
+
+
+def _rotate_cte_np(a, t):
+    """Strain twin of _rotate_C_np: the CTE column rotated by the ply angle
+    t [deg] about y3, a' = R_eps a with R_eps = R_Sig^-T (book Eq. 3.104).
+
+    In:  a (6,) CTE column in the material axes, t ply angle [deg].
+    Out: (6,) numpy column in the ply-rotated axes, a itself when t = 0."""
+    if float(t) == 0.0:
+        return np.asarray(a, float)
+    th = np.deg2rad(float(t))
+    c, s = np.cos(th), np.sin(th)
+    cs = c * s
+    R_eps = np.array([
+        [c ** 2, s ** 2, 0, 0, 0, -cs],
+        [s ** 2, c ** 2, 0, 0, 0, cs],
+        [0, 0, 1, 0, 0, 0],
+        [0, 0, 0, c, s, 0],
+        [0, 0, 0, -s, c, 0],
+        [2 * cs, -2 * cs, 0, 0, 0, c ** 2 - s ** 2]])
+    return R_eps @ np.asarray(a, float)
+
+
 def _material_table_np(sc, material_param=None, angles=None):
     """The per-MATERIAL (n_mat, 6, 6) table in plain numpy -- the shared
     core of build_material_C / get_heterogeneous_C_matrix (semantics
@@ -155,6 +203,32 @@ def _material_table_np(sc, material_param=None, angles=None):
     elif blk_ang is not None and any(a != 0.0 for a in blk_ang):
         C_m = np.stack([_rotate_C_np(C, t) for C, t in zip(C_m, blk_ang)])
     return C_m
+
+
+def ply_angles_used(sc, material_param=None, angles=None):
+    """The ply angle each material's C was rotated by in _material_table_np
+    (the same rule, so the D route's --material undoes exactly that
+    rotation): the `angles` argument when given (by position, sorted
+    material ids), else the block's own `angle` -- none at all under a
+    material_param override, whose blocks' angles are not applied.
+
+    In:  sc dict; material_param, angles as build_material_C.
+    Out: (ang, as_given) -- ang {material id: deg}; as_given [material
+         id], the type-2 blocks with no `angle` key and neither override:
+         their stored 6x6 is used as written, so their ply axes are the
+         element frame only when that C was not pre-rotated (the .sc
+         convention is pre-rotated)."""
+    mids = sorted(sc["materials"])
+    if angles is not None:
+        return dict(zip(mids, (float(t) for t in
+                               np.asarray(angles, float)))), []
+    if material_param is not None:
+        return {m: 0.0 for m in mids}, []
+    mats = sc["materials"]
+    ang = {m: float(mats[m].get("angle", 0.0) or 0.0) for m in mids}
+    as_given = [m for m in mids
+                if int(mats[m]["type"]) == 2 and mats[m].get("angle") is None]
+    return ang, as_given
 
 
 def build_material_C(sc, material_param=None, angles=None):
@@ -197,9 +271,27 @@ def rotate_C_with_matrix(C, R_flat):
     return K @ C @ K.T
 
 
+def rotate_cte_with_matrix(a, R_flat):
+    """Strain twin of rotate_C_with_matrix: the CTE column from the element
+    frame to the SG frame, g = M^T e M with M = R_flat as (3, 3), which in
+    column form is K^-T a (K of rotate_C_with_matrix).
+
+    In:  a (6,) CTE column [a11 a22 a33 2a23 2a13 2a12] in the element frame,
+         R_flat (9,) flattened direction-cosine matrix as rotate_C_with_matrix.
+    Out: (6,) jnp column in the SG frame."""
+    M = jnp.asarray(R_flat).reshape(3, 3)
+    a = jnp.asarray(a)
+    e = jnp.array([[a[0], 0.5 * a[5], 0.5 * a[4]],
+                   [0.5 * a[5], a[1], 0.5 * a[3]],
+                   [0.5 * a[4], 0.5 * a[3], a[2]]])
+    g = M.T @ e @ M
+    return jnp.array([g[0, 0], g[1, 1], g[2, 2],
+                      2 * g[1, 2], 2 * g[0, 2], 2 * g[0, 1]])
+
+
 def elem_rotation_from_yaml(orientations):
     """(E, 9) `elem_rotation` in the SOLVER's global order, from an OpenSG
-    yaml's `elementOrientations`.
+    yaml's `orientation` block (the per-element frames).
 
     THE CONVENTION GAP THIS CLOSES.  An OpenSG SG yaml stores each material
     axis with its components ordered (y2, y3, axial) -- the two cross-section
@@ -233,12 +325,14 @@ def get_heterogeneous_C_matrix(sc, material_param=None, angles=None,
     In:  sc dict; material_param/angles as build_material_C;
          elem_rotation (E, 9) flattened per-element DC matrices or None.
          The rows must be in the SOLVER's global order (axial, y2, y3) -- pass
-         a yaml's elementOrientations through elem_rotation_from_yaml first,
+         a yaml's `orientation` rows through elem_rotation_from_yaml first,
          which cycles the components; see that docstring for what goes wrong
          otherwise.  sc["mat_id"] is 1-BASED here.
     Out: (C_asm_e, C_mat_e) -- both (E, 6, 6): the ASSEMBLY stiffness
-         (elem_rotation applied when given) and the pre-elem-rotation
-         stiffness the recovery multiplies the element-frame strain by."""
+         (elem_rotation applied when given; the D route recovers sigma =
+         C_asm_e Gamma in the SG frame, sg_dehom.recover_gauss_point_fields)
+         and the pre-elem-rotation stiffness (the element-frame law
+         sigma_e = C_mat_e eps_e)."""
     C_np = _material_table_np(sc, material_param, angles)
     ids = np.asarray(sc["mat_id"], int) - 1
     C_mat_e = jnp.asarray(C_np[ids])       # numpy gather, ONE device put
@@ -247,3 +341,31 @@ def get_heterogeneous_C_matrix(sc, material_param=None, angles=None,
     R = jnp.asarray(elem_rotation, float).reshape(C_mat_e.shape[0], 9)
     C_asm_e = jax.vmap(rotate_C_with_matrix)(C_mat_e, R)
     return C_asm_e, C_mat_e
+
+
+def get_heterogeneous_cte(sc, material_param=None, angles=None,
+                          elem_rotation=None):
+    """Per-ELEMENT free thermal strain per unit temperature in the SG axes,
+    the strain twin of get_heterogeneous_C_matrix: the same ply angle rule
+    (ply_angles_used), the same material-to-element gather and the same
+    element frames, ply angle first and then the frame.
+
+    In:  sc dict, material blocks with the optional key `cte`, sc["mat_id"]
+         1-BASED, material_param and angles as build_material_C,
+         elem_rotation (E, 9) in the SOLVER's order or None, as
+         get_heterogeneous_C_matrix.
+    Out: a_ess (E, 6) jnp, or None when no material block carries `cte`.
+         A block without the key counts as zero."""
+    mids = sorted(sc["materials"])
+    if not any(sc["materials"][m].get("cte") is not None for m in mids):
+        return None
+    ang, _ = ply_angles_used(sc, material_param, angles)
+    a_m = np.stack([np.zeros(6) if sc["materials"][m].get("cte") is None
+                    else _rotate_cte_np(_cte_column(sc["materials"][m]),
+                                        ang[m]) for m in mids])
+    ids = np.asarray(sc["mat_id"], int) - 1
+    a_e = jnp.asarray(a_m[ids])
+    if elem_rotation is None:
+        return a_e
+    R = jnp.asarray(elem_rotation, float).reshape(a_e.shape[0], 9)
+    return jax.vmap(rotate_cte_with_matrix)(a_e, R)

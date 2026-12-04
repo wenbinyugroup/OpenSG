@@ -22,7 +22,7 @@ the LAST SG coordinate; the plate law rows are
 #   material_param      (n_mat, 9) engineering override or None
 #   angles              (n_mat,) deg per material or None
 #   n_model             1 beam (Timo/KKT), 2 plate, 3 solid
-#   elem_rotation       (E, 9) per-element DCs or None (beam only)
+#   elem_rotation       (E, 9) per-element DCs or None (every model)
 # working (both paths)
 #   sc, n_sg, base      parsed SG dict, its dimension, the output basename
 #   points              (V, d) nodes;  cells (E, N);  cell_domain_ids (E,)
@@ -50,7 +50,9 @@ the LAST SG coordinate; the plate law rows are
 #   V0_matrix           (n_unique, H) fluctuations;  D1, D_bar (H, H)
 # working (beam KKT path, n_model 1)
 #   reduced_cells, num_unique, x_unique, N_primal   compressed periodics
-#   C_asm, C_stress     (E, 6, 6) assembly / recovery stiffness
+#   C_asm, C_stress     (E, 6, 6) assembly stiffness (frame applied; the
+#                       beam D route's sigma = C_asm Gamma) / pre-frame
+#                       stiffness (kept in r, unused by the D route)
 #   Dhh..Dle, Dee, omega, dehomo_data   sg_assembly.assemble_system_matrices
 #   Psi, Dc             (N_primal, 4) rigid-body ops
 #   RHS_V0, V0, D1_V0, A_augmented      the KKT V0 solve
@@ -64,7 +66,11 @@ the LAST SG coordinate; the plate law rows are
 #   C_eff               (6, 6) macro law (Timo 6x6 for beam); C_eff_EB (4, 4)
 #   C_timo / Deff_srt   (6, 6) [eps11 gam12 gam13 kap1 kap2 kap3]
 #   r                   the result dict -- everything sg_dehom needs rides
-#                       along (V0/V1s, dehomo_data, C_*, connectivity)
+#                       along (V0/V1s, dehomo_data, C_*, connectivity;
+#                       beam: B_tim (4, 4) and refined; every model:
+#                       elem_rotation, the resolved frames or None, and
+#                       ply_angles {mat id: deg} / ply_angles_as_given,
+#                       sg_materials.ply_angles_used)
 # ----------------------------------------------------------------------------
 """
 import os
@@ -94,7 +100,8 @@ from opensg_solid.sg_assembly import (
     ebe_jacobian_product_periodic, estimate_max_eigenvalue,
     plate_ladder_element_blocks, solve_fluctuation_field)
 from opensg_solid.sg_materials import (build_material_C,
-                                       get_heterogeneous_C_matrix)
+                                       get_heterogeneous_C_matrix,
+                                       ply_angles_used)
 from opensg_solid.sg_mesh import _cell_basis, load_sg_input, plot_sg_mesh
 from opensg_solid import sg_progress
 
@@ -146,7 +153,7 @@ def _cheb_reduce(V0_matrix, Dhe, x_end, dphi_dxi_qnp, phi_qn, W_q,
 
 def full_homogenization_pipeline(
     x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
-    periodic_cells, unique_dofs, n_unique, n_model, n_sg
+    periodic_cells, unique_dofs, n_unique, n_model, n_sg, tcase=None
 ):
     """SSDM Chebyshev-preconditioned CG homogenization: solve the periodic
     fluctuation columns and reduce to the effective macro law (selectable
@@ -162,9 +169,12 @@ def full_homogenization_pipeline(
          weights; C_ess (E, 6, 6) per-element stiffness; periodic_cells
          (E, N) master connectivity; unique_dofs (n_unique,) global dof
          ids; n_unique int solve size; n_model 1 beam / 2 plate /
-         3 solid; n_sg SG dimension
+         3 solid; n_sg SG dimension, tcase dict {Dha (n_unique,),
+         Dea (6,)} of the temperature load case or None
     Out: C_eff (H, H) effective stiffness; V0_matrix (n_unique, H)
-         fluctuation columns; omega float SG measure."""
+         fluctuation columns; omega float SG measure.  With tcase the
+         column -Dha is solved with the others and tcase gains "row"
+         (6,) = Dea + Dhe^T V7 and "col" (6,) = Dea + V0^T Dha."""
     # this route FUSES assembly and preconditioner setup into one
     # opaque jit, so the bar carries the indeterminate marker across
     # it (never a faked percentage) -- sg_progress
@@ -191,6 +201,9 @@ def full_homogenization_pipeline(
     # small but above tol means the interval is fine and CG simply ran
     # out of iterations -> 4x the cap (widening would only slow it).
     B = -Dhe.T
+    if tcase is not None:
+        # the temperature load case: one more row of B, the same solve
+        B = jnp.vstack([B, -jnp.asarray(tcase["Dha"], B.dtype)[None, :]])
     bnorm = jnp.maximum(jnp.linalg.norm(B, axis=1), 1e-300)
     A_op = jax.tree_util.Partial(
         ebe_jacobian_product_periodic, J_euu, periodic_cells, n_unique)
@@ -216,6 +229,12 @@ def full_homogenization_pipeline(
             "iter1 cg did not converge (worst relres %.2e, tol %.0e)"
             " after 4 attempts -- run --solver direct or --solver amg"
             " for this SG" % (worst, _CHEB_TOL))
+    if tcase is not None:
+        H = Dhe.shape[1]
+        X, D = np.asarray(V0T).T, np.asarray(Dhe)
+        tcase["row"] = tcase["Dea"] + D.T @ X[:, H]
+        tcase["col"] = tcase["Dea"] + X[:, :H].T @ tcase["Dha"]
+        V0T = V0T[:H]
     V0_matrix = V0T.T
     C_eff, omega = _cheb_reduce(V0_matrix, Dhe, x_end, dphi_dxi_qnp,
                                 phi_qn, W_q, C_ess, n_model, n_sg)
@@ -224,7 +243,7 @@ def full_homogenization_pipeline(
 
 def _homo_direct(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
                  periodic_cells, unique_dofs, n_unique, n_model, n_sg,
-                 bdofs=None):
+                 bdofs=None, tcase=None):
     """Direct-sparse variant of full_homogenization_pipeline (the
     default): SAME element kernels and the SAME pinned-first-node system
     the EBE operator applies (rows 0:3 -> identity, zero RHS), assembled
@@ -240,18 +259,31 @@ def _homo_direct(x_end, u_0_g, dphi_dxi_qnp, phi_qn, W_q, C_ess,
          (E, 6, 6) per-element stiffness; periodic_cells (E, N)
          connectivity; unique_dofs (n_unique,) global dof ids; n_unique
          int solve size; n_model 1 beam / 2 plate / 3 solid; n_sg SG
-         dimension; bdofs (n_b,) int global DOFs or None (periodic)
+         dimension; bdofs (n_b,) int global DOFs or None (periodic),
+         tcase dict {Dha (n_unique,), Dea (6,)} of the temperature load
+         case or None
     Out: C_eff (H, H) effective stiffness; V0_matrix (n_unique, H)
-         fluctuation columns; omega float SG measure."""
+         fluctuation columns; omega float SG measure.  With tcase the
+         column -Dha is solved on the same factorization and tcase gains
+         "row" (6,) = Dea + Dhe^T V7 and "col" (6,) = Dea + V0^T Dha."""
     # slab-streamed assembly by default (OPENSG_ASSEMBLY=device for the
     # historical all-device program) -- live memory stays slab-bounded
     Dhe, A_csr, pin = assemble_rhs_and_pinned_csr(
         x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, periodic_cells,
         u_0_g[unique_dofs], n_model, n_sg, n_unique, bdofs=bdofs)
     RHS = -np.asarray(Dhe)              # rows 0:3 already zeroed
+    if tcase is not None:
+        # the temperature load case: the seventh right-hand side
+        RHS = np.hstack([RHS, -np.asarray(tcase["Dha"], float)[:, None]])
     if bdofs is not None:
         RHS[pin] = 0.0                  # w = 0 on the boundary nodes
-    V0_matrix = jnp.asarray(_sparse_direct_solve(A_csr, RHS, sym=True))
+    X = _sparse_direct_solve(A_csr, RHS, sym=True)
+    if tcase is not None:
+        H = np.asarray(Dhe).shape[1]
+        tcase["row"] = tcase["Dea"] + np.asarray(Dhe).T @ X[:, H]
+        tcase["col"] = tcase["Dea"] + X[:, :H].T @ tcase["Dha"]
+        X = X[:, :H]
+    V0_matrix = jnp.asarray(X)
     D1 = jnp.einsum('ni,nj->ij', V0_matrix, Dhe)
     D_bar, omega = compute_homogenized_constants(
         x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, n_model, n_sg)
@@ -1053,7 +1085,7 @@ def mass_matrix_2d(sc, density):
 
 def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
                    W_q, dof_map_np, material_param, angles, elem_rotation,
-                   solver="direct"):
+                   solver="direct", a_ess=None, a_ref=0.0):
     """The n_model=1 beam driver: V0 EB solve under the 4 rigid-body
     Lagrange constraints, the l-chain V1s solve reusing the factorized
     KKT matrix, then the 6x6 Timoshenko reduction.
@@ -1068,11 +1100,19 @@ def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
          coords; phi_qn/dphi_dxi_qnp/W_q quadrature basis tables;
          dof_map_np (V*3,) periodic dof map; material_param (n_mat, 9)
          engineering override or None; angles (n_mat,) deg or None;
-         elem_rotation (E, 9) per-element DCs or None; solver str
+         elem_rotation (E, 9) per-element DCs or None; solver str;
+         a_ess (E, 6) free thermal strain per unit temperature or None,
+         a_ref float its largest entry (the temperature case is solved
+         with a_ess / a_ref, a fifth right-hand side on the same KKT)
     Out: the plate_homo_2d r dict -- C_eff (6, 6) Timoshenko, C_eff_EB
-         (4, 4) classical, V0/V1s, dehomo_data, C_ess/C_stress,
+         (4, 4) classical, B_tim (4, 4) the coupling block of the
+         Timoshenko reduction (finalize_v1_and_compute_deff; the D
+         route's exact resultant identity under F2/F3 needs it, the law
+         does not change), V0/V1s, dehomo_data, C_ess/C_stress,
          elem_rotation (identity tile when None), connectivity, omega,
-         sc; everything the beam dehom needs rides along."""
+         sc; everything the beam dehom needs rides along.  With a
+         temperature case also thermal_row / thermal_col (4,): Dea +
+         Dhe^T V7 and Dea + V0^T Dha, equal by reciprocity."""
     V = points.shape[0]
     cells_np = np.asarray(cells, np.uint64)
     reduced_cells, num_unique, x_unique = compress_periodic_cells_jax(
@@ -1090,6 +1130,18 @@ def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
                                       N_primal, n_sg)
 
     RHS_V0 = -np.array(Dhe.todense())
+    H = RHS_V0.shape[1]                               # the 4 EB strain cases
+    tcase = None
+    if a_ess is not None and a_ref > 0.0:
+        # the temperature load case: a fifth column on the same KKT,
+        # from the assembly's own quadrature data
+        from .sg_assembly import beam_temperature_case
+        Dha, Dea = beam_temperature_case(
+            dehomo_data["dphi_dx"], dehomo_data["Ge"], dehomo_data["dV_q"],
+            C_asm, np.asarray(a_ess, float) / a_ref, reduced_cells,
+            N_primal)
+        tcase = {"Dha": Dha, "Dea": Dea}
+        RHS_V0 = np.hstack([RHS_V0, -Dha[:, None]])
     if solver == "cg":
         from .sg_assembly import sparse_projected_cg
         Crows = np.asarray(Dc, float).T               # (4, N) rigid-body rows
@@ -1102,6 +1154,13 @@ def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
         # k of 2 is honest movement; a factorization has no interior
         # progress to report (sg_progress docstring)
         sg_progress.solve(0.5)
+    if tcase is not None:
+        # D1 = -(X^T RHS): its fifth row is Dhe^T V7, its fifth column
+        # V0^T Dha; then back to the four strain cases for everything below
+        D1n = np.asarray(D1_V0, float)
+        tcase["row"] = tcase["Dea"] + D1n[H, :H]
+        tcase["col"] = tcase["Dea"] + D1n[:H, H]
+        V0, D1_V0 = V0[:, :H], D1_V0[:H, :H]
     C_eb = (Dee + D1_V0) / omega
 
     bb, DhlV0, DhlTV0Dle, V0DllV0 = prepare_v1_rhs(
@@ -1126,13 +1185,17 @@ def _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn, dphi_dxi_qnp,
     else:
         er = jnp.asarray(elem_rotation, float).reshape(E, 9)
 
-    return {"C_eff": np.asarray(C_timo), "C_eff_EB": np.asarray(C_eb),
-            "V0": V0, "V1s": V1s, "dehomo_data": dehomo_data,
-            "reduced_periodic_cells": reduced_cells,
-            "C_ess": C_asm, "C_stress": C_stress, "elem_rotation": er,
-            "x_end": x_end, "phi_qn": phi_qn,
-            "dphi_dxi_qnp": dphi_dxi_qnp, "W_q": W_q,
-            "n_sg": n_sg, "n_model": 1, "omega": float(omega), "sc": sc}
+    out = {"C_eff": np.asarray(C_timo), "C_eff_EB": np.asarray(C_eb),
+           "B_tim": np.asarray(_B_tim),
+           "V0": V0, "V1s": V1s, "dehomo_data": dehomo_data,
+           "reduced_periodic_cells": reduced_cells,
+           "C_ess": C_asm, "C_stress": C_stress, "elem_rotation": er,
+           "x_end": x_end, "phi_qn": phi_qn,
+           "dphi_dxi_qnp": dphi_dxi_qnp, "W_q": W_q,
+           "n_sg": n_sg, "n_model": 1, "omega": float(omega), "sc": sc}
+    if tcase is not None:
+        out["thermal_row"], out["thermal_col"] = tcase["row"], tcase["col"]
+    return out
 
 
 def _to_basix_order(cells, n_sg, nn):
@@ -1168,6 +1231,69 @@ def _to_basix_order(cells, n_sg, nn):
     return cells
 
 
+# --------------------------------------- thermal coefficients of plate and beam
+# Labels of the two thermal blocks per macro law: the thermal stress
+# resultants per unit temperature change (sigma_bar = C_bar eps_bar -
+# beta_bar theta_bar, the plate names are SwiftComp's N11T ... M12T) and the
+# free thermal strains per unit temperature change, C_bar^-1 beta_bar.
+_THERMAL_LABELS = {
+    "plate": (("N11T", "N22T", "N12T", "M11T", "M22T", "M12T"),
+              ("alpha11", "alpha22", "2alpha12", "kappa11T", "kappa22T",
+               "2kappa12T")),
+    "plate_rm": (("N11T", "N22T", "N12T", "M11T", "M22T", "M12T", "Q1T",
+                  "Q2T"),
+                 ("alpha11", "alpha22", "2alpha12", "kappa11T", "kappa22T",
+                  "2kappa12T", "gamma13T", "gamma23T")),
+    "beam_eb": (("F1T", "M1T", "M2T", "M3T"),
+                ("alpha11", "kappa1T", "kappa2T", "kappa3T")),
+    "beam_timo": (("F1T", "F2T", "F3T", "M1T", "M2T", "M3T"),
+                  ("alpha11", "gamma12T", "gamma13T", "kappa1T", "kappa2T",
+                   "kappa3T")),
+}
+
+
+def _thermal_reciprocity(row, col):
+    """In:  row, col (H,) the temperature row and column of the reduction.
+    Out: float |row - col| / |row|, with a WARNING line above 1e-6."""
+    rec = float(np.linalg.norm(np.asarray(row, float) - np.asarray(col, float))
+                / max(np.linalg.norm(np.asarray(row, float)), 1e-300))
+    if rec > 1e-6:
+        print(" WARNING: CTE reciprocity %.2e (seventh row against"
+              " seventh column, above 1e-6)" % rec)
+    return rec
+
+
+def _thermal_law(kind, C, beta, reciprocity):
+    """The thermal coefficients of a plate or beam law.
+
+    In:  kind 'plate' | 'plate_rm' | 'beam_eb' | 'beam_timo'; C (H, H) the
+         law; beta (H,) thermal stress resultants per unit temperature;
+         reciprocity float
+    Out: dict model, resultants (H,), strains (H,) = C^-1 beta, the two
+         label tuples, reciprocity."""
+    beta = np.asarray(beta, float)
+    lr, ls = _THERMAL_LABELS[kind]
+    return {"model": kind, "resultants": beta,
+            "strains": np.linalg.solve(np.asarray(C, float), beta),
+            "resultant_labels": lr, "strain_labels": ls,
+            "reciprocity": float(reciprocity)}
+
+
+def _write_thermal(f, thermal):
+    """In:  f open .out file; thermal dict of _thermal_law.
+    Out: the two thermal blocks written to f."""
+    for title, labels, vals in (
+            ("Thermal Stress Resultants", thermal["resultant_labels"],
+             thermal["resultants"]),
+            ("Thermal Strains", thermal["strain_labels"],
+             thermal["strains"])):
+        f.write("\n The Effective %s per Unit Temperature Change\n"
+                " ----------------------------------------------------------\n"
+                % title)
+        for lbl, v in zip(labels, np.asarray(vals, float).ravel()):
+            f.write("  %-9s=%s\n" % (lbl, _knum(v)))
+
+
 # ------------------------------------------------------------- the public API
 def _knum(v):
     """Format one number in the SwiftComp .K fixed-width style.
@@ -1180,7 +1306,7 @@ def _knum(v):
 
 
 def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
-               mass=None):
+               mass=None, cte=None, thermal=None):
     """Write an effective stiffness in the SwiftComp .K format (as a .out
     file): stiffness, compliance and (3-D solid law only) the orthotropic-
     approximated engineering constants; OpenSG banner at the top, 'Time
@@ -1197,7 +1323,13 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
          'Cauchy Continuum' (3-D solid 6x6);  '' -> 'The Effective
          Stiffness Matrix' (no macro law names itself that -- do not use);
          mass (6, 6) | None -- beam mass matrix, written VABS .K style
-         ('The 6X6 Mass Matrix') after the compliance
+         ('The 6X6 Mass Matrix') after the compliance,
+         cte (6,) | None -- effective CTEs [11 22 33 23 13 12] of the
+         3-D solid law, engineering shears, written after the engineering
+         constants (constants=True only);
+         thermal dict | None -- the plate or beam thermal coefficients of
+         _thermal_law, written as two blocks after the compliance (and the
+         mass) of a plate or beam law (constants=False)
     Out: the .out file at path; returns None."""
     C = np.asarray(C, float)
     if not np.isfinite(C).all():
@@ -1231,6 +1363,8 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
             for i in range(6):
                 f.write("".join(_knum(Mm[i, j]) for j in range(6)) + "\n")
         if not constants:
+            if thermal is not None:
+                _write_thermal(f, thermal)
             if solve_time is not None:
                 f.write("\n Time taken: %.2f sec\n" % solve_time)
             return
@@ -1243,6 +1377,13 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
                        ("nu13", -S[0, 2]/S[0, 0]),
                        ("nu23", -S[1, 2]/S[1, 1])):
             f.write("  %-4s=%s\n" % (lbl, _knum(v)))
+        if cte is not None:
+            f.write("\n The Effective Coefficients of Thermal Expansion\n"
+                    " ----------------------------------------------------------\n")
+            for lbl, v in zip(("alpha11", "alpha22", "alpha33", "2alpha23",
+                               "2alpha13", "2alpha12"),
+                              np.asarray(cte, float).ravel()):
+                f.write("  %-8s=%s\n" % (lbl, _knum(v)))
         if solve_time is not None:
             f.write("\n Time taken: %.2f sec\n" % solve_time)
 
@@ -1468,7 +1609,7 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     sc = load_sg_input(sc_path, base)
     if elem_rotation is None and sc.get("orientation") is not None:
         # v2.1: the per-element frames stored in the SG file
-        # (`elementOrientations`, yaml component order) are applied on
+        # (the `orientation` block, yaml component order) are applied on
         # EVERY route, the command line included -- before v2.1 only an
         # explicit elem_rotation= reached the solver and `opensg x.yaml`
         # silently ran every element in the global frame.  The global
@@ -1482,6 +1623,28 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                  if frames_are_noop(sc["orientation"]) else "applied"))
     elif elem_rotation is None:
         print(" frames    : none in the file (material angle only)")
+    # the thermal coefficients: the yaml is the request.  A material block
+    # that mentions `cte` makes the macro model report them (solid: the
+    # effective CTEs, plate and beam: the thermal stress resultants and the
+    # free thermal strains per unit temperature), and a non-zero value adds
+    # the temperature load case (a block without the key counts as zero,
+    # all zeros give zeros without a solve).  No `cte` anywhere: none of
+    # this runs.
+    a_ess, a_ref, cte_asked = None, 0.0, False
+    if any(m.get("cte") is not None for m in sc["materials"].values()):
+        if n_model == 1 and boundary == "aperiodic":
+            print(" NOTE: the solid segment route computes no thermal"
+                  " coefficients, the cte values are ignored")
+        else:
+            from .sg_materials import get_heterogeneous_cte
+            cte_asked = True
+            a_ess = get_heterogeneous_cte(sc, material_param, angles,
+                                          elem_rotation)
+            a_ref = float(jnp.max(jnp.abs(a_ess)))
+        if a_ref > 0.0 and solver == "gamg":
+            raise ValueError("the effective CTEs are not available with"
+                             " solver gamg, run solver direct, cg, amg or"
+                             " stream")
     n_sg = sc["dim"]
 
     def _emit_plot():
@@ -1498,6 +1661,27 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                      and os.path.getmtime(png) < os.path.getmtime(sc_path))
         if stale:
             plot_sg_mesh(sc, png, msh_path=base + ".msh")
+
+    if n_model == 1 and boundary == "aperiodic":
+        # the solid segment route (sg_segment): a 3-D beam segment with
+        # aperiodic ends.  A 2-D beam SG is a cross-section and stays
+        # periodic.
+        if n_sg != 3:
+            raise ValueError(
+                "boundary='aperiodic' with n_model 1 is the solid segment "
+                "route: it needs a 3-D segment mesh (mesh z is the beam "
+                "axis, the end sections lie in the planes z = z_min and "
+                "z = z_max). This %d-D beam SG is a cross-section: drop "
+                "`aperiodic: 1` to run it" % n_sg)
+        if solver not in ("auto", "direct"):
+            raise ValueError(
+                "the solid segment route runs direct SuperLU solves only, "
+                "got solver=%r" % solver)
+        from .sg_segment import segment_homo
+        return segment_homo(sc, base, elem_rotation=elem_rotation,
+                            material_param=material_param, angles=angles,
+                            refined=refined, density=density, t0=_t0,
+                            emit_plot=_emit_plot)
 
     nn = sorted({len(c) for c in sc["cells"]})
     mixed = len(nn) != 1
@@ -1595,7 +1779,31 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         r = _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn,
                            dphi_dxi_qnp, W_q, dof_map_np,
                            material_param, angles, elem_rotation,
-                           solver=solver)
+                           solver=solver, a_ess=a_ess, a_ref=a_ref)
+        # the D route reads the macro model from here: refined 0 runs the
+        # classical (V0) recovery only and refuses F2/F3 (sg_dehom)
+        r["refined"] = int(refined)
+        if cte_asked:
+            # beta of the Euler-Bernoulli law [F1T M1T M2T M3T]; the
+            # Timoshenko column is the same with zero shear forces, for a
+            # temperature uniform along the beam
+            if "thermal_row" in r:
+                b4 = a_ref * np.asarray(r["thermal_row"], float) / float(
+                    r["omega"])
+                rec = _thermal_reciprocity(r["thermal_row"],
+                                           r["thermal_col"])
+            else:                              # every cte zero: no solve
+                b4, rec = np.zeros(4), 0.0
+            r["thermal_classical"] = _thermal_law("beam_eb", r["C_eff_EB"],
+                                                  b4, rec)
+            r["thermal"] = (r["thermal_classical"] if int(refined) == 0 else
+                            _thermal_law("beam_timo", r["C_eff"],
+                                         np.array([b4[0], 0.0, 0.0, b4[1],
+                                                   b4[2], b4[3]]), rec))
+        # the ply angle each material's C was rotated by (the angles=
+        # argument or the blocks), so --material undoes exactly that
+        r["ply_angles"], r["ply_angles_as_given"] = ply_angles_used(
+            sc, material_param, angles)
         r["solve_time"] = _time.perf_counter() - _t0
         # 6x6 mass matrix (VABS .K style): rho per material from `density`,
         # falling back to the material blocks' own `density:` key (the
@@ -1622,7 +1830,8 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                    solve_time=r["solve_time"],
                    model="msg-solid beam model, omega %.8g"
                          % float(r["omega"]),
-                   constants=False, name=_nm, mass=M6)
+                   constants=False, name=_nm, mass=M6,
+                   thermal=r.get("thermal"))
         _emit_plot()
         return r
 
@@ -1656,16 +1865,36 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     _print_solver(solver)
 
     u_0_g_full = jnp.zeros(shape=(V * 3))
+    tcase = None          # the temperature load case, solid model only
+    if a_ref > 0.0:
+        # the strain case a_ess / a_ref has the size of a unit-strain
+        # column, beta_eff = a_ref times its row of the reduction
+        from .sg_assembly import temperature_case_periodic
+        a_unit = jnp.asarray(a_ess) / a_ref
+        parts = ([(b["x_end"], b["dphi_dxi_qnp"], b["phi_qn"], b["W_q"],
+                   b["C_ess"], a_unit[jnp.asarray(b["idx"])],
+                   b["periodic_cells"]) for b in bat] if mixed else
+                 [(x_end, dphi_dxi_qnp, phi_qn, W_q, jnp.asarray(C_ess),
+                   a_unit, periodic_cells_en)])
+        Dha, Dea, Daa = 0.0, 0.0, 0.0
+        for x_b, dphi_b, phi_b, W_b, C_b, a_b, pc_b in parts:
+            Dha_b, Dea_b, Daa_b = temperature_case_periodic(
+                x_b, dphi_b, phi_b, W_b, C_b, a_b, pc_b,
+                u_0_g_full[unique_dofs], n_sg, n_model)
+            Dha = Dha + np.asarray(Dha_b, float)
+            Dea = Dea + np.asarray(Dea_b, float)
+            Daa = Daa + float(Daa_b)
+        tcase = {"Dha": Dha, "Dea": Dea, "Daa": Daa}
     _amg_ctx = None       # iter 2 hierarchy handle (ladder reuses it)
     if mixed:
         C_eff, V0_matrix, omega = homo_direct_batched(
             bat, u_0_g_full, unique_dofs, n_unique, points, n_model,
-            n_sg, bdofs=bdofs)
+            n_sg, bdofs=bdofs, tcase=tcase)
     elif solver == "direct":
         C_eff, V0_matrix, omega = _homo_direct(
             x_end, u_0_g_full, dphi_dxi_qnp, phi_qn, W_q, C_ess,
             periodic_cells_en, unique_dofs, n_unique, n_model, n_sg,
-            bdofs=bdofs)
+            bdofs=bdofs, tcase=tcase)
     elif solver == "amg":
         # iter 2: assembled-CSR smoothed-aggregation AMG-preconditioned
         # CG (sg_amg) -- hierarchy built ONCE on CPU (pyamg), V-cycle +
@@ -1676,7 +1905,7 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         C_eff, V0_matrix, omega, _amg_ctx = amg_homo(
             x_end, u_0_g_full, dphi_dxi_qnp, phi_qn, W_q, C_ess,
             periodic_cells_en, unique_dofs, n_unique, n_model, n_sg,
-            points, cells)
+            points, cells, tcase=tcase)
     elif solver == "gamg":
         # iter 4: the SAME pinned CSR handed to a PETSc KSP -- CG with
         # PC GAMG (smoothed aggregation) via petsc4py
@@ -1697,11 +1926,12 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         from opensg_solid.sg_stream import stream_homo
         C_eff, V0_matrix, omega = stream_homo(
             x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess,
-            periodic_cells_en, n_unique, n_model, n_sg)
+            periodic_cells_en, n_unique, n_model, n_sg, tcase=tcase)
     else:
         C_eff, V0_matrix, omega = full_homogenization_pipeline(
             x_end, u_0_g_full, dphi_dxi_qnp, phi_qn, W_q, C_ess,
-            periodic_cells_en, unique_dofs, n_unique, n_model, n_sg)
+            periodic_cells_en, unique_dofs, n_unique, n_model, n_sg,
+            tcase=tcase)
         # iter 1: hand the refined-plate ladder a device-resident
         # constrained solver (sg_assembly.make_constrained_solver).
         # Without this ctx the "GPU route" silently fell back to a
@@ -1717,6 +1947,16 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
         # divided by omega_user inside the assembly
         C_eff = np.asarray(C_eff) * (float(omega) / omega_user)
         omega = omega_user
+    if tcase is not None:
+        # beta_eff from the seventh row, divided by the omega C_eff was
+        # divided by; solid: alpha = C_eff^-1 beta, the effective CTEs;
+        # plate: beta = [N11T N22T N12T M11T M22T M12T] of the ABD law
+        beta_eff = a_ref * np.asarray(tcase["row"], float) / float(omega)
+        cte_eff = np.linalg.solve(np.asarray(C_eff, float), beta_eff)
+        cte_rec = _thermal_reciprocity(tcase["row"], tcase["col"])
+    elif cte_asked:
+        # `cte` mentioned with every value zero: six zeros, no solve
+        beta_eff, cte_eff, cte_rec = np.zeros(6), np.zeros(6), 0.0
 
     if not mixed:
         r = {"C_eff": np.asarray(C_eff), "V0": V0_matrix, "C_ess": C_ess,
@@ -1743,6 +1983,24 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
              "boundary": boundary,
              "n_boundary_nodes": 0 if bdofs is None else len(bdofs)//3,
              "sc": sc}
+    # the frames C_ess was built with (solver order, global element
+    # order), or None -- from the file or from the elem_rotation=
+    # argument, so the D route's --material rotates into the SAME frames
+    # (sg_dehom.material_frame_fields); the beam dict carries its own
+    r["elem_rotation"] = (None if elem_rotation is None else
+                          np.asarray(elem_rotation, float).reshape(-1, 9))
+    # and the ply angle each material's C was rotated by (the angles=
+    # argument or the blocks; the beam branch above stores the same)
+    r["ply_angles"], r["ply_angles_as_given"] = ply_angles_used(
+        sc, material_param, angles)
+    if cte_asked and n_model == 3:
+        r["beta_eff"], r["cte_eff"] = beta_eff, cte_eff
+        r["cte_reciprocity"] = cte_rec
+    elif cte_asked:
+        # the classical plate law; the shear-refined branch below extends
+        # it to the Reissner-Mindlin law
+        r["thermal"] = r["thermal_classical"] = _thermal_law(
+            "plate", C_eff, beta_eff, cte_rec)
 
     if shear_refined:
         # (the model/shear_refined guard lives at the top of the function)
@@ -1899,6 +2157,15 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
             ABDG[:6, :6] = lad["A6"]
             ABDG[6:, 6:] = lad["G_msg"]
             r["ABDG"] = ABDG
+            if r.get("thermal") is not None:
+                # Reissner-Mindlin: the classical column with zero
+                # transverse shear forces, for a temperature uniform in
+                # the plane of the plate
+                _tc = r["thermal_classical"]
+                r["thermal"] = _thermal_law(
+                    "plate_rm", ABDG,
+                    np.concatenate([_tc["resultants"], [0.0, 0.0]]),
+                    _tc["reciprocity"])
     # every OpenSG run writes its timed .out by default (constants: 3-D only)
     r["solve_time"] = _time.perf_counter() - _t0
     _mdl = {2: "msg-solid plate model",
@@ -1914,7 +2181,8 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                    solve_time=r["solve_time"],
                    model="%s, omega %.8g, %s" % (_mdl, float(r["omega"]),
                                                  _bc),
-                   constants=False, name="Reissner-Mindlin")
+                   constants=False, name="Reissner-Mindlin",
+                   thermal=r.get("thermal"))
     else:
         r["law"] = np.asarray(r["C_eff"])
         r["law_title"] = ("Classical Plate Stiffness Matrix  "
@@ -1927,6 +2195,7 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                                                  _bc),
                    constants=(n_model == 3),
                    name="Classical Plate" if n_model == 2
-                        else "Cauchy Continuum")
+                        else "Cauchy Continuum",
+                   cte=r.get("cte_eff"), thermal=r.get("thermal"))
     _emit_plot()
     return r

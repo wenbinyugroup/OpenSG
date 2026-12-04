@@ -109,6 +109,10 @@ def plate_sg_dict(layup, material_db, n_per_layer=1, elem_order=4, fraction=0.5)
         # is what a reader of the figure actually needs ("graphite/epoxy, E1/E2 = 25")
         if md.get("full_name"):
             entry["full_name"] = str(md["full_name"])
+        # optional thermal expansion, in the material axes (1, 3 or 6 values)
+        if md.get("cte") is not None:
+            cte = np.atleast_1d(np.asarray(md["cte"], float)).ravel()
+            entry["cte"] = float(cte[0]) if cte.size == 1 else [float(v) for v in cte]
         materials.append(entry)
 
     # `msg` names the ENGINE that owns the file (`opensg <yaml>` dispatches on
@@ -175,6 +179,12 @@ def read_plate_sg_yaml(path, atol=1e-9):
                                "rho": float(m.get("density", 0.0)),
                                "full_name": m.get("full_name") or m["name"]}
                    for m in doc["materials"]}
+    # the optional `cte` of a material (1, 3 or 6 values in its own axes),
+    # checked as the mesh spelling checks it; absent = no key in the entry
+    from opensg_solid.io.sg_input import _cte_values
+    for m in doc["materials"]:
+        if m.get("cte") is not None:
+            material_db[m["name"]]["cte"] = _cte_values(m["cte"], m["name"])
     elem_sets = {s["name"]: [int(v) - 1 for v in s["labels"]] for s in doc["sets"]["element"]}
 
     thick, angles, mat_names, counts = [], [], [], []
