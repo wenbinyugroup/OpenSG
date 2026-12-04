@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.1 (2026-12-03)
+
+### Fixed
+
+- The laminate spelling of the 1-D plate SG (`sg: plate_1d` with per-ply `sections`, the yaml `plate_sg_yaml`
+  writes) carries `cte`. 2.2.0 read the materials of that spelling without it, so such a yaml ran with exit 0 and
+  gave no thermal block. A `materials` entry may now give `cte` as in the other spellings (1, 3 or 6 values in its
+  own axes, with the same refusals), each ply turns it by its angle as a strain, and `plate_sg_yaml` writes it when
+  the material database gives it. `tests/unit/test_cte_laminates_clt.py` holds four laminates in that spelling to
+  the canonical spelling (1e-8 per entry) and to lamination theory, and checks that one without `cte` gives no
+  thermal result.
+
 ## 2.2.0 (2026-12-03)
 
 ### Added

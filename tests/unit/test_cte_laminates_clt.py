@@ -31,6 +31,10 @@ One 5-node element per ply (nodes in gmsh order: the two ends, then 1/4, 1/2 and
 warping of each ply exactly, so A, B, D, NT and MT equal lamination theory. A 2-node element holds the transverse
 strain constant over the element. A, B, NT and MT stay exact, and D comes out above lamination theory by
 sum (Cee - Q) h^3 / 12 over the elements, h the element length. The 2-node test pins that effect.
+
+The same laminates written in the laminate spelling (`sg: plate_1d` with per-ply `sections`, OpenSG's own
+plate_sg_dict) give the same law and the same thermal resultants as the canonical spelling. OpenSG 2.2.0 dropped
+`cte` on that spelling, so such a yaml gave no thermal result.
 """
 import os
 import struct
@@ -326,3 +330,65 @@ def test_two_node_elements_stiffen_only_d(tmp_path):
     excess = linear_element_excess(layers, n_sub=2)
     assert np.abs(dD - excess).max() <= TOL * np.abs(D_clt).max()
     assert abs(K[3, 3] / D_clt[0, 0] - P2_D11_FACTOR) <= TOL * P2_D11_FACTOR
+
+
+# ---------------------------------------------------------------- the laminate spelling (sg: plate_1d, sections)
+def write_laminate_spelling(tmp_path, name, layers, cte=True):
+    """The laminate spelling, written by OpenSG's own plate_sg_dict: one 5-node element per ply, the reference at
+    mid-thickness (the canonical yamls above are centred too), every material with its cte, or none with cte=False."""
+    import yaml
+    from opensg_solid.rm_plate_1D.segment_plate import plate_sg_dict
+    db = {}
+    for mat, _, _ in layers:
+        m = MATERIALS[mat]
+        if m["type"] == 1:
+            e = m["engineering"]
+            E, G, nu = e[0:3], e[3:6], e[6:9]
+        else:
+            E, nu = [m["E"]] * 3, [m["nu"]] * 3
+            G = [m["E"] / (2.0 * (1.0 + m["nu"]))] * 3
+        db[mat] = {"E": E, "G": G, "nu": nu, "rho": m["density"]}
+        if cte:
+            db[mat]["cte"] = m["cte"]
+    layup = {"mat_names": [m for m, _, _ in layers], "thick": [t for _, _, t in layers],
+             "angles": [a for _, a, _ in layers]}
+    doc = plate_sg_dict(layup, db, n_per_layer=1, elem_order=4, fraction=0.5)
+    p = os.path.join(str(tmp_path), name + ".yaml")
+    with open(p, "w") as f:
+        yaml.safe_dump(doc, f, sort_keys=False, default_flow_style=None)
+    return p
+
+
+@pytest.mark.parametrize("case,refined", [("P1", 0), ("R05", 0), ("R07", 0), ("R06", 1)])
+def test_laminate_spelling_carries_cte(tmp_path, case, refined):
+    layers = LAMINATES[case]
+    lam = run(write_laminate_spelling(tmp_path, case + "_lam", layers), tmp_path, refined)
+    can = run(write_laminate(tmp_path, case + "_can", layers, refined=refined), tmp_path, refined)
+    assert lam.get("thermal") is not None, case + ": the laminate spelling gave no thermal result"
+    assert lam["thermal"]["model"] == can["thermal"]["model"]
+    key = "ABDG" if refined else "C_eff"
+    K_lam, K_can = np.asarray(lam[key], float), np.asarray(can[key], float)
+    th_lam = np.asarray(lam["thermal"]["resultants"], float)
+    th_can = np.asarray(can["thermal"]["resultants"], float)
+    assert th_lam.shape == th_can.shape
+    # the same numbers as the canonical spelling: the law entry by entry, and each resultant on its own size, one
+    # that is zero by symmetry against 1e-4 of the ply terms that cancel in it (the two spellings rotate the plies
+    # by two codes, so such a zero carries round-off: 7.6e-14 of those terms on the R06 sandwich)
+    _, _, gross = clt(layers)
+    assert_within(matrix_errors(K_lam[:6, :6], K_can[:6, :6]), ("A", "B", "D"), TIGHT,
+                  case + " laminate spelling against the canonical")
+    floor = 1e-4 * np.repeat([gross[:3].max(), gross[3:].max()], 3)
+    dth = np.abs(th_lam[:6] - th_can[:6]) / np.maximum(np.abs(th_can[:6]), floor)
+    assert dth.max() <= TIGHT, "%s laminate spelling: resultants against the canonical %s" % (case, dth)
+    if refined:
+        G_lam, G_can = K_lam[6:, 6:], K_can[6:, 6:]
+        assert np.abs(G_lam - G_can).max() <= TIGHT * np.abs(G_can).max()
+        assert np.all(th_lam[6:] == 0.0)
+    # and lamination theory
+    errs, _, _ = compare(K_lam[:6, :6], th_lam[:6], case)
+    assert_within(errs, ("A", "B", "D", "NT", "MT"), TOL, case + " laminate spelling")
+
+
+def test_laminate_spelling_without_cte_has_no_thermal_result(tmp_path):
+    r = run(write_laminate_spelling(tmp_path, "R05_nocte", LAMINATES["R05"], cte=False), tmp_path, 0)
+    assert r.get("thermal") is None

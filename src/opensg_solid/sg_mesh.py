@@ -496,12 +496,20 @@ def laminate_to_sg(thick, angles, mat_names, material_db,
     nodes first, then the interior nodes left-to-right (what the
     engine's equispaced Lagrange basis expects).
 
+    A material that gives `cte` (1, 3 or 6 values in its own axes) gives
+    each of its plies the six-value column turned by the ply angle as a
+    strain (sg_materials._rotate_cte_np, the strain twin of the stiffness
+    rotation), so the pre-rotated C and its CTE share one frame and the
+    block carries no `angle`.
+
     In:  thick (nlay,), angles (nlay,) deg, mat_names (nlay,),
-         material_db {name: {E:[3], G:[3], nu:[3]}}; n_per_layer int;
+         material_db {name: {E:[3], G:[3], nu:[3], optional cte}};
+         n_per_layer int;
          elem_order p (nodes/elem = p+1, engine supports 1..4);
          fraction -- reference plane, 0=OML .. 1=IML (z_ref = fraction*h)
     Out: sc dict {dim=1, nodes (V, 3), cells, mat_id, materials, scale}."""
     from opensg_solid.rm_plate_1D.msg_materials import rotated_stiffness_6x6
+    from opensg_solid.sg_materials import _cte_column, _rotate_cte_np
 
     p = int(elem_order)
     nlay = len(thick)
@@ -536,6 +544,11 @@ def laminate_to_sg(thick, angles, mat_names, material_db,
                              material_db[mat_names[k]]["nu"],
                              angles[k]), float)}
                  for k in range(nlay)}
+    for k in range(nlay):
+        md = material_db[mat_names[k]]
+        if md.get("cte") is not None:
+            materials[k + 1]["cte"] = [float(v) for v in _rotate_cte_np(
+                _cte_column(md), angles[k])]
     nodes = np.zeros((n_node, 3))
     nodes[:, 0] = node_x
     return {"dim": 1, "nodes": nodes, "cells": cells,

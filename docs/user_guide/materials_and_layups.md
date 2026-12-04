@@ -160,7 +160,9 @@ A solid-model run (`n_model: 3`) of a yaml in which any material gives `cte` als
 change, as one more load case on the same matrix as the six unit strains. It prints the effective coefficients
 `alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12` in the `.out` after the engineering constants. A material
 without `cte` then counts as 0. The ply `angle` and the element frames rotate the expansion as a strain. Both
-spellings take the key. A yaml that gives no `cte` runs as before and writes the same `.out`.
+spellings take the key, and so does the laminate spelling of a 1-D plate SG (`sg: plate_1d` with per-ply
+`sections`, a `cte` in each `materials` entry), since 2.2.1. A yaml that gives no `cte` runs as before and writes
+the same `.out`.
 
 A plate (`n_model: 2`) or beam (`n_model: 1`) run of such a yaml solves the same unit temperature change on its
 own matrix and prints, after the compliance, the thermal stress resultants per unit temperature change (plate
