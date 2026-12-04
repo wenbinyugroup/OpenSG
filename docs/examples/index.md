@@ -94,6 +94,18 @@ engine that solves it, the macro model it produces and the reference its result 
   - the Euler-Bernoulli $4\times4$ of the same solve
 ```
 
+## Thermal expansion
+
+Three folders show the material key `cte` (see {doc}`../theory/thermal`). Each holds one yaml and a
+README with the expected numbers and an independent check. Run `opensg <yaml>` inside the folder.
+
+% source: examples/OpenSG-solid/9_get_solid_cte_from_SG/README.md, 10_get_plate_thermal_from_1DSG/README.md, 11_get_beam_thermal_from_SG/README.md
+| Folder | Structure gene and result | Checked against |
+|---|---|---|
+| `examples/OpenSG-solid/9_get_solid_cte_from_SG` | 2-D solid SG of a unidirectional glass/epoxy pack, the six effective CTEs of the solid model | the exact two-phase relation (Levin) |
+| `examples/OpenSG-solid/10_get_plate_thermal_from_1DSG` | 1-D solid SG of an unsymmetric [0/90] carbon/epoxy laminate, the plate thermal resultants and free thermal strains | classical lamination theory |
+| `examples/OpenSG-solid/11_get_beam_thermal_from_SG` | 2-D solid SG of an Invar/brass bimetal strip, the beam thermal resultants and free thermal strains | the closed form of a two-material strip with zero Poisson ratios |
+
 ## How to run an example
 
 Every example runs in place. Change into its folder and run the command or the driver script

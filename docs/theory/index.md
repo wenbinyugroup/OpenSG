@@ -8,6 +8,7 @@ Reissner-Mindlin plate chain.
 :maxdepth: 1
 
 constitutive
+thermal
 architecture
 theory
 benchmarks

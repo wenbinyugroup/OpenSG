@@ -40,9 +40,9 @@ repository" button of the GitHub repository formats the citation from the same f
 * - Authors
   - Akshat Bagla (Purdue University), Wenbin Yu (Purdue University), Ernesto Camarena (Sandia National Laboratories)
 * - Version
-  - 2.1.1
+  - 2.2.0
 * - Released
-  - 2026-11-04
+  - 2026-12-03
 * - Repository
   - <https://github.com/wenbinyugroup/OpenSG>
 * - License
@@ -85,7 +85,7 @@ is given as it appears there.
 {numref}`tab-ref-versions` lists the released versions. The current line, OpenSG 2.x, runs on JAX
 and replaces the 1.0 code, which was written on FEniCSx.
 
-% source: README.md (Versions, Documentation); CITATION.cff (version, date-released); pyproject.toml (version); CHANGELOG.md (2.1.1); annotations of the release tags (`git tag -n v2.0.0 v2.1.0` in the repository)
+% source: README.md (Versions, Documentation); CITATION.cff (version, date-released); pyproject.toml (version); CHANGELOG.md (2.2.0, 2.1.1); annotations of the release tags (`git tag -n v2.0.0 v2.1.0` in the repository)
 ```{list-table} Versions of OpenSG
 :header-rows: 1
 :name: tab-ref-versions
@@ -93,9 +93,12 @@ and replaces the 1.0 code, which was written on FEniCSx.
 * - Version
   - Branch and tag
   - Content
+* - 2.2.0
+  - `akshat/opensg`, tag `v2.2.0`
+  - `opensg` 2.2.0, released 2026-12-03: the thermal expansion from the material key `cte`, the effective coefficients of thermal expansion of the solid model and the thermal stress resultants and free thermal strains of the plate and beam models, checked against SwiftComp 2.1 on 15 SGs by the test suite. See `CHANGELOG.md` and {doc}`theory/thermal`. This documentation describes this version.
 * - 2.1.1
   - `akshat/opensg`, tag `v2.1.1`
-  - `opensg` 2.1.1, released 2026-11-04: the per-element frame block `orientation:` (the legacy name `elementOrientations` still read), the solid beam D route with the transverse-shear recovery, the `_dehom_global` names of the SG-axes recovery files, the solid segment route, and the 15 fields in every D route's `.vtk`. See `CHANGELOG.md`. This documentation describes this version.
+  - `opensg` 2.1.1, released 2026-11-04: the per-element frame block `orientation:` (the legacy name `elementOrientations` still read), the solid beam D route with the transverse-shear recovery, the `_dehom_global` names of the SG-axes recovery files, the solid segment route, and the 15 fields in every D route's `.vtk`. See `CHANGELOG.md`.
 * - 2.1.0
   - `main`, tag `v2.1.0`
   - `opensg` 2.1.0, released 2026-10-09: the per-element frames (`elementOrientations`, the legacy spelling of `orientation`) applied on every homogenization route (command line included); `pypardiso` declared.

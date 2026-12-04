@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 (2026-12-03)
 
 ### Added
 
@@ -41,6 +41,13 @@
   test. `tests/unit/test_cte_laminates_clt.py` checks the plate law and the thermal resultants of six laminates
   against classical lamination theory: exact on 5-node elements, and on 2-node elements D11 is 1.0063961527 times
   the lamination value.
+- Three examples: `examples/OpenSG-solid/9_get_solid_cte_from_SG` (the six CTEs of a unidirectional
+  glass/epoxy SG, checked by the exact two-phase relation), `10_get_plate_thermal_from_1DSG` (the thermal
+  resultants and free strains of an unsymmetric [0/90] laminate, checked by lamination theory) and
+  `11_get_beam_thermal_from_SG` (an Invar/brass bimetal strip, checked by its closed form). Each folder holds
+  the yaml and a README with the expected numbers.
+- The theory page `docs/theory/thermal.md`: the thermoelastic SG problem, the macro law of every model, the
+  sign convention, the SwiftComp checks and what is not computed.
 
 ## 2.1.1 (2026-11-04)
 
