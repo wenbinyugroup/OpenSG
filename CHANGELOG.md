@@ -34,6 +34,13 @@
   higher-order elements for an exact D. `tests/unit/test_cte.py` holds 46 tests (plate and
   beam: the free expansion of one material, classical lamination theory for a laminate, a beam section of two
   materials with zero Poisson ratios).
+- Two test files gate the thermal results on every change. `tests/msg_k_reference/test_swiftcomp_thermal.py` runs
+  the 15 cases SwiftComp 2.1 ran (five solid SGs, five plates, five beam sections, fixtures in
+  `tests/msg_k_reference/SwiftComp_thermal/`) and compares every block both programs print, entry by entry, at
+  1e-6. The largest difference is 2.0e-8. A new folder with a yaml, a deck and SwiftComp's result becomes a new
+  test. `tests/unit/test_cte_laminates_clt.py` checks the plate law and the thermal resultants of six laminates
+  against classical lamination theory: exact on 5-node elements, and on 2-node elements D11 is 1.0063961527 times
+  the lamination value.
 
 ## 2.1.1 (2026-11-04)
 
