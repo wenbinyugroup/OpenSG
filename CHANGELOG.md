@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The solid model (`n_model: 3`) solves the conduction problem alone when no material gives elastic constants (none
+  of `E`, `G`, `nu`, `engineering`, `C` or an `elastic:` block) and every material gives `conductivity`: the
+  periodic node map, the pinned node (or the boundary nodes of the aperiodic mode), the element batches and the SG
+  measure of the elastic solve, without the elastic solve. The `.out` holds the banner, the block "The Effective
+  Thermal Conductivity" and the time line, and no elastic matrix or engineering constant. `plate_homo_2d` returns
+  `k_eff`, `conduction_time` and `conduction_only` and no elastic entry, and `read_k_blocks` reads that `.out`
+  (the tensor under `conductivity`, no matrix). `density` is optional. The `mat_id` spelling and the mesh spelling
+  (material list or materials by id) carry the rule. The layup spelling (`sg: plate_1d`) and a SwiftComp `.sc`
+  input carry no `conductivity`, as in 2.2.2. New in `opensg_solid/sg_thermal.py`: `ELASTIC_KEYS`,
+  `has_elastic_constants`, `conduction_only`, and in `opensg_solid/sg_homo.py`: `write_conductivity_out`.
+- Refused before any solve, one line each: materials with and without elastic constants in one yaml (the line names
+  the first material without them), no elastic constants with `cte`, no elastic constants with `n_model` 1 or 2,
+  and the dehomogenization of such a yaml by the `opensg` command. A yaml whose materials all give elastic
+  constants writes the same `.out` as 2.2.2, with or without `conductivity`.
+- `tests/unit/test_conduction_only.py`: the conductivity without elastic constants equals the run with them to
+  1e-12 on a 1-D, a 2-D and two 3-D SGs of the SwiftComp conduction benchmark (element frames, and a ply angle of
+  30 deg), in the three spellings, and in the aperiodic mode; the `.out` blocks, `read_k_blocks`, the refusals and
+  the command. Its yamls are in `tests/unit/fixtures/conduction_only` (the benchmark yamls and their twins without
+  the elastic keys).
+
 ## 2.2.2 (2026-12-07)
 
 ### Added

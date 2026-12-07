@@ -179,6 +179,72 @@ def conductivity_requested(materials):
                for m in materials.values())
 
 
+# the keys of a material block that give its elastic law: type 0 (E, nu),
+# type 1 (engineering), type 2 (C), and the flat (E, G, nu) and nested
+# (`elastic:`) entries of the list-form `materials:` block
+ELASTIC_KEYS = ("E", "G", "nu", "engineering", "C", "elastic")
+
+
+def has_elastic_constants(m):
+    """True when a material block gives elastic constants.
+
+    In:  m -- one material block (dict).
+    Out: bool, True when the block holds any key of ELASTIC_KEYS."""
+    return isinstance(m, dict) and any(m.get(k) is not None
+                                       for k in ELASTIC_KEYS)
+
+
+def conduction_only(materials, n_model, where=""):
+    """Whether the solid model solves the conduction problem alone.
+
+    Every material gives elastic constants: False, the run is the elastic
+    solve (and the conduction after it when `conductivity` is given).  No
+    material gives them: True when every material gives `conductivity`,
+    none gives `cte` and n_model is 3.  Every other case is refused before
+    any solve.
+
+    In:  materials {id: block}, n_model int, where str -- the file, quoted
+         in a message.
+    Out: bool.  Raises ValueError with one line: some materials give
+         elastic constants and others do not (naming the first without
+         them), no elastic constants with `cte` (the CTE needs the elastic
+         law), no elastic constants with n_model 1 or 2 (the conductivity
+         is the solid model's), neither elastic constants nor
+         conductivity."""
+    pre = (where + ": ") if where else ""
+    mids = sorted(materials)
+
+    def _name(m):
+        b = materials[m]
+        return str(b.get("name", m)) if isinstance(b, dict) else str(m)
+    bare = [m for m in mids if not has_elastic_constants(materials[m])]
+    if not bare:
+        return False
+    if len(bare) < len(mids):
+        given = [m for m in mids if m not in bare]
+        raise ValueError(
+            "%smaterial %s gives no elastic constants while material %s"
+            " does: give elastic constants for every material, or for none"
+            " (the conduction-only run)" % (pre, _name(bare[0]),
+                                            _name(given[0])))
+    if not conductivity_requested(materials):
+        raise ValueError(
+            "%sno material gives elastic constants or conductivity: there"
+            " is nothing to compute" % pre)
+    cte = [m for m in mids if materials[m].get("cte") is not None]
+    if cte:
+        raise ValueError(
+            "%smaterial %s gives cte but no material gives elastic"
+            " constants: the CTE needs the elastic law" % (pre,
+                                                           _name(cte[0])))
+    if int(n_model) != 3:
+        raise ValueError(
+            "%sno material gives elastic constants and n_model is %d: the"
+            " conductivity is the solid model's, run it with n_model 3"
+            % (pre, int(n_model)))
+    return True
+
+
 def check_conductivity(materials, where=""):
     """Validate the `conductivity` of every material block in place.
 

@@ -338,8 +338,18 @@ def main(argv=None):
         # an input the engine refuses (both frame-block spellings, ...):
         # its one-line reason, like the refusals above, not a traceback
         raise SystemExit("refused: %s" % _e)
-    print(r["law_title"] + ":")
-    print(r["law"])
+    if r.get("conduction_only"):
+        # no material gives elastic constants: the conductivity is the
+        # whole result, and there is no elastic law to recover from
+        print("Effective thermal conductivity  [y1 y2 y3]:")
+        print(r["k_eff"])
+        if analysis == "D":
+            raise SystemExit("refused: %s gives no elastic constants, and"
+                             " dehomogenization needs the elastic law"
+                             % os.path.basename(path))
+    else:
+        print(r["law_title"] + ":")
+        print(r["law"])
     if r.get("cte_eff") is not None:
         # the effective CTEs, when a material of the yaml mentions `cte`
         print("Effective CTE  [alpha11 alpha22 alpha33 2alpha23 2alpha13"

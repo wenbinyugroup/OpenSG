@@ -227,7 +227,8 @@ def ply_angles_used(sc, material_param=None, angles=None):
     mats = sc["materials"]
     ang = {m: float(mats[m].get("angle", 0.0) or 0.0) for m in mids}
     as_given = [m for m in mids
-                if int(mats[m]["type"]) == 2 and mats[m].get("angle") is None]
+                if int(mats[m].get("type", -1)) == 2
+                and mats[m].get("angle") is None]
     return ang, as_given
 
 

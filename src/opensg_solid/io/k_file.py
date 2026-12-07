@@ -254,7 +254,10 @@ def read_k_blocks(path):
         conductivity in the SG axes, only when the file has the block "The
         Effective Thermal Conductivity"; "thermal_resultants" and "thermal_strains" {label:
         float}, the two thermal blocks of a plate or beam `.out`, only
-        when the file has them.
+        when the file has them.  The `.out` of a conduction-only solid run
+        (no material gives elastic constants, sg_homo.write_conductivity_out)
+        holds the conductivity block alone: "conductivity" is then the
+        whole result and "matrices" is empty.
     """
     path = os.fspath(path)
     lines = open(path).read().splitlines()

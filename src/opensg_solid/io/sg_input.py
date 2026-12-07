@@ -450,6 +450,42 @@ def _cte_values(v, name):
     return out
 
 
+def _is_conduction_only_entry(m):
+    """True for a material entry that gives `conductivity` and no elastic
+    constants (sg_thermal.ELASTIC_KEYS): the conduction-only run.
+
+    In:  m dict, one numified `materials:` entry
+    Out: bool."""
+    from opensg_solid.sg_thermal import has_elastic_constants
+    return (isinstance(m, dict) and m.get("conductivity") is not None
+            and not has_elastic_constants(m))
+
+
+def _conduction_only_entry(m, mid=None):
+    """One material entry without elastic constants -> a canonical block
+    with no elastic law (sg_thermal.conduction_only decides the run).
+
+    In:  m dict (numified), mid int | None -- the material id, for messages
+    Out: {"conductivity": value, and when the entry gives them "type",
+         "density" (`density` or `rho`, > 0), "angle" (non-zero), "cte"
+         (refused later: the CTE needs the elastic law), "name"}."""
+    out = {}
+    if m.get("type") is not None:
+        out["type"] = int(m["type"])
+    rho = m.get("rho", m.get("density"))
+    if rho is not None and float(rho) > 0.0:
+        out["density"] = float(rho)
+    ang = m.get("angle")
+    if ang is not None and float(ang) != 0.0:
+        out["angle"] = float(ang)
+    if "cte" in m:
+        out["cte"] = _cte_values(m["cte"], m.get("name", mid))
+    out["conductivity"] = m["conductivity"]   # checked by check_conductivity
+    if "name" in m:
+        out["name"] = str(m["name"])
+    return out
+
+
 def _material_from_list_entry(m, mid=None):
     """One entry of the LIST-form `materials:` block -> a canonical block.
 
@@ -460,8 +496,12 @@ def _material_from_list_entry(m, mid=None):
 
     In:  m dict, mid int | None -- the 1-based material id, for messages
     Out: {"type": 1, "engineering": [9], "density": rho, "name": str,
-         "cte": [1 | 3 | 6] when the entry gives one}."""
+         "cte": [1 | 3 | 6] when the entry gives one}, or the block of
+         _conduction_only_entry for an entry with `conductivity` and no
+         elastic constants."""
     m = _num(m)
+    if _is_conduction_only_entry(m):
+        return _conduction_only_entry(m, mid)
     el = m.get("elastic", m)
     if not all(k in el for k in ("E", "G", "nu")):
         raise ValueError(
@@ -499,8 +539,12 @@ def _material_from_dict_entry(m, mid=None):
     and `cte`.
 
     In:  m dict, mid int | None -- the material id, for messages
-    Out: the same dict, numified and validated."""
+    Out: the same dict, numified and validated, or the block of
+         _conduction_only_entry for an entry with `conductivity` and no
+         elastic constants."""
     m = _num(m)
+    if _is_conduction_only_entry(m):
+        return _conduction_only_entry(m, mid)
     t = int(m.get("type", ORTHO))
     out = {"type": t}
     if t == ISO:

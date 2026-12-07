@@ -334,6 +334,48 @@ The reader refuses, with one line that names the material:
 - a count other than 1, 3 or 6, or a value that is not finite,
 - a quoted number (`conductivity: "0.18"`) or any other value that is not a number.
 
+#### A run without elastic constants
+
+A conductivity question often comes with conductivities only. When no material gives elastic
+constants (none of `E`, `G`, `nu`, `engineering`, `C` or an `elastic:` block) and every material
+gives `conductivity`, a solid-model run (`n_model: 3`) solves the conduction problem alone, on the
+periodic node map, the pinned node (or the boundary nodes of `aperiodic: 1`) and the SG measure
+the elastic solve would use. The conductivity is the same as that of the run with elastic
+constants. `density` is optional.
+
+% source: src/opensg_solid/sg_thermal.py (conduction_only, has_elastic_constants), src/opensg_solid/sg_homo.py (plate_homo_2d, write_conductivity_out)
+```yaml
+msg: solid
+n_model: 3
+# nodes, cells and mat_id as usual
+materials:
+  1: {name: epoxy, conductivity: 0.18}                  # W/(m K)
+  2: {name: t700s, conductivity: [10.2, 1.256, 1.256]}  # W/(m K), axis 1 along the fibre
+```
+
+- **The `.out`.** The banner line, the block "The Effective Thermal Conductivity" and the time
+  line: no stiffness, no compliance, no engineering constant. `read_k_blocks` returns the tensor
+  under `conductivity` (and no matrix), `plate_homo_2d` returns `k_eff`, `conduction_time` and
+  `conduction_only: True` and no elastic entry (no `C_eff`, `law` or `V0`). The command prints the
+  tensor in place of the law.
+- **The spellings.** The `mat_id` blocks (`cells`, materials by id) and the mesh spelling
+  (`elements`, a material list or materials by id) carry `conductivity` and follow this rule. The
+  layup spelling of a 1-D plate SG (`sg: plate_1d` with per-ply `sections`) and a SwiftComp `.sc`
+  input do not carry `conductivity`.
+- **The solver.** The conduction problem is solved by the sparse direct solver. Another
+  `--solver` prints one NOTE line and does not apply.
+
+Refused before any solve, with one line:
+
+- some materials give elastic constants and others do not (the line names the first material
+  without them),
+- no material gives elastic constants and a material gives `cte` (the CTE needs the elastic law),
+- no material gives elastic constants and `n_model` is 1 or 2 (the conductivity is the solid
+  model's),
+- a dehomogenization (`opensg <yaml> D`) of such a yaml: it needs the elastic law.
+
+Every material with elastic constants: nothing changes, with or without `conductivity`.
+
 ## The material library
 
 The packaged library `src/opensg_solid/io/materials.yaml` uses the list spelling above, plus

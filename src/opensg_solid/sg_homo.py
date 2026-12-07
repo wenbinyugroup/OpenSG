@@ -1388,11 +1388,43 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
                               np.asarray(cte, float).ravel()):
                 f.write("  %-8s=%s\n" % (lbl, _knum(v)))
         if conductivity is not None:
-            Kc = np.asarray(conductivity, float).reshape(3, 3)
-            f.write("\n The Effective Thermal Conductivity\n"
-                    " ----------------------------------------------------------\n")
-            for i in range(3):
-                f.write("".join(_knum(Kc[i, j]) for j in range(3)) + "\n")
+            _write_conductivity(f, conductivity)
+        if solve_time is not None:
+            f.write("\n Time taken: %.2f sec\n" % solve_time)
+
+
+def _write_conductivity(f, conductivity):
+    """The block "The Effective Thermal Conductivity" of a solid `.out`.
+
+    In:  f open text file; conductivity (3, 3) effective thermal
+         conductivity in the SG axes (sg_thermal).
+    Out: the title, the rule and three rows of _knum numbers; None."""
+    Kc = np.asarray(conductivity, float).reshape(3, 3)
+    f.write("\n The Effective Thermal Conductivity\n"
+            " ----------------------------------------------------------\n")
+    for i in range(3):
+        f.write("".join(_knum(Kc[i, j]) for j in range(3)) + "\n")
+
+
+def write_conductivity_out(path, conductivity, solve_time=None, model=""):
+    """The `.out` of a conduction-only solid run (no material gives elastic
+    constants, sg_thermal.conduction_only): the OpenSG banner, the block
+    "The Effective Thermal Conductivity" and the time line, no elastic
+    matrix and no engineering constant.
+
+    In:  path str; conductivity (3, 3) in the SG axes; solve_time float |
+         None; model str banner text.
+    Out: the .out file at path; returns None."""
+    Kc = np.asarray(conductivity, float).reshape(3, 3)
+    if not np.isfinite(Kc).all():
+        raise SystemExit(
+            "the computed conductivity contains NON-FINITE entries --"
+            " refusing to write %s (a disconnected or singular mesh?)"
+            % path)
+    sg_progress.finish()         # end a pending solve-bar line
+    with open(path, "w") as f:
+        f.write(" OpenSG %s\n" % model)
+        _write_conductivity(f, Kc)
         if solve_time is not None:
             f.write("\n Time taken: %.2f sec\n" % solve_time)
 
@@ -1616,6 +1648,22 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     import time as _time
     _t0 = _time.perf_counter()
     sc = load_sg_input(sc_path, base)
+    # the conduction-only run (sg_thermal.conduction_only): no material
+    # gives elastic constants, every one gives `conductivity`, n_model 3.
+    # A yaml that mixes materials with and without elastic constants, or
+    # without them gives `cte` or another n_model, is refused here, before
+    # any solve.  A material_param override supplies the elastic law.
+    cond_only = False
+    if material_param is None:
+        from .sg_thermal import conduction_only
+        cond_only = conduction_only(
+            sc["materials"], n_model,
+            sc_path if isinstance(sc_path, str) else "")
+    if cond_only and solver not in ("auto", "direct"):
+        print(" NOTE: the conduction problem runs the sparse direct solver,"
+              " solver %s does not apply" % solver)
+    if cond_only:
+        solver = "direct"
     if elem_rotation is None and sc.get("orientation") is not None:
         # v2.1: the per-element frames stored in the SG file
         # (the `orientation` block, yaml component order) are applied on
@@ -1798,6 +1846,58 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     unique_dofs = jnp.unique(dof_map_np)
     n_unique = len(unique_dofs)
     sg_progress.start(int(n_unique), ladder=bool(shear_refined))
+
+    if cond_only:
+        # the conduction problem alone: the node map, the pinned node (or
+        # the boundary nodes) and the element batches built above, and the
+        # SG measure of the elastic solve (_solid_omega, homo_direct_batched)
+        # without the elastic solve.  No C, no elastic entry in r.
+        from .sg_assembly import _solid_omega
+        if not mixed:
+            omega = float(_solid_omega(x_end, dphi_dxi_qnp, W_q, n_sg))
+        elif n_sg == 3:
+            _p = np.asarray(points)
+            omega = float(np.ptp(_p[:, 0]) * np.ptp(_p[:, 1])
+                          * np.ptp(_p[:, 2]))
+        else:
+            omega = sum(float(_solid_omega(b["x_end"], b["dphi_dxi_qnp"],
+                                           b["W_q"], n_sg)) for b in bat)
+        if omega_user is not None:
+            omega = omega_user
+        if not mixed:                  # a mixed SG printed it above
+            _print_solver(solver)
+        from .sg_thermal import conduction_homo
+        cond = conduction_homo(
+            None if mixed else x_end, None if mixed else dphi_dxi_qnp,
+            None if mixed else W_q, K_cond,
+            None if mixed else periodic_cells_en, n_unique // 3,
+            float(omega), n_sg,
+            bdofs=None if bdofs is None else np.unique(
+                np.asarray(bdofs, np.int64) // 3),
+            batches=bat if mixed else None)
+        print(" conduction: effective conductivity in %.2f s (%d unknowns)"
+              % (cond["time"], n_unique // 3))
+        r = {"k_eff": np.asarray(cond["k_eff"], float),
+             "conduction_time": float(cond["time"]),
+             "conduction_only": True, "n_sg": n_sg, "n_model": n_model,
+             "omega": float(omega), "boundary": boundary,
+             "n_boundary_nodes": 0 if bdofs is None else len(bdofs) // 3,
+             "sc": sc,
+             "elem_rotation": (None if elem_rotation is None else
+                               np.asarray(elem_rotation,
+                                          float).reshape(-1, 9))}
+        r["ply_angles"], r["ply_angles_as_given"] = ply_angles_used(
+            sc, material_param, angles)
+        r["solve_time"] = _time.perf_counter() - _t0
+        _bc = ("periodic" if boundary == "periodic"
+               else "aperiodic: w=0 on %d boundary nodes"
+                    % r["n_boundary_nodes"])
+        write_conductivity_out(
+            base + ".out", r["k_eff"], solve_time=r["solve_time"],
+            model="msg-solid 3D conduction model (no elastic constants),"
+                  " omega %.8g, %s" % (float(omega), _bc))
+        _emit_plot()
+        return r
 
     if n_model == 1:
         r = _beam_homo_kkt(sc, n_sg, points, cells, x_end, phi_qn,
