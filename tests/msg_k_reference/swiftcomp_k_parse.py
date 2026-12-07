@@ -353,3 +353,67 @@ def compare_blocks(macro, sub, oblocks, sblocks, twin=None, one_point=False):
     only_s = [b["title"] for b in sblocks if kind_of(b) not in k_s]
     only_o = [b["title"] for b in oblocks if kind_of(b) not in k_o]
     return results, only_s, only_o
+
+
+# ---------------------------------------------------------------- conduction (SwiftComp analysis 2)
+# Added for test_swiftcomp_conduction.py. The functions above are unchanged.
+COND_K = "The Effective Stiffness Matrix"        # SwiftComp's title of the conductivity in a conduction run
+COND_R = "The Effective Compliance Matrix"       # and of its inverse, the resistivity
+
+
+def conduction_k(text):
+    """In: the text of a SwiftComp `.sc.k` of a conduction run (analysis 2) of the 3D model.
+    Out: (K, R), the 3x3 effective conductivity and the 3x3 effective resistivity SwiftComp prints.
+    Raises ValueError with one line when the text holds no such pair (blank, a 6x6 of an elastic run, an error).
+
+    The layout, from the SwiftComp 2.0 source (Problem.f03, MyReadWrite.f03):
+    - analysis 2 sets nstr_Hom = nmodel (Problem.f03:420-423), so the 3D model has a 3x3 law.
+    - HomogenizationOutput writes Deff = (Dee + Dhe^T V0) / omega, made symmetric, under "The Effective Stiffness
+      Matrix" (Problem.f03:1745-1748), then its inverse under "The Effective Compliance Matrix" (Problem.f03:1752-1756),
+      and no engineering constants for analysis 2 (Problem.f03:1759).
+    - WriteReal2D writes the title, a line of 44 dashes and one row per line (MyReadWrite.f03:748-755) in the format
+      (1X, nES20.7E3) (MyReadWrite.f03:777 with FMT_REAL = 'ES20.7E3' at :83): 8 significant digits and a 3-digit
+      exponent, 3.2500000E+000.
+    The blocks are read with parse_text, so a CR LF file reads like an LF file."""
+    blocks = parse_text(text)
+    got = {}
+    for b in blocks:
+        if b["title"] in (COND_K, COND_R) and b["title"] not in got:
+            got[b["title"]] = b.get("M")
+    for title in (COND_K, COND_R):
+        M = got.get(title)
+        if M is None:
+            seen = "; ".join(b["title"] for b in blocks[:4]) or "no block"
+            raise ValueError("no 3x3 under %r (seen: %s)" % (title, seen))
+        if M.shape != (3, 3):
+            raise ValueError("%r is %dx%d, not the 3x3 of a conduction run" % (title, M.shape[0], M.shape[1]))
+        if not np.all(np.isfinite(M)):
+            raise ValueError("%r holds a number that is not finite" % title)
+    return got[COND_K], got[COND_R]
+
+
+def es20_7e3(x):
+    """In: a float.  Out: it as SwiftComp's ES20.7E3 writes it, 20 characters wide (3.2500000E+000)."""
+    m, e = ("%.7E" % x).split("E")
+    return ("%sE%+04d" % (m, int(e))).rjust(20)
+
+
+def conduction_k_text(k, r):
+    """In: a 3x3 conductivity and a 3x3 resistivity.  Out: the two blocks in the layout conduction_k reads (CR LF, as
+    SwiftComp writes on Windows): the title, 44 dashes, the rows in (1X, 3ES20.7E3), a blank line."""
+    out = []
+    for title, M in ((COND_K, k), (COND_R, r)):
+        out += [" " + title, " " + "-" * 44] + [" " + "".join(es20_7e3(v) for v in row) for row in M] + [""]
+    return "\r\n".join(out) + "\r\n"
+
+
+def compare_conduction(k_osg, k_sc, r_sc):
+    """In: OpenSG's 3x3 conductivity, SwiftComp's conductivity and resistivity.
+    Out: [(name, verdict, largest difference)] for the conductivity and for the resistivity against the inverse of
+    OpenSG's conductivity. Each entry on sqrt(|Cii Cjj|) of OpenSG's matrix (scale_of), against TOL."""
+    out = []
+    for name, o, s in (("conductivity 3x3", np.asarray(k_osg, float), np.asarray(k_sc, float)),
+                       ("resistivity 3x3", np.linalg.inv(np.asarray(k_osg, float)), np.asarray(r_sc, float))):
+        d = np.abs(s - o) / scale_of(o)
+        out.append((name, AGREE if d.max() <= TOL else "DIFFER", float(d.max())))
+    return out

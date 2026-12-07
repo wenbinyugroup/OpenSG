@@ -1,0 +1,19 @@
+msg: solid
+n_model: 3
+refined: 0
+# SwiftComp conduction benchmark case L0_two_layer_1d, solid model: 1-D SG, two isotropic layers of thickness 0.5, k 10 below y3 = 0.5 and k 1 above, two line2 per layer, the two ends a slave-master pair
+nodes:
+- [0.000000000000000e+00]
+- [2.500000000000000e-01]
+- [5.000000000000000e-01]
+- [7.500000000000000e-01]
+- [1.000000000000000e+00]
+cells:
+- [0, 1]
+- [1, 2]
+- [2, 3]
+- [3, 4]
+mat_id: [1, 1, 2, 2]
+materials:
+  1: {density: 2.540000000000000e+03, conductivity: 1.000000000000000e+01}
+  2: {density: 1.200000000000000e+03, conductivity: 1.000000000000000e+00}
