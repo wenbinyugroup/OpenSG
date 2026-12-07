@@ -1315,7 +1315,7 @@ def make_constrained_solver(ctx, D_hh, w_dof, scl):
 
 
 def assemble_pinned_csr(J_euu, periodic_cells, n_unique, bdofs=None,
-                        sym=False):
+                        sym=False, ndof=3):
     """Global CSR of the pinned fluctuation system from the per-element
     tangent blocks -- the ONE assembly stage _homo_direct factorizes and
     sg_amg builds its hierarchy on (shared so the two stay in lockstep).
@@ -1326,24 +1326,26 @@ def assemble_pinned_csr(J_euu, periodic_cells, n_unique, bdofs=None,
     zero); sym=True drops them too, giving the truly symmetric SPD
     operator CG/AMG requires.  Both matrices have the same solution.
 
-    In:  J_euu (E, N*3, N*3) element tangents; periodic_cells (E, N)
-         master connectivity; n_unique int solve size; bdofs (n_b,) int
-         global DOFs pinned to zero or None (first-node pin); sym bool
+    In:  J_euu (E, N*ndof, N*ndof) element tangents; periodic_cells
+         (E, N) master connectivity; n_unique int solve size; bdofs
+         (n_b,) int global DOFs pinned to zero or None (first-node pin);
+         sym bool; ndof int unknowns per node (3 = the elastic
+         displacements, 1 = the temperature of sg_thermal)
     Out: A_csr (n_unique, n_unique) csr; pin (n_pin,) int64 pinned
          dof ids."""
     E_elem, n_ed, _ = J_euu.shape
-    N_nodes = n_ed // 3
-    dof_map = ((np.asarray(periodic_cells, dtype=np.int64) * 3)
+    N_nodes = n_ed // ndof
+    dof_map = ((np.asarray(periodic_cells, dtype=np.int64) * ndof)
                .reshape(E_elem, N_nodes, 1)
-               + np.arange(3)).reshape(E_elem, n_ed).astype(np.int64)
+               + np.arange(ndof)).reshape(E_elem, n_ed).astype(np.int64)
     rows = np.repeat(dof_map, n_ed, axis=1).ravel()
     cols = np.tile(dof_map, (1, n_ed)).ravel()
     data = np.asarray(J_euu).ravel()
     if bdofs is None:
-        keep = rows >= 3                # pinned rows 0:3 -> unit diagonal
+        keep = rows >= ndof             # pinned rows 0:ndof -> unit diagonal
         if sym:
-            keep &= cols >= 3
-        pin = np.arange(3, dtype=np.int64)
+            keep &= cols >= ndof
+        pin = np.arange(ndof, dtype=np.int64)
     else:                               # pinned rows = boundary DOFs
         pinmask = np.zeros(n_unique, bool)
         pinmask[np.asarray(bdofs, np.int64)] = True

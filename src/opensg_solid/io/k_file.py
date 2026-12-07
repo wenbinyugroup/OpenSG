@@ -107,6 +107,9 @@ _VECTOR_TAGS = [
 _CTE_TITLE = "the effective coefficients of thermal expansion"
 _CTE_LABELS = ("alpha11", "alpha22", "alpha33", "2alpha23", "2alpha13",
                "2alpha12")
+# the effective thermal conductivity block of an OpenSG solid `.out`: its
+# title, then the 3x3 tensor in the SG axes
+_COND_TITLE = "the effective thermal conductivity"
 # the two thermal blocks of an OpenSG plate or beam `.out` (sg_homo
 # _write_thermal): `<label> = <number>` lines, the labels name the law
 _THERMAL_TITLES = (
@@ -247,7 +250,9 @@ def read_k_blocks(path):
         quote when a lookup fails); "cte" (6,) ndarray, the effective CTEs
         [alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12], only when the
         file has the block "The Effective Coefficients of Thermal
-        Expansion"; "thermal_resultants" and "thermal_strains" {label:
+        Expansion"; "conductivity" (3, 3) ndarray, the effective thermal
+        conductivity in the SG axes, only when the file has the block "The
+        Effective Thermal Conductivity"; "thermal_resultants" and "thermal_strains" {label:
         float}, the two thermal blocks of a plate or beam `.out`, only
         when the file has them.
     """
@@ -255,6 +260,7 @@ def read_k_blocks(path):
     lines = open(path).read().splitlines()
     mats, scal, vecs, titles = {}, {}, {}, []
     cte = None
+    cond = None
     thermal = {}
 
     i = 0
@@ -270,6 +276,18 @@ def read_k_blocks(path):
             a, j = _read_cte(lines, i)
             if cte is None:
                 cte = a
+                titles.append(raw.strip())
+            i = j
+            continue
+
+        # ---- the effective conductivity block of a solid `.out` (FIRST)
+        if s.startswith(_COND_TITLE):
+            M, j = _read_matrix(lines, i)
+            if M is None or M.shape != (3, 3):
+                raise ValueError("the conductivity block at line %d is not"
+                                 " a 3x3 tensor" % (i + 1))
+            if cond is None:
+                cond = M
                 titles.append(raw.strip())
             i = j
             continue
@@ -367,6 +385,8 @@ def read_k_blocks(path):
            "vectors": vecs, "titles": titles}
     if cte is not None:
         out["cte"] = cte
+    if cond is not None:
+        out["conductivity"] = cond
     out.update(thermal)
     return out
 

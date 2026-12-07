@@ -1306,7 +1306,7 @@ def _knum(v):
 
 
 def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
-               mass=None, cte=None, thermal=None):
+               mass=None, cte=None, thermal=None, conductivity=None):
     """Write an effective stiffness in the SwiftComp .K format (as a .out
     file): stiffness, compliance and (3-D solid law only) the orthotropic-
     approximated engineering constants; OpenSG banner at the top, 'Time
@@ -1329,7 +1329,10 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
          constants (constants=True only);
          thermal dict | None -- the plate or beam thermal coefficients of
          _thermal_law, written as two blocks after the compliance (and the
-         mass) of a plate or beam law (constants=False)
+         mass) of a plate or beam law (constants=False);
+         conductivity (3, 3) | None -- the effective thermal conductivity
+         of the 3-D solid law in the SG axes (sg_thermal), written after
+         the CTE block (constants=True only)
     Out: the .out file at path; returns None."""
     C = np.asarray(C, float)
     if not np.isfinite(C).all():
@@ -1384,6 +1387,12 @@ def write_sc_K(path, C, solve_time=None, model="", constants=True, name="",
                                "2alpha13", "2alpha12"),
                               np.asarray(cte, float).ravel()):
                 f.write("  %-8s=%s\n" % (lbl, _knum(v)))
+        if conductivity is not None:
+            Kc = np.asarray(conductivity, float).reshape(3, 3)
+            f.write("\n The Effective Thermal Conductivity\n"
+                    " ----------------------------------------------------------\n")
+            for i in range(3):
+                f.write("".join(_knum(Kc[i, j]) for j in range(3)) + "\n")
         if solve_time is not None:
             f.write("\n Time taken: %.2f sec\n" % solve_time)
 
@@ -1645,6 +1654,21 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
             raise ValueError("the effective CTEs are not available with"
                              " solver gamg, run solver direct, cg, amg or"
                              " stream")
+    # the effective thermal conductivity (sg_thermal): the yaml is the
+    # request.  A material block that gives `conductivity` makes the solid
+    # model solve the conduction problem after the elastic one.  Plate and
+    # beam models ignore it with one NOTE line.  No `conductivity`
+    # anywhere: none of this runs.
+    K_cond = None
+    from .sg_thermal import conductivity_requested
+    if conductivity_requested(sc["materials"]):
+        if n_model != 3:
+            print(" NOTE: conductivity is computed for the solid model"
+                  " only, this n_model %d run ignores it" % n_model)
+        else:
+            from .sg_thermal import element_conductivity
+            K_cond = element_conductivity(sc, material_param, angles,
+                                          elem_rotation)
     n_sg = sc["dim"]
 
     def _emit_plot():
@@ -1957,6 +1981,21 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     elif cte_asked:
         # `cte` mentioned with every value zero: six zeros, no solve
         beta_eff, cte_eff, cte_rec = np.zeros(6), np.zeros(6), 0.0
+    cond = None
+    if K_cond is not None:
+        # the conduction problem on the node map, the pinned node (or the
+        # boundary nodes) and the SG measure of the elastic solve
+        from .sg_thermal import conduction_homo
+        cond = conduction_homo(
+            None if mixed else x_end, None if mixed else dphi_dxi_qnp,
+            None if mixed else W_q, K_cond,
+            None if mixed else periodic_cells_en, n_unique // 3,
+            float(omega), n_sg,
+            bdofs=None if bdofs is None else np.unique(
+                np.asarray(bdofs, np.int64) // 3),
+            batches=bat if mixed else None)
+        print(" conduction: effective conductivity in %.2f s (%d unknowns)"
+              % (cond["time"], n_unique // 3))
 
     if not mixed:
         r = {"C_eff": np.asarray(C_eff), "V0": V0_matrix, "C_ess": C_ess,
@@ -1993,6 +2032,9 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
     # argument or the blocks; the beam branch above stores the same)
     r["ply_angles"], r["ply_angles_as_given"] = ply_angles_used(
         sc, material_param, angles)
+    if cond is not None:
+        r["k_eff"] = np.asarray(cond["k_eff"], float)
+        r["conduction_time"] = float(cond["time"])
     if cte_asked and n_model == 3:
         r["beta_eff"], r["cte_eff"] = beta_eff, cte_eff
         r["cte_reciprocity"] = cte_rec
@@ -2196,6 +2238,7 @@ def plate_homo_2d(sc_path: str,                         # the .sc/.yaml input
                    constants=(n_model == 3),
                    name="Classical Plate" if n_model == 2
                         else "Cauchy Continuum",
-                   cte=r.get("cte_eff"), thermal=r.get("thermal"))
+                   cte=r.get("cte_eff"), thermal=r.get("thermal"),
+                   conductivity=r.get("k_eff"))
     _emit_plot()
     return r

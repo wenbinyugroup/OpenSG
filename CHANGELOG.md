@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Effective thermal conductivity of the solid model (`n_model: 3`), after Liu, Peng and Yu, Int. J. Heat Mass
+  Transfer 179 (2021) 121673. A material block may give `conductivity` (in the material axes, the units of the
+  input): one number, `[k1, k2, k3]`, or the six tensor components `[k11, k22, k33, k23, k13, k12]` (not
+  doubled, unlike the shears of `cte`). When any material gives it, the run solves the steady conduction problem
+  of the SG after the elastic solve: one unknown per node, the three unit temperature gradients as right-hand
+  sides, on its own matrix with the elastic solve's periodic node map, pinned node (or the boundary nodes of the
+  aperiodic mode), SG measure and element batches. The `.out` gains the block "The Effective Thermal
+  Conductivity" (3x3, SG axes) after the CTE block. The ply `angle` and the element frames rotate the
+  conductivity as a second-order tensor. `read_k_blocks` returns it under `conductivity`, and `plate_homo_2d`
+  under `k_eff`. New module `opensg_solid/sg_thermal.py`.
+- Refused, with one line naming the material: a material without `conductivity` while another gives it (no safe
+  default), a count other than 1, 3 or 6, a non-finite value, a quoted number. A plate or beam run prints one NOTE
+  line ("conductivity is computed for the solid model only") and ignores the key. A yaml that gives no
+  `conductivity` runs as before and writes the same `.out`.
+- Checked against closed forms in `tests/unit/test_conductivity.py`: one material under a ply angle and an element
+  frame (K̄ = the rotated K), a 1-D laminate SG (the series rule through the thickness and the exact in-plane
+  terms), a 2-D SG with the phases in parallel along y1. A SwiftComp 2.1 conduction benchmark (2-D and 3-D SGs,
+  among them the yarn of Liu, Peng and Yu) is being prepared. `docs/theory/thermal.md` gains the conductivity
+  sections, `docs/user_guide/materials_and_layups.md` the key `conductivity`, and example 12
+  (`examples/OpenSG-solid/12_get_solid_conductivity_from_SG/`) runs that yarn.
+
 ## 2.2.1 (2026-12-03)
 
 ### Fixed

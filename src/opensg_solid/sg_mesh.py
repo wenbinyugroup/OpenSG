@@ -443,6 +443,12 @@ def load_sg_input(path, out_base=None):
         if isinstance(m, dict) and "cte" in m:    # the optional CTE values
             from opensg_solid.io.sg_input import _cte_values
             m["cte"] = _cte_values(m["cte"], m.get("name", k))
+    from opensg_solid.sg_thermal import (check_conductivity,
+                                         conductivity_requested,
+                                         refuse_quoted_conductivity)
+    if conductivity_requested(materials):     # the optional conductivity
+        refuse_quoted_conductivity(path)
+        check_conductivity(materials, path)
     scale = float(raw.get("scale", 1.0))
     ori = raw.get(ORIENTATION_KEY)            # optional (E, 9) frames, yaml order
     if ori is not None:

@@ -278,6 +278,62 @@ material blocks with engineering constants and angles. The drivers of examples 4
 in their user-input block and use this route.
 :::
 
+### Thermal conductivity (`conductivity`)
+
+A solid material block may give its thermal conductivity with the key `conductivity`, next to
+`cte`. Both spellings take it: the `mat_id` blocks and the material list. The values are in the
+material axes 1, 2, 3, in the units of the input (for example W/(m K)).
+
+% source: src/opensg_solid/sg_thermal.py (thermal_values, sym_tensor, rotate_tensor, element_conductivity)
+| form | meaning |
+|---|---|
+| `conductivity: k` | isotropic, k along every axis |
+| `conductivity: [k1, k2, k3]` | orthotropic, k1 along material axis 1, k2 along 2, k3 along 3 |
+| `conductivity: [k11, k22, k33, k23, k13, k12]` | the six components of the symmetric 3x3 tensor, in the order 11 22 33 23 13 12 |
+
+The six values are tensor components: k23, k13 and k12 are written as they are, not doubled. This
+is the one difference from the six `cte` values, whose last three are engineering shears (2a23,
+2a13, 2a12). The ply `angle` and then the element frame of `orientation` turn the conductivity as
+a second-order tensor, by the same rule as the CTE.
+
+% source: X. Liu, B. Peng, W. Yu, Int. J. Heat Mass Transfer 179 (2021) 121673 (the yarn constituents)
+```yaml
+materials:
+- name: epoxy
+  conductivity: 0.18                    # W/(m K), isotropic
+  # density and elastic block as usual
+- name: t700s
+  conductivity: [10.2, 1.256, 1.256]    # W/(m K), along the fibre (axis 1), then across
+  # density and elastic block as usual
+```
+
+The two conductivities are those of the epoxy and the T700S carbon fibre in Liu, Peng and Yu
+(2021). The elastic blocks are left out of the excerpt.
+
+What a run does with it:
+
+- **Solid model only.** A solid-model run (`n_model: 3`) solves the steady conduction problem of
+  the SG after the elastic solve, on its own matrix with one unknown per node and three load
+  cases (the three unit temperature gradients). The console prints one line,
+  `conduction: effective conductivity in <t> s (<n> unknowns)`. The theory is in
+  {doc}`../theory/thermal`.
+- **The `.out` block.** The `.out` gains the block "The Effective Thermal Conductivity", the 3x3
+  effective conductivity in the SG axes y1 y2 y3, after the CTE block (or after the engineering
+  constants when no material gives `cte`) and before the time line. `read_k_blocks` returns it
+  under `conductivity`, and `plate_homo_2d` returns it under `k_eff`.
+- **Plate and beam models.** A plate (`n_model: 2`) or beam (`n_model: 1`) run of such a yaml
+  prints one NOTE line, `conductivity is computed for the solid model only, this n_model <n> run
+  ignores it`, and nothing else changes.
+- **No `conductivity` anywhere.** Nothing of the conduction code runs, and the `.out` is the same
+  as without the feature.
+
+The reader refuses, with one line that names the material:
+
+- a material without `conductivity` when another material of the yaml gives it (a missing
+  conductivity has no safe default, unlike a missing CTE, which counts as 0),
+- a count other than 1, 3 or 6, or a value that is not finite,
+- a quoted number (`conductivity: "0.18"`) or any other value that is not a number.
+
 ## The material library
 
 The packaged library `src/opensg_solid/io/materials.yaml` uses the list spelling above, plus

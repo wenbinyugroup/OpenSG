@@ -1,23 +1,29 @@
 # Thermal properties
 
-OpenSG computes the thermal expansion of an SG. It is requested in the yaml by the material key `cte`,
-and nothing thermal runs when no material gives it. The expansion is one more load case of the elastic
-SG problem, in every model: the effective coefficients of thermal expansion of the solid model, and the
-thermal stress resultants and free thermal strains of the plate and beam models.
+OpenSG computes two thermal properties of an SG. Both are requested in the yaml, by a material key, and
+nothing thermal runs when no material gives the key.
 
-The key, its forms and the refusals are in {doc}`../user_guide/materials_and_layups`. This page gives
-the equations, what is checked and what is not computed. The notation follows {doc}`constitutive`:
-y1 y2 y3 are the SG axes, ω is the SG measure, ⟨⟨·⟩⟩ is the integral over the SG and ⟨·⟩ = ⟨⟨·⟩⟩/ω
-the average.
+- The thermal expansion (`cte`) is one more load case of the elastic SG problem, in every model: the
+  effective coefficients of thermal expansion of the solid model, and the thermal stress resultants
+  and free thermal strains of the plate and beam models.
+- The thermal conductivity (`conductivity`) is a field problem of its own, after Liu, Peng and Yu
+  (2021). It gives the effective 3x3 conductivity of the solid model.
+
+The keys, their forms and the refusals are in {doc}`../user_guide/materials_and_layups`. This page
+gives the equations, what is checked and what is not computed. The notation follows
+{doc}`constitutive`: y1 y2 y3 are the SG axes, ω is the SG measure, ⟨⟨·⟩⟩ is the integral over the
+SG and ⟨·⟩ = ⟨⟨·⟩⟩/ω the average.
 
 ## The temperature inside the SG
 
 Liu, Peng and Yu (2021) write the temperature as the macro temperature plus a small fluctuation,
 θ(x, y) = θ̄(x) + ε w(x, y), with x the macro coordinates, y the SG coordinates and ε the ratio of the
-SG size to the macro size. To the order of the macro models the temperature is therefore uniform over
-the SG, and the thermoelastic SG problem takes one temperature change θ̄ for the whole SG. The
-fluctuation w is driven by the macro temperature gradient and gives the effective conductivity, which
-this version does not compute.
+SG size to the macro size. Two things follow.
+
+- To the order of the macro models the temperature is uniform over the SG. The thermoelastic SG
+  problem therefore takes one temperature change θ̄ for the whole SG.
+- The fluctuation w is driven by the macro temperature gradient ∇θ̄. Solving for it gives the
+  effective conductivity.
 
 ## Thermal expansion: one more load case
 
@@ -93,7 +99,81 @@ expands, the sign of classical lamination theory:
 SwiftComp 2.1 prints the plate and beam thermal resultants with the opposite sign. The CTEs of the
 solid model agree with SwiftComp's in sign and value.
 
+## Thermal conductivity
+
+The formulation is that of Liu, Peng and Yu (2021), equations (6) to (14) and (18).
+
+### The SG problem
+
+Steady conduction with Fourier's law, q = −K ∇θ. The temperature gradient at a point of the SG is the
+macro gradient plus the gradient of the fluctuation:
+
+    ∇θ = ∇θ̄ + Γh w
+
+The fluctuation w is periodic on the SG and has zero average. It is the one that makes the conduction
+"energy" stationary:
+
+    Π = ½ ⟨(∇θ̄ + Γh w)ᵀ K (∇θ̄ + Γh w)⟩ = ½ ∇θ̄ᵀ K̄ ∇θ̄
+
+| term | meaning |
+|---|---|
+| K | the 3x3 conductivity of the material at the point, in the SG axes |
+| ∇θ̄ | the macro temperature gradient [∂θ̄/∂x1, ∂θ̄/∂x2, ∂θ̄/∂x3] |
+| w | the temperature fluctuation, one unknown per node |
+| Γh | the gradient in the SG coordinates [∂/∂y1, ∂/∂y2, ∂/∂y3]. A 2-D SG has no ∂/∂y1, a 1-D SG keeps ∂/∂y3 only |
+| K̄ | the effective conductivity |
+
+Π is not the thermodynamic free energy. It is the quadratic form whose stationary point is steady
+conduction: inside each material div q = 0, the normal flux is continuous across a material
+interface, and it is antiperiodic on opposite faces of the SG.
+
+### Finite elements
+
+With w = S V:
+
+    E = ⟨⟨(Γh S)ᵀ K (Γh S)⟩⟩       (N x N, the conduction matrix of the SG)
+    D_hg = ⟨⟨(Γh S)ᵀ K⟩⟩           (N x 3, the load of the three unit gradients)
+    D_gg = ⟨⟨K⟩⟩                    (3 x 3, the integral of the conductivity)
+    E V0 = −D_hg                    (three right-hand sides)
+    K̄ = (D_gg + V0ᵀ D_hg) / ω
+
+N is the number of independent nodes after the periodic node map. D_gg/ω alone is the volume average
+of K, the upper bound that ignores the fluctuation. V0ᵀ D_hg/ω = −D_hgᵀ E⁻¹ D_hg/ω is the correction
+the fluctuation brings. It is negative semidefinite: the fluctuation never raises the conductivity in
+any direction.
+
+The structure is that of the elastic SG problem with one unknown per node in place of three, K in
+place of C and the three unit gradients in place of the six unit strains. OpenSG solves it on its own
+matrix, with the elastic solve's periodic node map, SG measure ω, element batches of a mixed SG, and a
+sparse direct solver. One node is pinned, because w is defined up to a constant and the constant does
+not change K̄. In the aperiodic mode the boundary nodes take w = 0, as the elastic unknowns do.
+
+### Rotation
+
+The conductivity is a second-order tensor like α. A ply angle a about y3 turns it as
+
+    K′ = R K Rᵀ,    R = [[cos a, −sin a, 0], [sin a, cos a, 0], [0, 0, 1]]
+
+and the element frame of `orientation` turns the result in the direction the stiffness uses. Liu,
+Peng and Yu (2021) write the same rule as K = βᵀ K′ β, with β the direction cosines of a yarn path.
+The six yaml values are tensor components: k23, k13 and k12 are not doubled.
+
+### What K̄ reduces to
+
+Three closed forms hold exactly and the tests check them.
+
+- One material, any SG: K̄ is the material's K after its rotation.
+- A 1-D SG (layers along y3): K̄33 = 1/⟨1/K33⟩ (layers in series), K̄i3 = K̄33 ⟨Ki3/K33⟩ and
+  K̄ij = ⟨Kij − Ki3 K3j/K33⟩ + K̄i3 K̄3j/K̄33, with i, j = 1, 2.
+- A 2-D SG in y2 y3 whose materials have K12 = K13 = 0: K̄11 = ⟨K11⟩ (phases in parallel along y1).
+
+Liu, Peng and Yu (2021) give a target for a fibre yarn: T700S carbon fibre (10.2 W/(m K) along the
+fibre, 1.256 across) in epoxy (0.18), hexagonal packing, fibre volume fraction 0.6, K̄11 = 6.157 and
+K̄22 = K̄33 = 0.473 W/(m K).
+
 ## What is checked against SwiftComp
+
+### Thermal expansion
 
 SwiftComp 2.1 and OpenSG ran the same 15 thermoelastic SGs, written from the same arrays:
 
@@ -130,10 +210,18 @@ Three differences are expected and are not errors.
 A plain-weave SG with yarn frames (44,544 tet4 elements) also agrees with SwiftComp in the 6x6 and the
 six CTEs in every printed digit.
 
+### Thermal conductivity
+
+A SwiftComp benchmark of the conductivity is being prepared: SwiftComp conduction runs and the matching
+OpenSG yamls on 2-D and 3-D SGs, among them the yarn of Liu, Peng and Yu (2021). Until it has run, the
+conductivity is checked by the closed forms above.
+
 ## What is not computed
 
-- The effective thermal conductivity and the effective specific heat.
-- Recovery of local thermal fields. The D route recovers no thermal strain or stress.
+- The effective specific heat.
+- Conduction in the plate and beam models. Their runs print one NOTE line and ignore `conductivity`.
+- Recovery of local thermal fields. The D route recovers no thermal strain or stress, no temperature
+  fluctuation and no heat flux.
 - A temperature that varies through the thickness of a plate, across a beam section, or along the
   plate or beam. The thermal load is one uniform θ̄.
 - The shell engine (`msg: shell`). It has no thermal capability.

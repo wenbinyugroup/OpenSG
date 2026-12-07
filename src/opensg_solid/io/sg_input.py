@@ -483,6 +483,8 @@ def _material_from_list_entry(m, mid=None):
         out["angle"] = float(ang)
     if "cte" in m:
         out["cte"] = _cte_values(m["cte"], m.get("name", mid))
+    if "conductivity" in m:       # checked by sg_thermal.check_conductivity
+        out["conductivity"] = m["conductivity"]
     if "name" in m:
         out["name"] = str(m["name"])
     return out
@@ -522,6 +524,8 @@ def _material_from_dict_entry(m, mid=None):
             out[k] = float(m[k])
     if "cte" in m:
         out["cte"] = _cte_values(m["cte"], m.get("name", mid))
+    if "conductivity" in m:       # checked by sg_thermal.check_conductivity
+        out["conductivity"] = m["conductivity"]
     if "name" in m:
         out["name"] = str(m["name"])
     return out
@@ -652,6 +656,14 @@ def read_opensg_yaml(path, dim=None):
                   for k, m in enumerate(mats_raw)]
         materials = {k + 1: b for k, b in enumerate(blocks)}
         mat_names = [b.get("name") for b in blocks]
+    # the optional `conductivity` (sg_thermal): a quoted number, a wrong
+    # count or a material without it while another has it is refused here
+    from opensg_solid.sg_thermal import (check_conductivity,
+                                         conductivity_requested,
+                                         refuse_quoted_conductivity)
+    if conductivity_requested(materials):
+        refuse_quoted_conductivity(path)
+        check_conductivity(materials, path)
 
     if "mat_id" in raw:
         mat_id = np.asarray([int(v) for v in _tokens(raw["mat_id"])], int)
