@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.3 (2026-12-08)
 
 ### Added
 
@@ -23,6 +23,15 @@
   30 deg), in the three spellings, and in the aperiodic mode; the `.out` blocks, `read_k_blocks`, the refusals and
   the command. Its yamls are in `tests/unit/fixtures/conduction_only` (the benchmark yamls and their twins without
   the elastic keys).
+- `tests/msg_k_reference/test_swiftcomp_conduction.py`: the effective conductivity of 16 SGs against SwiftComp 2.1,
+  one to one. Each folder of `tests/msg_k_reference/SwiftComp_conduction/` holds the yaml without elastic
+  constants, the SwiftComp deck byte for byte and SwiftComp's `.sc.k`, and every entry of the conductivity and of
+  its inverse agrees within 1e-6 (largest 4.1e-8, the 8 printed digits). The SGs are 1-D, 2-D and 3-D, with line,
+  quadrilateral and hexahedron elements and linear and quadratic triangles and tetrahedra, element frames, a layer
+  table, a fully anisotropic material and the gmsh yarn SG of the CompositesAI woven tutorial. A pairing test reads
+  each deck back against its yaml, and a `.sc.k` of 0 bytes fails. The other 13 decks of the benchmark (the
+  tutorial's TexGen weaves of 32,000 elements, finer yarn meshes, SGs with a hole) agree the same way and are not in
+  the repository. New in `tests/msg_k_reference/swiftcomp_k_parse.py`: `conduction_k`, `compare_conduction`.
 
 ### Fixed
 
