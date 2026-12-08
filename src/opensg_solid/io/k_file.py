@@ -102,6 +102,23 @@ _VECTOR_TAGS = [
     ("shear_center", "the shear center of the cross section", 2),
 ]
 
+# the effective CTE block of an OpenSG solid `.out`: its title and the six
+# line labels in Voigt order [11 22 33 23 13 12], engineering shears
+_CTE_TITLE = "the effective coefficients of thermal expansion"
+_CTE_LABELS = ("alpha11", "alpha22", "alpha33", "2alpha23", "2alpha13",
+               "2alpha12")
+# the effective thermal conductivity block of an OpenSG solid `.out`: its
+# title, then the 3x3 tensor in the SG axes
+_COND_TITLE = "the effective thermal conductivity"
+# the two thermal blocks of an OpenSG plate or beam `.out` (sg_homo
+# _write_thermal): `<label> = <number>` lines, the labels name the law
+_THERMAL_TITLES = (
+    ("the effective thermal stress resultants per unit temperature change",
+     "thermal_resultants"),
+    ("the effective thermal strains per unit temperature change",
+     "thermal_strains"),
+)
+
 # angle-carrying prose lines ("... rotated from ... by\n  8.73  degrees ...")
 _ANGLE_TAGS = [
     ("ei_angle_deg", "principal bending axes rotated"),
@@ -160,6 +177,54 @@ def _read_matrix(lines, i0):
     return np.array(rows, float), j
 
 
+def _read_cte(lines, i0):
+    """The six `<label>=<number>` lines of the CTE block after its title.
+
+    In:  lines list[str], i0 int index of the title line.
+    Out: (a ndarray (6,) in the order of _CTE_LABELS, j int index one past
+         the block).  Raises ValueError when a label is missing."""
+    vals, j = {}, i0 + 1
+    while j < len(lines) and len(vals) < len(_CTE_LABELS):
+        s = lines[j].strip()
+        if "=" in s:
+            lab, _, num = s.partition("=")
+            lab = lab.strip().lower()
+            if lab not in _CTE_LABELS:
+                break
+            vals[lab] = float(num.split()[0])
+        elif s and not set(s) <= set("=-_ "):
+            break
+        j += 1
+    miss = [lab for lab in _CTE_LABELS if lab not in vals]
+    if miss:
+        raise ValueError("the CTE block at line %d lacks %s"
+                         % (i0 + 1, ", ".join(miss)))
+    return np.array([vals[lab] for lab in _CTE_LABELS], float), j
+
+
+def _read_labeled(lines, i0):
+    """The `<label>=<number>` lines after a block title, in file order, up to
+    the first blank or prose line after them.
+
+    In:  lines list[str], i0 int index of the title line.
+    Out: (dict {label: float}, j int index one past the block)."""
+    vals, j = {}, i0 + 1
+    while j < len(lines):
+        s = lines[j].strip()
+        if "=" in s:
+            lab, _, num = s.partition("=")
+            try:
+                vals[lab.strip()] = float(num.split()[0])
+            except (ValueError, IndexError):
+                break
+        elif not s and vals:
+            break
+        elif s and not set(s) <= set("=-_ "):
+            break
+        j += 1
+    return vals, j
+
+
 def read_k_blocks(path):
     """Parse EVERY recognized block of a `.K` / `.out` file.
 
@@ -182,11 +247,24 @@ def read_k_blocks(path):
         dict: "path" str; "matrices" {key: (n, n) ndarray};
         "scalars" {key: float}; "vectors" {key: list[float]};
         "titles" list[str] of the block titles actually seen (the thing to
-        quote when a lookup fails).
+        quote when a lookup fails); "cte" (6,) ndarray, the effective CTEs
+        [alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12], only when the
+        file has the block "The Effective Coefficients of Thermal
+        Expansion"; "conductivity" (3, 3) ndarray, the effective thermal
+        conductivity in the SG axes, only when the file has the block "The
+        Effective Thermal Conductivity"; "thermal_resultants" and "thermal_strains" {label:
+        float}, the two thermal blocks of a plate or beam `.out`, only
+        when the file has them.  The `.out` of a conduction-only solid run
+        (no material gives elastic constants, sg_homo.write_conductivity_out)
+        holds the conductivity block alone: "conductivity" is then the
+        whole result and "matrices" is empty.
     """
     path = os.fspath(path)
     lines = open(path).read().splitlines()
     mats, scal, vecs, titles = {}, {}, {}, []
+    cte = None
+    cond = None
+    thermal = {}
 
     i = 0
     while i < len(lines):
@@ -194,6 +272,37 @@ def read_k_blocks(path):
         s = raw.strip().lower()
         if not s:
             i += 1
+            continue
+
+        # ---- the effective CTE block of a solid `.out` (FIRST one wins)
+        if s.startswith(_CTE_TITLE):
+            a, j = _read_cte(lines, i)
+            if cte is None:
+                cte = a
+                titles.append(raw.strip())
+            i = j
+            continue
+
+        # ---- the effective conductivity block of a solid `.out` (FIRST)
+        if s.startswith(_COND_TITLE):
+            M, j = _read_matrix(lines, i)
+            if M is None or M.shape != (3, 3):
+                raise ValueError("the conductivity block at line %d is not"
+                                 " a 3x3 tensor" % (i + 1))
+            if cond is None:
+                cond = M
+                titles.append(raw.strip())
+            i = j
+            continue
+
+        # ---- the thermal blocks of a plate or beam `.out` (FIRST wins)
+        tkey = next((k for t, k in _THERMAL_TITLES if s.startswith(t)), None)
+        if tkey is not None:
+            v, j = _read_labeled(lines, i)
+            if tkey not in thermal:
+                thermal[tkey] = v
+                titles.append(raw.strip())
+            i = j
             continue
 
         # ---- scalars printed inline, with ("Mass per unit span = 7.7E+02")
@@ -275,8 +384,14 @@ def read_k_blocks(path):
                 continue
         i += 1
 
-    return {"path": path, "matrices": mats, "scalars": scal,
-            "vectors": vecs, "titles": titles}
+    out = {"path": path, "matrices": mats, "scalars": scal,
+           "vectors": vecs, "titles": titles}
+    if cte is not None:
+        out["cte"] = cte
+    if cond is not None:
+        out["conductivity"] = cond
+    out.update(thermal)
+    return out
 
 
 def read_beam_k(path):

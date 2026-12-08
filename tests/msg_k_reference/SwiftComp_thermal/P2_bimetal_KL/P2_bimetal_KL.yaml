@@ -1,0 +1,19 @@
+msg: solid
+n_model: 2
+refined: 0
+# SwiftComp benchmark case P2_bimetal_KL, Kirchhoff-Love plate model: 1-D SG, I1 below y3 = 0 and I2 above, 0.5 mm each, two line2 per layer (the mesh SwiftComp ran, on which its D block is its one-point value)
+nodes:
+- [-5.000000000000000e-04]
+- [-2.500000000000000e-04]
+- [0.000000000000000e+00]
+- [2.500000000000000e-04]
+- [5.000000000000000e-04]
+cells:
+- [0, 1]
+- [1, 2]
+- [2, 3]
+- [3, 4]
+mat_id: [1, 1, 2, 2]
+materials:
+  1: {type: 0, E: 7.300000000000000e+10, nu: 2.200000000000000e-01, density: 2.540000000000000e+03, cte: 5.000000000000000e-06}
+  2: {type: 0, E: 3.500000000000000e+09, nu: 3.500000000000000e-01, density: 1.200000000000000e+03, cte: 6.000000000000000e-05}

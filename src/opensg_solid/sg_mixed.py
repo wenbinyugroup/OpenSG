@@ -153,7 +153,7 @@ def attach_periodic_maps(batches, V, points, n_model, boundary):
 
 
 def homo_direct_batched(batches, u_0_g, unique_dofs, n_unique, points,
-                        n_model, n_sg, bdofs=None):
+                        n_model, n_sg, bdofs=None, tcase=None):
     """sg_homo._homo_direct for a MIXED SG: per-batch element kernels,
     one shared global system, one factorization.
 
@@ -162,8 +162,12 @@ def homo_direct_batched(batches, u_0_g, unique_dofs, n_unique, points,
          seed; unique_dofs/n_unique the shared reduced dof space;
          points (V, n_sg) ALL SG nodes (the global ptp measures);
          n_model 2 plate / 3 solid; n_sg int; bdofs (n_b,) aperiodic
-         Dirichlet dofs or None
-    Out: C_eff (H, H); V0_matrix (n_unique, H); omega float."""
+         Dirichlet dofs or None, tcase dict {Dha (n_unique,), Dea (6,)}
+         of the temperature load case summed over the batches, or None
+    Out: C_eff (H, H); V0_matrix (n_unique, H); omega float.  With
+         tcase the column -Dha is solved on the same factorization and
+         tcase gains "row" (6,) = Dea + Dhe^T V7 and "col" (6,) =
+         Dea + V0^T Dha."""
     H = 4 if n_model == 1 else 6
     Dhe_g = np.zeros((n_unique, H))
     rows_l, cols_l, data_l = [], [], []
@@ -205,10 +209,18 @@ def homo_direct_batched(batches, u_0_g, unique_dofs, n_unique, points,
     data = np.concatenate([data[keep], np.ones(len(pin))])
     A_csr = csr_matrix((data, (rows, cols)), shape=(n_unique, n_unique))
     RHS = -Dhe_g
+    if tcase is not None:
+        # the temperature load case: the seventh right-hand side
+        RHS = np.hstack([RHS, -np.asarray(tcase["Dha"], float)[:, None]])
     RHS[0:3, :] = 0.0                   # re-zero after the += over batches
     if bdofs is not None:
         RHS[pin] = 0.0
-    V0_matrix = jnp.asarray(_sparse_direct_solve(A_csr, RHS, sym=True))
+    X = _sparse_direct_solve(A_csr, RHS, sym=True)
+    if tcase is not None:
+        tcase["row"] = tcase["Dea"] + Dhe_g.T @ X[:, H]
+        tcase["col"] = tcase["Dea"] + X[:, :H].T @ tcase["Dha"]
+        X = X[:, :H]
+    V0_matrix = jnp.asarray(X)
     D1 = jnp.einsum('ni,nj->ij', V0_matrix, jnp.asarray(Dhe_g))
 
     # the global SG measure -- the single-batch expressions over ALL nodes

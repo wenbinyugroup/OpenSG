@@ -170,7 +170,7 @@ _bake_frames folds the angle in before the frame.  Neither rejects it.
 WHAT A `.sc` CANNOT SAY, AND WHAT write_sc DOES ABOUT IT.  With
 trans_flag = 0 and nlayer = 0 -- the only shape io.sc_to_yaml.read_sc
 can read back -- a `.sc` carries ONE material id per element and no frame.
-An SG yaml's per-element `elementOrientations` therefore has no slot, and
+An SG yaml's per-element `orientation` block therefore has no slot, and
 write_sc refuses to guess: `orientation=` must be stated as
 
     "bake"   fold each distinct element frame into its own PRE-ROTATED
@@ -331,6 +331,8 @@ import os
 import numpy as np
 import yaml
 
+from opensg_solid.io.sg_keys import ORIENTATION_KEY, normalize_orientation_key
+
 #: connectivity slots in ONE SwiftComp element record -- 20, whatever the SG
 #: dimension.  NOT the per-dimension node maxima (1-D 5, 2-D 9, 3-D 20): those
 #: are element-TYPE capacities, not the width of the record, and using them
@@ -362,8 +364,10 @@ _NO_COMMENTS = (
     "it is swallowed as data and shears every field after it.  Write the "
     "file without comments.")
 
-# the shell SG yaml dialect -- a different engine's file, not a solid SG
-_SHELL_KEYS = ("sections", "elementOrientations", "elements")
+# the shell SG yaml dialect -- a different engine's file, not a solid SG.
+# The frame block is named here only by `orientation`: _load_yaml has
+# renamed a legacy spelling before this test runs (io.sg_keys)
+_SHELL_KEYS = ("sections", ORIENTATION_KEY, "elements")
 
 
 # ---------------------------------------------------------------- yaml input
@@ -406,6 +410,10 @@ def _num(v):
 def _load_yaml(path):
     """The whole SG yaml, parsed fast (libyaml, untyped).
 
+    The per-element frame block comes back under `orientation`: a legacy
+    spelling is renamed with a one-line note, and a file with both
+    spellings is refused (io.sg_keys.normalize_orientation_key).
+
     In:  path str
     Out: dict (raises ValueError when the file is not a yaml mapping)."""
     try:
@@ -417,10 +425,72 @@ def _load_yaml(path):
     if not isinstance(raw, dict):
         raise ValueError("%s is not an SG yaml (top level is %s, not a "
                          "mapping)" % (path, type(raw).__name__))
-    return raw
+    return normalize_orientation_key(raw, path)
 
 
-def _material_from_list_entry(m):
+def _cte_values(v, name):
+    """The optional `cte` of one material block as a list of floats.
+
+    One value (isotropic), three (material axes 1 2 3) or six
+    ([a11 a22 a33 2a23 2a13 2a12]), every one a finite number.
+
+    In:  v -- the yaml `cte` value, a number or a list of numbers, name --
+         the material name or id, quoted in the message
+    Out: list[float] of length 1, 3 or 6 (raises ValueError otherwise)."""
+    items = list(v) if isinstance(v, (list, tuple)) else [v]
+    try:
+        out = [float(x) for x in items]
+    except (TypeError, ValueError):
+        out = None
+    if out is None or len(out) not in (1, 3, 6) \
+            or not all(np.isfinite(out)):
+        raise ValueError(
+            "material %s: cte needs 1, 3 or 6 finite numbers, got %d "
+            "value(s) %r" % (name, len(items), v))
+    return out
+
+
+def _is_conduction_only_entry(m):
+    """True for a material entry that gives no elastic constants
+    (sg_thermal.ELASTIC_KEYS): the conduction-only run when it gives
+    `conductivity`.  An entry with neither is read the same way, so that
+    sg_thermal.check_conductivity and sg_thermal.conduction_only refuse it
+    with one line, as in the `mat_id` spelling.
+
+    In:  m dict, one numified `materials:` entry
+    Out: bool."""
+    from opensg_solid.sg_thermal import has_elastic_constants
+    return isinstance(m, dict) and not has_elastic_constants(m)
+
+
+def _conduction_only_entry(m, mid=None):
+    """One material entry without elastic constants -> a canonical block
+    with no elastic law (sg_thermal.conduction_only decides the run).
+
+    In:  m dict (numified), mid int | None -- the material id, for messages
+    Out: {"conductivity": value when the entry gives it, and when the entry
+         gives them "type", "density" (`density` or `rho`, > 0), "angle"
+         (non-zero), "cte" (refused later: the CTE needs the elastic law),
+         "name"}."""
+    out = {}
+    if m.get("type") is not None:
+        out["type"] = int(m["type"])
+    rho = m.get("rho", m.get("density"))
+    if rho is not None and float(rho) > 0.0:
+        out["density"] = float(rho)
+    ang = m.get("angle")
+    if ang is not None and float(ang) != 0.0:
+        out["angle"] = float(ang)
+    if "cte" in m:
+        out["cte"] = _cte_values(m["cte"], m.get("name", mid))
+    if m.get("conductivity") is not None:     # checked by check_conductivity
+        out["conductivity"] = m["conductivity"]
+    if "name" in m:
+        out["name"] = str(m["name"])
+    return out
+
+
+def _material_from_list_entry(m, mid=None):
     """One entry of the LIST-form `materials:` block -> a canonical block.
 
     The 2-D solid dialect spells a material either flat
@@ -428,9 +498,13 @@ def _material_from_list_entry(m):
     {E,G,nu}`, io.msh_to_yaml).  Both are the nine engineering
     constants, i.e. a type-1 block.
 
-    In:  m dict
-    Out: {"type": 1, "engineering": [9], "density": rho, "name": str}."""
+    In:  m dict, mid int | None -- the 1-based material id, for messages
+    Out: {"type": 1, "engineering": [9], "density": rho, "name": str,
+         "cte": [1 | 3 | 6] when the entry gives one}, or the block of
+         _conduction_only_entry for an entry without elastic constants."""
     m = _num(m)
+    if _is_conduction_only_entry(m):
+        return _conduction_only_entry(m, mid)
     el = m.get("elastic", m)
     if not all(k in el for k in ("E", "G", "nu")):
         raise ValueError(
@@ -450,21 +524,29 @@ def _material_from_list_entry(m):
     ang = m.get("angle")
     if ang is not None and float(ang) != 0.0:
         out["angle"] = float(ang)
+    if "cte" in m:
+        out["cte"] = _cte_values(m["cte"], m.get("name", mid))
+    if "conductivity" in m:       # checked by sg_thermal.check_conductivity
+        out["conductivity"] = m["conductivity"]
     if "name" in m:
         out["name"] = str(m["name"])
     return out
 
 
-def _material_from_dict_entry(m):
+def _material_from_dict_entry(m, mid=None):
     """One entry of the DICT-form `materials:` block -> a canonical block.
 
     The canonical solid dialect (what io.sc_to_yaml emits and
     sg_mesh.load_sg_input reads): `type` 0 (E/nu), 1 (nine `engineering`
-    constants) or 2 (the stored 6x6 `C`), plus optional `angle`/`density`.
+    constants) or 2 (the stored 6x6 `C`), plus optional `angle`/`density`
+    and `cte`.
 
-    In:  m dict
-    Out: the same dict, numified and validated."""
+    In:  m dict, mid int | None -- the material id, for messages
+    Out: the same dict, numified and validated, or the block of
+         _conduction_only_entry for an entry without elastic constants."""
     m = _num(m)
+    if _is_conduction_only_entry(m):
+        return _conduction_only_entry(m, mid)
     t = int(m.get("type", ORTHO))
     out = {"type": t}
     if t == ISO:
@@ -486,6 +568,10 @@ def _material_from_dict_entry(m):
     for k in ("angle", "density"):
         if m.get(k) is not None and float(m[k]) != 0.0:
             out[k] = float(m[k])
+    if "cte" in m:
+        out["cte"] = _cte_values(m["cte"], m.get("name", mid))
+    if "conductivity" in m:       # checked by sg_thermal.check_conductivity
+        out["conductivity"] = m["conductivity"]
     if "name" in m:
         out["name"] = str(m["name"])
     return out
@@ -543,16 +629,21 @@ def read_opensg_yaml(path, dim=None):
                   `materials` (a MAPPING id -> block) -- what
                   io.sc_to_yaml emits and sg_mesh.load_sg_input reads.
       2-D solid   `nodes` / `elements` (1-based) / `sets: element:` /
-                  `elementOrientations` / `materials` (a LIST) -- what
+                  `orientation` / `materials` (a LIST) -- what
                   io.msh_to_yaml and the opensg_io mesh pipelines emit.
 
-    The msg-SHELL dialect (`sections` + `elementOrientations` + `elements`,
-    i.e. a contour with a LAYUP) is refused: a layup is not a mesh, so
-    there is no SG input to write from it -- build the 2-D solid section
-    with PreVABS (the OpenSG_io XML route) instead.
+    The frame block is `orientation:`; its legacy spelling is read with a
+    one-line note, and a file or dict with both is refused
+    (io.sg_keys.normalize_orientation_key).
+
+    The msg-SHELL dialect (`sections` + `orientation` + `elements`, i.e. a
+    contour with a LAYUP) is refused: a layup is not a mesh, so there is
+    no SG input to write from it -- build the 2-D solid section with
+    PreVABS (the OpenSG_io XML route) instead.
 
     In:  path str -- the SG yaml (or an already-parsed SG dict, returned
-         unchanged); dim int | None -- the SG dimension, None = inferred
+         as a copy with its frame key normalized and the missing header
+         keys defaulted); dim int | None -- the SG dimension, None = inferred
          from the node columns that actually vary (load_sg_input's rule)
     Out: dict {dim int, nodes (N, 3) float, cells list of 0-based lists,
          mat_id (E,) int 1-based, materials {int: block}, orientation
@@ -562,8 +653,10 @@ def read_opensg_yaml(path, dim=None):
          that is the macro model being written, and re-measures
          otherwise), scale float}."""
     if isinstance(path, dict) and "cells" in path:
-        sg = dict(path)
-        sg.setdefault("orientation", None)
+        # a copy: the caller's dict keeps its own keys.  A dict that uses
+        # the legacy file spelling keeps its frames (renamed, not dropped)
+        sg = normalize_orientation_key(dict(path), "<SG dict>")
+        sg.setdefault(ORIENTATION_KEY, None)
         sg.setdefault("n_model", None)
         sg.setdefault("refined", None)
         sg.setdefault("omega", None)
@@ -574,7 +667,7 @@ def read_opensg_yaml(path, dim=None):
     if all(k in keys for k in _SHELL_KEYS):
         raise ValueError(
             "%s is the msg-SHELL SG yaml dialect (sections + "
-            "elementOrientations + elements): its `sections` carry a LAYUP,"
+            "orientation + elements): its `sections` carry a LAYUP,"
             " not a solid mesh, so there is no VABS/SwiftComp SG input to"
             " write from it directly.  Build the 2-D section first --"
             " PreVABS (the OpenSG_io XML route) --"
@@ -600,14 +693,29 @@ def read_opensg_yaml(path, dim=None):
     mats_raw = raw.get("materials")
     if mats_raw is None:
         raise ValueError("%s carries no `materials:` block" % path)
+    # an elastic key written as a yaml null (`E: null`, `E: ~`, `E:`) is
+    # refused with one line before any entry is read (sg_thermal)
+    from opensg_solid.sg_thermal import refuse_null_elastic_keys
+    refuse_null_elastic_keys(
+        {int(k): v for k, v in mats_raw.items()} if isinstance(mats_raw, dict)
+        else {k + 1: m for k, m in enumerate(mats_raw)}, path)
     if isinstance(mats_raw, dict):
-        materials = {int(k): _material_from_dict_entry(v)
+        materials = {int(k): _material_from_dict_entry(v, int(k))
                      for k, v in mats_raw.items()}
         mat_names = None
     else:
-        blocks = [_material_from_list_entry(m) for m in mats_raw]
+        blocks = [_material_from_list_entry(m, k + 1)
+                  for k, m in enumerate(mats_raw)]
         materials = {k + 1: b for k, b in enumerate(blocks)}
         mat_names = [b.get("name") for b in blocks]
+    # the optional `conductivity` (sg_thermal): a quoted number, a wrong
+    # count or a material without it while another has it is refused here
+    from opensg_solid.sg_thermal import (check_conductivity,
+                                         conductivity_requested,
+                                         refuse_quoted_conductivity)
+    if conductivity_requested(materials):
+        refuse_quoted_conductivity(path)
+        check_conductivity(materials, path)
 
     if "mat_id" in raw:
         mat_id = np.asarray([int(v) for v in _tokens(raw["mat_id"])], int)
@@ -626,13 +734,13 @@ def read_opensg_yaml(path, dim=None):
             " sets, so no element can be given a material"
             % (path, len(materials)))
 
-    ori = raw.get("elementOrientations")
+    ori = raw.get(ORIENTATION_KEY)
     if ori is not None:
         ori = np.asarray([[float(v) for v in _tokens(r)] for r in ori],
                          float)
         if ori.shape != (n_elem, 9):
             raise ValueError(
-                "%s: elementOrientations is %s, expected (%d, 9)"
+                "%s: orientation is %s, expected (%d, 9)"
                 % (path, (ori.shape,), n_elem))
 
     if dim is None:
@@ -654,7 +762,7 @@ def read_opensg_yaml(path, dim=None):
 
 # ------------------------------------------------- the VABS layup decomposition
 def yaml_frames_to_beam(ori):
-    """(E, 9) yaml `elementOrientations` -> (E, 3, 3) rows [e1; e2; e3] with
+    """(E, 9) yaml `orientation` rows -> (E, 3, 3) rows [e1; e2; e3] with
     components in BEAM order (x1 axial, x2, x3).
 
     The same component cycle sg_materials.elem_rotation_from_yaml applies:
@@ -1067,6 +1175,27 @@ def fold_angles(materials):
     return out, folded
 
 
+def _refuse_without_elastic(materials, writer):
+    """Refuse an SG whose materials give no elastic constants: the deck
+    writers write elastic decks only (a conduction deck is not written).
+
+    In:  materials {id: block}, writer str -- named in the message.
+    Out: None.  Raises ValueError with one line."""
+    from opensg_solid.sg_thermal import has_elastic_constants
+    bare = [k for k in sorted(materials)
+            if not has_elastic_constants(materials[k])]
+    if not bare:
+        return
+    if len(bare) == len(materials):
+        raise ValueError("no material gives elastic constants: %s writes"
+                         " elastic decks only" % writer)
+    b = materials[bare[0]]
+    raise ValueError("material %s gives no elastic constants: %s writes"
+                     " elastic decks only"
+                     % (b.get("name", bare[0]) if isinstance(b, dict)
+                        else bare[0], writer))
+
+
 def _guard_sc_aux(materials, temperature, drop_density):
     """The `.sc` aux pair `T rho`: written as-is; drop_density zeroes rho.
 
@@ -1278,6 +1407,7 @@ def write_sc(sg, path, n_model=None, refined=None, analysis=0, elem_flag=0,
                          " table) or 'fold' (pre-rotated type-2 blocks),"
                          " got %r" % (angle_mode,))
     sg = read_opensg_yaml(sg) if not isinstance(sg, dict) else sg
+    _refuse_without_elastic(sg["materials"], "the SwiftComp deck writer")
     dim = int(sg["dim"])
     if dim not in (1, 2, 3):
         raise ValueError("an SG is 1-, 2- or 3-D, got dim=%d" % dim)
@@ -1347,7 +1477,7 @@ def write_sc(sg, path, n_model=None, refined=None, analysis=0, elem_flag=0,
             orientation = "identity"
         elif orientation not in _ORIENTATION_MODES:
             raise ValueError(
-                "this SG carries per-element `elementOrientations` that are "
+                "this SG carries per-element `orientation` frames that are "
                 "NOT all the no-op identity, and a trans_flag=0 `.sc` has "
                 "no slot for them.  State what to do: orientation='bake' "
                 "(fold each frame into its own pre-rotated type-2 material "
@@ -1552,6 +1682,7 @@ def write_sg(sg, path, timoshenko=1, damping=0, thermal=0, curvature=None,
     if comments:
         raise NotImplementedError(_NO_COMMENTS % ("VABS `.sg`", "!"))
     sg = read_opensg_yaml(sg) if not isinstance(sg, dict) else sg
+    _refuse_without_elastic(sg["materials"], "the VABS deck writer")
     if int(sg["dim"]) != 2:
         raise ValueError(
             "a VABS `.sg` is a BEAM cross-section, so its SG is 2-D; this "

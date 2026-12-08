@@ -604,14 +604,18 @@ def _stream_D_bar_omega(x_np, dphi_dxi_qnp, phi_qn, W_q, C_np, n_model,
 
 
 def stream_homo(x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, periodic_cells,
-                n_unique, n_model, n_sg, tol=1e-8, maxiter=5000):
+                n_unique, n_model, n_sg, tol=1e-8, maxiter=5000,
+                tcase=None):
     """iter-3 classical homogenization: _homo_direct's system solved by
     the streamed EBE CG in whichever storage mode the machine affords.
 
     In:  x_end (E, N, d); basis tables; C_ess (E, 6, 6);
          periodic_cells (E, N); n_unique int; n_model 2|3; n_sg int;
-         tol/maxiter CG controls
-    Out: (C_eff (H, H), V0_matrix (n_unique, H) np, omega float)."""
+         tol/maxiter CG controls, tcase dict {Dha (n_unique,) rows 0:3
+         zeroed, Dea (6,)} of the temperature load case or None
+    Out: (C_eff (H, H), V0_matrix (n_unique, H) np, omega float).  With
+         tcase the column -Dha is solved with the others and tcase gains
+         "row" (6,) = Dea + Dhe^T V7 and "col" (6,) = Dea + V0^T Dha."""
     # the streamed pack has no host counter to read, so the bar carries
     # the indeterminate marker across it, then the _pcg loop's own
     # residual drives the solve phase -- sg_progress
@@ -627,7 +631,21 @@ def stream_homo(x_end, dphi_dxi_qnp, phi_qn, W_q, C_ess, periodic_cells,
     T[0::3, 0] = T[1::3, 1] = T[2::3, 2] = 1.0
     solve = make_projected_solver(op, T)
     sg_progress.stage(sg_progress.solve_window(), "solve", eta=True)
-    V0, _it, _rel, _ok = solve(-Dhe, tol, maxiter, label2="V0 classical")
+    B = -Dhe
+    if tcase is not None:
+        # the temperature load case: the seventh right-hand side.  This
+        # route projects out the translations instead of pinning node 0,
+        # so the pinned rows 0:3 of Dha get back their values, minus the
+        # sum of the other nodes (the column has no net force)
+        Dha = np.array(tcase["Dha"], float)
+        Dha[0:3] = -Dha.reshape(-1, 3)[1:].sum(axis=0)
+        B = np.hstack([B, -Dha[:, None]])
+    V0, _it, _rel, _ok = solve(B, tol, maxiter, label2="V0 classical")
+    if tcase is not None:
+        H = Dhe.shape[1]
+        tcase["row"] = tcase["Dea"] + Dhe.T @ V0[:, H]
+        tcase["col"] = tcase["Dea"] + V0[:, :H].T @ Dha
+        V0 = np.ascontiguousarray(V0[:, :H])
     D1 = V0.T @ Dhe
     D_bar, omega = _stream_D_bar_omega(
         np.asarray(x_end), dphi_dxi_qnp, phi_qn, W_q, np.asarray(C_ess),

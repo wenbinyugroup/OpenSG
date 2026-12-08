@@ -1,0 +1,249 @@
+# Changelog
+
+## 2.2.3 (2026-12-08)
+
+### Added
+
+- The solid model (`n_model: 3`) solves the conduction problem alone when no material gives elastic constants (none
+  of `E`, `G`, `nu`, `engineering`, `C` or an `elastic:` block) and every material gives `conductivity`: the
+  periodic node map, the pinned node (or the boundary nodes of the aperiodic mode), the element batches and the SG
+  measure of the elastic solve, without the elastic solve. The `.out` holds the banner, the block "The Effective
+  Thermal Conductivity" and the time line, and no elastic matrix or engineering constant. `plate_homo_2d` returns
+  `k_eff`, `conduction_time` and `conduction_only` and no elastic entry, and `read_k_blocks` reads that `.out`
+  (the tensor under `conductivity`, no matrix). `density` is optional. The `mat_id` spelling and the mesh spelling
+  (material list or materials by id) carry the rule. The layup spelling (`sg: plate_1d`) and a SwiftComp `.sc`
+  input carry no `conductivity`, as in 2.2.2. New in `opensg_solid/sg_thermal.py`: `ELASTIC_KEYS`,
+  `has_elastic_constants`, `conduction_only`, and in `opensg_solid/sg_homo.py`: `write_conductivity_out`.
+- Refused before any solve, one line each: materials with and without elastic constants in one yaml (the line names
+  the first material without them), no elastic constants with `cte`, no elastic constants with `n_model` 1 or 2,
+  and the dehomogenization of such a yaml by the `opensg` command. A yaml whose materials all give elastic
+  constants writes the same `.out` as 2.2.2, with or without `conductivity`.
+- `tests/unit/test_conduction_only.py`: the conductivity without elastic constants equals the run with them to
+  1e-12 on a 1-D, a 2-D and two 3-D SGs of the SwiftComp conduction benchmark (element frames, and a ply angle of
+  30 deg), in the three spellings, and in the aperiodic mode; the `.out` blocks, `read_k_blocks`, the refusals and
+  the command. Its yamls are in `tests/unit/fixtures/conduction_only` (the benchmark yamls and their twins without
+  the elastic keys).
+- `tests/msg_k_reference/test_swiftcomp_conduction.py`: the effective conductivity of 16 SGs against SwiftComp 2.1,
+  one to one. Each folder of `tests/msg_k_reference/SwiftComp_conduction/` holds the yaml without elastic
+  constants, the SwiftComp deck byte for byte and SwiftComp's `.sc.k`, and every entry of the conductivity and of
+  its inverse agrees within 1e-6 (largest 4.1e-8, the 8 printed digits). The SGs are 1-D, 2-D and 3-D, with line,
+  quadrilateral and hexahedron elements and linear and quadratic triangles and tetrahedra, element frames, a layer
+  table, a fully anisotropic material and the gmsh yarn SG of the CompositesAI woven tutorial. A pairing test reads
+  each deck back against its yaml, and a `.sc.k` of 0 bytes fails. The other 13 decks of the benchmark (the
+  tutorial's TexGen weaves of 32,000 elements, finer yarn meshes, SGs with a hole) agree the same way and are not in
+  the repository. New in `tests/msg_k_reference/swiftcomp_k_parse.py`: `conduction_k`, `compare_conduction`.
+
+### Fixed
+
+- Mesh spelling: a material with neither elastic constants nor `conductivity` gets the one-line refusal of the
+  `mat_id` spelling ("gives no conductivity while another material does", "there is nothing to compute"), not a
+  KeyError traceback or a request for E/G/nu.
+- `opensg yaml_to_sc` on a yaml without elastic constants: one line, "no material gives elastic constants: the
+  SwiftComp deck writer writes elastic decks only", exit 1, no deck (it printed "FAILED: 'type'"). The VABS `.sg`
+  writer refuses the same way.
+- `opensg <yaml> D` on a yaml without elastic constants is refused before any solve and before any file is written
+  (it wrote the `.out` and the mesh picture first).
+- The command header of a conduction-only run gives the conduction unknowns ("dofs : <nodes> (conduction: one per
+  node)") and "conduction only" (it printed 3 dofs per node and "classical").
+- An elastic key written as a yaml null (`E: null`, `E: ~`, `E:`, `engineering: null`) is refused with one line
+  naming the material and the key, in every spelling and on both paths (a traceback or "could not convert string to
+  float: 'n'" before). New: `sg_thermal.refuse_null_elastic_keys`.
+- `tests/msg_k_reference/test_swiftcomp_conduction.py`: a `<case>.sc.k` of 0 bytes fails with "<case>.sc.k is
+  empty: SwiftComp failed on this deck, see <case>.sc.ech" (it was skipped). Only a missing `.sc.k` skips.
+- `tests/unit/test_conduction_only_inputs.py` (29 tests): each item above with its input, its message and its exit
+  code, through the `opensg` command.
+
+## 2.2.2 (2026-12-07)
+
+### Added
+
+- Effective thermal conductivity of the solid model (`n_model: 3`), after Liu, Peng and Yu, Int. J. Heat Mass
+  Transfer 179 (2021) 121673. A material block may give `conductivity` (in the material axes, the units of the
+  input): one number, `[k1, k2, k3]`, or the six tensor components `[k11, k22, k33, k23, k13, k12]` (not
+  doubled, unlike the shears of `cte`). When any material gives it, the run solves the steady conduction problem
+  of the SG after the elastic solve: one unknown per node, the three unit temperature gradients as right-hand
+  sides, on its own matrix with the elastic solve's periodic node map, pinned node (or the boundary nodes of the
+  aperiodic mode), SG measure and element batches. The `.out` gains the block "The Effective Thermal
+  Conductivity" (3x3, SG axes) after the CTE block. The ply `angle` and the element frames rotate the
+  conductivity as a second-order tensor. `read_k_blocks` returns it under `conductivity`, and `plate_homo_2d`
+  under `k_eff`. New module `opensg_solid/sg_thermal.py`.
+- Refused, with one line naming the material: a material without `conductivity` while another gives it (no safe
+  default), a count other than 1, 3 or 6, a non-finite value, a quoted number. A plate or beam run prints one NOTE
+  line ("conductivity is computed for the solid model only") and ignores the key. A yaml that gives no
+  `conductivity` runs as before and writes the same `.out`.
+- Checked against closed forms in `tests/unit/test_conductivity.py`: one material under a ply angle and an element
+  frame (K̄ = the rotated K), a 1-D laminate SG (the series rule through the thickness and the exact in-plane
+  terms), a 2-D SG with the phases in parallel along y1. A SwiftComp 2.1 conduction benchmark (2-D and 3-D SGs,
+  among them the yarn of Liu, Peng and Yu) is being prepared. `docs/theory/thermal.md` gains the conductivity
+  sections, `docs/user_guide/materials_and_layups.md` the key `conductivity`, and example 12
+  (`examples/OpenSG-solid/12_get_solid_conductivity_from_SG/`) runs that yarn.
+
+## 2.2.1 (2026-12-03)
+
+### Fixed
+
+- The laminate spelling of the 1-D plate SG (`sg: plate_1d` with per-ply `sections`, the yaml `plate_sg_yaml`
+  writes) carries `cte`. 2.2.0 read the materials of that spelling without it, so such a yaml ran with exit 0 and
+  gave no thermal block. A `materials` entry may now give `cte` as in the other spellings (1, 3 or 6 values in its
+  own axes, with the same refusals), each ply turns it by its angle as a strain, and `plate_sg_yaml` writes it when
+  the material database gives it. `tests/unit/test_cte_laminates_clt.py` holds four laminates in that spelling to
+  the canonical spelling (1e-8 per entry) and to lamination theory, and checks that one without `cte` gives no
+  thermal result.
+
+## 2.2.0 (2026-12-03)
+
+### Added
+
+- Effective coefficients of thermal expansion of the solid model (`n_model: 3`). A material block may give `cte`
+  (per degree, in the material axes): one number, `[a11, a22, a33]`, or the six values
+  `[a11, a22, a33, 2a23, 2a13, 2a12]`. When any material of the yaml gives it, the run solves one more load
+  case, a unit temperature change, on the same matrix as the six unit strains. The `.out` gains the block "The
+  Effective Coefficients of Thermal Expansion" (`alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12`) after the
+  engineering constants. A material without `cte` counts as 0, and all zeros print six zeros without a solve.
+  The ply `angle` and the element frames rotate the expansion as a strain. `read_k_blocks` returns the six
+  values under `cte`.
+- The plate and beam models take `cte` the same way: the unit temperature change is one more load column on
+  their own matrix (the beam: a fifth right-hand side on its KKT system), only the integral of the free thermal
+  stress over the macro strain map changes. The `.out` of a plate or beam law gains two blocks after the
+  compliance (and the mass): "The Effective Thermal Stress Resultants per Unit Temperature Change" (plate
+  `N11T N22T N12T M11T M22T M12T`, Reissner-Mindlin also `Q1T Q2T` = 0, Euler-Bernoulli beam `F1T M1T M2T M3T`,
+  Timoshenko beam `F1T F2T F3T M1T M2T M3T` with `F2T = F3T = 0`) and "The Effective Thermal Strains per Unit
+  Temperature Change" (the law's compliance times those resultants). `read_k_blocks` returns them under
+  `thermal_resultants` and `thermal_strains`. The resultants are those of the free thermal stress C alpha
+  (positive where the material expands, the sign of classical lamination theory). SwiftComp 2.1 prints them with
+  the opposite sign. The solid segment route (aperiodic beam segment) prints one NOTE
+  line and ignores `cte`.
+- A yaml that gives no `cte` runs as before and writes the same `.out`. The `gamg` solver refuses a non-zero
+  `cte`.
+- Checked against SwiftComp 2.1. A plain-weave SG with yarn frames (44,544 tet4 elements) and two small solid SGs
+  (2-D and 3-D, two phases) agree in the 6x6 stiffness and the six coefficients in every printed digit. A
+  two-layer plate (Kirchhoff-Love) and a two-material beam section (Euler-Bernoulli and Timoshenko) agree in the
+  plate A and B blocks, the beam 4x4 and 6x6, the beam mass matrix and every thermal resultant, the resultants
+  with the opposite sign. On 2-node line elements SwiftComp's plate D block is 15/16 of the lamination value (one
+  Gauss point per element) and OpenSG's is 0.64 % above it (the linear element), so a 1-D plate SG needs
+  higher-order elements for an exact D. `tests/unit/test_cte.py` holds 46 tests (plate and
+  beam: the free expansion of one material, classical lamination theory for a laminate, a beam section of two
+  materials with zero Poisson ratios).
+- Two test files gate the thermal results on every change. `tests/msg_k_reference/test_swiftcomp_thermal.py` runs
+  the 15 cases SwiftComp 2.1 ran (five solid SGs, five plates, five beam sections, fixtures in
+  `tests/msg_k_reference/SwiftComp_thermal/`) and compares every block both programs print, entry by entry, at
+  1e-6. The largest difference is 2.0e-8. A new folder with a yaml, a deck and SwiftComp's result becomes a new
+  test. `tests/unit/test_cte_laminates_clt.py` checks the plate law and the thermal resultants of six laminates
+  against classical lamination theory: exact on 5-node elements, and on 2-node elements D11 is 1.0063961527 times
+  the lamination value.
+- Three examples: `examples/OpenSG-solid/9_get_solid_cte_from_SG` (the six CTEs of a unidirectional
+  glass/epoxy SG, checked by the exact two-phase relation), `10_get_plate_thermal_from_1DSG` (the thermal
+  resultants and free strains of an unsymmetric [0/90] laminate, checked by lamination theory) and
+  `11_get_beam_thermal_from_SG` (an Invar/brass bimetal strip, checked by its closed form). Each folder holds
+  the yaml and a README with the expected numbers.
+- The theory page `docs/theory/thermal.md`: the thermoelastic SG problem, the macro law of every model, the
+  sign convention, the SwiftComp checks and what is not computed.
+
+## 2.1.1 (2026-11-04)
+
+### Solid segment route
+
+- A 3-D solid beam segment with aperiodic ends gives its beam properties. A solid yaml with `n_model: 1` and
+  `aperiodic: 1` on a 3-D mesh (mesh `z` = the beam axis) runs the new `opensg_solid/sg_segment.py`. It writes the
+  Timoshenko 6x6 (or the 4x4 for `refined: 0`) and the mass matrix per unit length to `<base>.out`, and each end
+  section's 6x6 to `<base>_ends.out`. The law is referred to the line `x = y = 0` of the mesh. Elements: hex8, tet4,
+  mixed hex8 and tet4, and tet10. The solves use SuperLU.
+- The algorithm is FEniCS OpenSG v1.2's tapered solid segment, through its JAX port in OpenSG-TW-claude
+  (`opensg_jax/fe_jax/solid_taper.py`). The end warping is pinned by its area means, as in FEniCS v1.2 and the 2-D
+  beam route (the port pins it to the nodal rigid modes). Tapered tubes match FEniCS v1.2 to 6e-14 at the same
+  quadrature, and a prismatic segment matches OpenSG's 2-D beam route.
+- A 2-D beam SG with `aperiodic: 1` is refused with a message that names the route. `opensg <segment.yaml> D` and the
+  iterative solvers are refused too. See `docs/user_guide/solid_segment.md`.
+
+### Added
+
+- Every D route's `.vtk` holds the three fields: the 6 stresses, the 6 strains and the 3
+  displacements. The old arrays keep their names and their values, byte for byte.
+- Solid routes (beam, plate and 3-D solid SGs; `opensg <yaml> D` and `export_gauss`): the
+  `.vtk` adds `U1 U2 U3` (`SCALARS`) and `VECTORS U` after `Eps_*`, `Sig_*` and `mat_id`. They
+  are the per-element mean of the Gauss values, like the other arrays. `U1 U2 U3` are in the SG
+  axes on both frames. `VECTORS U` is the displacement in the `.vtk` point axes, where the SG
+  coordinates come first: `(U2, U3, U1)` on a 2-D SG, `(U3, U1, U2)` on a 1-D SG. The
+  point-cloud fallback writes them per Gauss point.
+- msg-shell ring (`opensg <yaml> D`): the `.vtk` adds the strains `E11 E22 E33 2E23 2E13 2E12`,
+  as the `.txt` names them, `U1 U2 U3` (the `.txt` columns `u1 u2 u3`) and `VECTORS U`, one
+  value per cell like the stresses `S11` to `S12`. The strains follow the frame of the run, like
+  the stresses. `U1 U2 U3` and `VECTORS U` are in the section axes, the axes of the points.
+- `<base>_dehom_elemental.EM` (`_elemental_global.EM` with `--global`): the per-element mean
+  strain, next to `_elemental.SM`.
+- `export_gauss(..., u_rigid=False)`: pass `u_rigid=True` when `U_eqd` already holds the macro
+  rigid motion. The command line passes it when a `.ff` is given.
+
+### Fixed
+
+- The `.ff` rigid motion `u + (C - I) y` that `opensg <yaml> D` adds to the solid displacement.
+  `y` now holds the SG coordinates in the last `n_sg` slots, as in the `x y z` columns of the
+  `.U` file: `(0, y2, y3)` on a beam section, `(0, 0, z)` on a 1-D plate SG. 2.1.0 put them in
+  the first slots, so a `theta` or `C` in the `.ff` gave a wrong rigid part on 1-D and 2-D SGs.
+  3-D SGs, and a `.ff` without `theta` or `C`, are unchanged.
+- The `.U` title said `FLUCTUATION-ONLY` also when the command line had added the `.ff` rigid
+  motion. It now reads `TOTAL displacement` then. The `.vtk` and `_elemental.U` titles say
+  which one the file holds.
+
+- Solid beam dehomogenization (`n_model: 1`, `refined: 1`) under a shear force. The recovery
+  is now the generalized-Timoshenko chain of the msg-shell route
+  (`sg_dehom.compute_fluctuations_gpu`). The beam force seeds it directly, and the fixed
+  operator `R1` gives `F' = R1 F`. The field is the zeroth-order (`V0`) part plus the
+  first-order (`V1`) correction, so `F2` and `F3` recover (`int s12 = F2`, `int s13 = F3`)
+  and the field is linear in the load. 2.1.0 seeded the chain with `C^-2 F` through a
+  load-dependent operator, and recovered `1/GA^2` of the applied shear.
+- Per-element frames on the beam D route are applied once (`sigma = C_ess Gamma`, SG axes).
+  `--material` now rotates into each element's frame first, then by the ply angle. 2.1.0
+  ignored the frames there.
+- `--material` undoes the ply angle the stiffness was actually built with: the `angles=`
+  argument of `plate_homo_2d` when given (2.1.0 read the material blocks only). A type-2
+  block with no `angle` keeps its stored 6x6, and the command line names it in a note.
+
+### Changed
+
+- The `.EM` files label their shear columns `2E12 2E13 2E23`. The values are engineering
+  shears, as before; 2.1.0 labelled the same numbers `E12 E13 E23`.
+- The per-element frame block is `orientation:` (PreVABS' word), the one name OpenSG writes.
+  The shipped example yamls use it, and their laws are unchanged. `elementOrientations:` is
+  still read, with a one-line note printed once per file in a run. A file or SG dict that
+  carries both names is refused. OpenSG 2.1.0 and earlier ignore an `orientation:` block.
+- `opensg <yaml> D` writes `<base>_dehom.SM/.EM` for `--material` (the default) and
+  `<base>_dehom_global.SM/.EM` for `--global`. `export_gauss` without a frame writes the
+  SG-axes names `<prefix>_global.SM/.EM`, where 2.1.0 wrote `<prefix>.SM/.EM`. A free-text
+  `frame=` note is read by its first word, or by its words when they name one frame. A note
+  that names neither frame, or both, is refused (pass `frame_kind=`). A file of the other
+  frame's name next to the prefix is reported. The summary line lists the files written.
+- The beam D route takes exactly one driver, `epsilon_bar` (the strain) or the new
+  `beam_force=` (the force, the `1:` identifier of a `.ff`). The log prints the resultants the
+  field integrates to (`sg_dehom.beam_expected_resultants`): the applied `[F2 F3]`, and
+  `[F1 M1 M2 M3]` plus `Delta F_cl`, the classical excess of this recovery. VABS 4.1 has the
+  same excess, and it depends on the section origin (see the recovery note of
+  `docs/examples/solid_beam_2d.md`).
+- A `refined: 0` beam runs the classical recovery (`V0`, the 4x4 law) and refuses `F2`, `F3`
+  or a shear strain.
+- The D route refuses frames that are not proper rotations: `det M <= 0`, or
+  `max|M M^T - I|` above 1.7321e-6, the bound of rows written with 6 decimals. The
+  homogenization law does not change.
+- A refused input ends the command with its one-line reason (exit 1), not a traceback.
+- API: `compute_fluctuations_gpu(Deff_srt, st, V0, V1, F0)` takes the force that seeds the
+  chain (2.1.0: `(Deff_srt, st, V0, V1)`) and refuses an `st`, `F0` pair that is not one
+  state. `recover_gauss_point_fields` lost its `elem_rotation` argument, and
+  `get_Rsig_matrix` is gone. `sg_mesh.load_sg_input(dict)` returns a renamed copy and leaves
+  the caller's dict as it was.
+
+### Also in 2.1.1 (since 2.1.0)
+
+- `msh_to_yaml` reads gmsh meshes as gmsh writes them, order-2 `tet10` included.
+- The repository holds the OpenSG packages only. The tests moved out of `src`, and the
+  documentation and packaging were rewritten.
+- The documentation is rebuilt in the PreVABS structure (getting started, user guide,
+  examples, theory, reference) on the pydata Sphinx theme.
+- The OpenSG 2.x documentation is published at `/OpenSG_v2_0` by a Pages workflow.
+- A CPU-only conda environment, vendored PETSc options, and a CI workflow that runs
+  `opensg --help` and a smoke run of the 2-D SG plate example.
+- CI runs the optional PETSc GAMG test apart from the suite, without failing the job.
+- `CITATION.cff`, `CODEOWNERS` and `CONTRIBUTING.md`. The README names the authors.
+- Test-side fixes: the 23 earlier failures of `tests/msg_k_reference` and four stale unit
+  tests. The engine was not changed by them.
+- The IEA 51-station sweep example reads its station folder from `OPENSG_IEA51_DIR`
+  (default `data/iea_all_stations/shell51/1d_yaml`) instead of a hard-coded path.
