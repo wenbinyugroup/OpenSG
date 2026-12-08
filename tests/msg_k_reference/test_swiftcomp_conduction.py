@@ -16,8 +16,10 @@ the benchmark's sets 1 and 3. Both programs print 8 significant digits, so equal
 Not compared: nothing else. SwiftComp prints no engineering constants for a conduction run, and OpenSG's
 conduction-only `.out` holds the conductivity block alone.
 
-A folder whose `<case>.sc.k` is missing or has 0 bytes is skipped ("no SwiftComp result yet"). A `.sc.k` with bytes
-that holds no conduction 3x3 (blank lines, a 6x6 of an elastic run, an error message) fails with one line.
+A folder whose `<case>.sc.k` is missing is skipped ("no SwiftComp result yet"). A `.sc.k` of 0 bytes fails with one
+line ("<case>.sc.k is empty: SwiftComp failed on this deck, see <case>.sc.ech"): a failed SwiftComp run leaves exactly
+such a file (decks B and C of SwiftComp_examples/tet10_gate). A `.sc.k` with bytes that holds no conduction 3x3 (blank
+lines, a 6x6 of an elastic run, an error message) fails with one line.
 
 test_deck_and_yaml_are_the_same_sg reads each deck back and compares it with its yaml: the node coordinates, the
 element connectivity (tri6 and tet10 records mapped to the yaml's node order), the conductivity tensor of every
@@ -82,11 +84,26 @@ def run_root(tmp_path_factory):
 
 
 # ---------------------------------------------------------------- the gate, one test per case
+def sck_state(sck):
+    """In: the path of a case's `<case>.sc.k`.  Out: ("skip", line) when the file is missing (SwiftComp has not run
+    the deck yet), ("fail", line) when it has 0 bytes (a failed SwiftComp run leaves exactly such a file), and
+    ("read", "") when it holds bytes."""
+    case = sck.name[:-len(".sc.k")]
+    if not sck.is_file():
+        return "skip", "no SwiftComp result yet: run SwiftComp %s.sc 3D H" % case
+    if sck.stat().st_size == 0:
+        return "fail", "%s.sc.k is empty: SwiftComp failed on this deck, see %s.sc.ech" % (case, case)
+    return "read", ""
+
+
 @pytest.mark.parametrize("case", CASES)
 def test_opensg_matches_swiftcomp(case, run_root):
     sck = DATA / case / (case + ".sc.k")
-    if not sck.is_file() or sck.stat().st_size == 0:
-        pytest.skip("no SwiftComp result yet: run SwiftComp %s.sc 3D H" % case)
+    state, line = sck_state(sck)
+    if state == "skip":
+        pytest.skip(line)
+    if state == "fail":
+        pytest.fail(line, pytrace=False)
     try:
         k_sc, r_sc = K.conduction_k(sck.read_text(errors="replace"))
     except ValueError as e:
@@ -231,6 +248,13 @@ def test_the_gate_reports_each_change(run_root, tmp_path):
         with pytest.raises(ValueError) as e:
             K.conduction_k(t)
         assert "\n" not in str(e.value), what
+
+    # a missing .sc.k skips, a .sc.k of 0 bytes (what a failed SwiftComp run leaves) fails with one line
+    empty = tmp_path / "X1_case.sc.k"
+    assert sck_state(empty)[0] == "skip"
+    empty.write_bytes(b"")
+    assert sck_state(empty) == ("fail", "X1_case.sc.k is empty: SwiftComp failed on this deck, see X1_case.sc.ech")
+    assert sck_state(path) == ("read", "")
 
     real = [c for c in CASES if (DATA / c / (c + ".sc.k")).is_file() and (DATA / c / (c + ".sc.k")).stat().st_size]
     if real:                                    # a copy of the first real SwiftComp result, changed entry by entry

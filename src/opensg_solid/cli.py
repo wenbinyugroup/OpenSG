@@ -247,12 +247,6 @@ def main(argv=None):
                          " aperiodic 1, a 3-D mesh), and the segment route"
                          " has no recovery yet: run it without D"
                          % os.path.basename(path))
-    if want_mesh:
-        # --mesh does not replace the analysis, it GUARANTEES the figure:
-        # drop the old PNG so the run's own plot step redraws it
-        _png = os.path.splitext(path)[0] + "_mesh.png"
-        if os.path.exists(_png):
-            os.remove(_png)
     import time as _time
     _t0 = _time.perf_counter()
     _MDL = {1: "beam", 2: "plate", 3: "3-D solid"}
@@ -291,14 +285,42 @@ def main(argv=None):
         _dofs = 3 * len(_d["nodes"])
     except Exception:
         _dofs = None
+    # the conduction-only run (sg_thermal.conduction_only), decided from
+    # the SG the header has just read (never a second read): its header
+    # gives the conduction unknowns, and its dehomogenization is refused
+    # here, before any solve and before any file is written.  A refused
+    # input is left to plate_homo_2d, which names the reason.
+    _cond = False
+    if _d is not None:
+        try:
+            from .sg_thermal import conduction_only as _conduction_only
+            _cond = _conduction_only(_d["materials"],
+                                     int(hdr.get("n_model", 2)))
+        except Exception:
+            _cond = False
     print(" msg       : %s (%dD SG%s)" % (_eng, _dim, _otag))
     if _dofs is not None:
-        print(" dofs      : %d" % _dofs)
+        if _cond:
+            print(" dofs      : %d (conduction: one per node)"
+                  % len(_d["nodes"]))
+        else:
+            print(" dofs      : %d" % _dofs)
     print(" analysis  : %s" % ("homo" if analysis == "H" else "dehom"))
     print(" macro     : %s, %s%s"
           % (_MDL.get(int(hdr.get("n_model", 2)), "?"),
+             "conduction only" if _cond else
              "shear-refined" if int(hdr.get("refined", 0)) else "classical",
              ", aperiodic" if int(hdr.get("aperiodic", 0)) else ""))
+    if _cond and analysis == "D":
+        raise SystemExit("refused: %s gives no elastic constants, and"
+                         " dehomogenization needs the elastic law"
+                         % os.path.basename(path))
+    if want_mesh:
+        # --mesh does not replace the analysis, it GUARANTEES the figure:
+        # drop the old PNG so the run's own plot step redraws it
+        _png = os.path.splitext(path)[0] + "_mesh.png"
+        if os.path.exists(_png):
+            os.remove(_png)
     if force_superlu:
         from . import sg_assembly as _sga
         _sga.DIRECT_BACKEND = "superlu"
@@ -344,6 +366,8 @@ def main(argv=None):
         print("Effective thermal conductivity  [y1 y2 y3]:")
         print(r["k_eff"])
         if analysis == "D":
+            # reached only when the header could not read the SG: the
+            # refusal above comes first on every SG it reads
             raise SystemExit("refused: %s gives no elastic constants, and"
                              " dehomogenization needs the elastic law"
                              % os.path.basename(path))

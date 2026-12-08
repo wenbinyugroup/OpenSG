@@ -24,6 +24,26 @@
   the command. Its yamls are in `tests/unit/fixtures/conduction_only` (the benchmark yamls and their twins without
   the elastic keys).
 
+### Fixed
+
+- Mesh spelling: a material with neither elastic constants nor `conductivity` gets the one-line refusal of the
+  `mat_id` spelling ("gives no conductivity while another material does", "there is nothing to compute"), not a
+  KeyError traceback or a request for E/G/nu.
+- `opensg yaml_to_sc` on a yaml without elastic constants: one line, "no material gives elastic constants: the
+  SwiftComp deck writer writes elastic decks only", exit 1, no deck (it printed "FAILED: 'type'"). The VABS `.sg`
+  writer refuses the same way.
+- `opensg <yaml> D` on a yaml without elastic constants is refused before any solve and before any file is written
+  (it wrote the `.out` and the mesh picture first).
+- The command header of a conduction-only run gives the conduction unknowns ("dofs : <nodes> (conduction: one per
+  node)") and "conduction only" (it printed 3 dofs per node and "classical").
+- An elastic key written as a yaml null (`E: null`, `E: ~`, `E:`, `engineering: null`) is refused with one line
+  naming the material and the key, in every spelling and on both paths (a traceback or "could not convert string to
+  float: 'n'" before). New: `sg_thermal.refuse_null_elastic_keys`.
+- `tests/msg_k_reference/test_swiftcomp_conduction.py`: a `<case>.sc.k` of 0 bytes fails with "<case>.sc.k is
+  empty: SwiftComp failed on this deck, see <case>.sc.ech" (it was skipped). Only a missing `.sc.k` skips.
+- `tests/unit/test_conduction_only_inputs.py` (29 tests): each item above with its input, its message and its exit
+  code, through the `opensg` command.
+
 ## 2.2.2 (2026-12-07)
 
 ### Added

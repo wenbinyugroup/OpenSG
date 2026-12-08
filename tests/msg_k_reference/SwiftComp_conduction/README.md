@@ -7,7 +7,10 @@ Each folder is one case and one test. It holds:
 - `<case>.sc`: the SwiftComp 2.1 conduction deck of the same SG (control line `2 0 trans_flag 0`, analysis 2):
   the same nodes, elements, materials, frames and layer angles.
 - `<case>.sc.k`: SwiftComp's result, run with `SwiftComp <case>.sc 3D H`. These files arrive after Akshat's
-  SwiftComp runs on a licensed machine. Until then the gate test of a folder is skipped with the run line.
+  SwiftComp runs on a licensed machine. Until then the gate test of a folder is skipped with the run line. Only a
+  missing `.sc.k` skips: a `.sc.k` of 0 bytes fails with one line ("<case>.sc.k is empty: SwiftComp failed on this
+  deck, see <case>.sc.ech"), because a failed SwiftComp run leaves exactly such a file. Copy the `.sc.ech` in too
+  when a run fails.
 
 The decks and the source yamls come from the SwiftComp benchmark of OpenSG's effective thermal conductivity
 (sets 1 to 3 of 2026-12-03 and 2026-12-07): set 1 the basic SGs, set 2 the yarn SGs of CompositesAI's gmsh mesher,

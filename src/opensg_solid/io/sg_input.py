@@ -451,14 +451,16 @@ def _cte_values(v, name):
 
 
 def _is_conduction_only_entry(m):
-    """True for a material entry that gives `conductivity` and no elastic
-    constants (sg_thermal.ELASTIC_KEYS): the conduction-only run.
+    """True for a material entry that gives no elastic constants
+    (sg_thermal.ELASTIC_KEYS): the conduction-only run when it gives
+    `conductivity`.  An entry with neither is read the same way, so that
+    sg_thermal.check_conductivity and sg_thermal.conduction_only refuse it
+    with one line, as in the `mat_id` spelling.
 
     In:  m dict, one numified `materials:` entry
     Out: bool."""
     from opensg_solid.sg_thermal import has_elastic_constants
-    return (isinstance(m, dict) and m.get("conductivity") is not None
-            and not has_elastic_constants(m))
+    return isinstance(m, dict) and not has_elastic_constants(m)
 
 
 def _conduction_only_entry(m, mid=None):
@@ -466,9 +468,10 @@ def _conduction_only_entry(m, mid=None):
     with no elastic law (sg_thermal.conduction_only decides the run).
 
     In:  m dict (numified), mid int | None -- the material id, for messages
-    Out: {"conductivity": value, and when the entry gives them "type",
-         "density" (`density` or `rho`, > 0), "angle" (non-zero), "cte"
-         (refused later: the CTE needs the elastic law), "name"}."""
+    Out: {"conductivity": value when the entry gives it, and when the entry
+         gives them "type", "density" (`density` or `rho`, > 0), "angle"
+         (non-zero), "cte" (refused later: the CTE needs the elastic law),
+         "name"}."""
     out = {}
     if m.get("type") is not None:
         out["type"] = int(m["type"])
@@ -480,7 +483,8 @@ def _conduction_only_entry(m, mid=None):
         out["angle"] = float(ang)
     if "cte" in m:
         out["cte"] = _cte_values(m["cte"], m.get("name", mid))
-    out["conductivity"] = m["conductivity"]   # checked by check_conductivity
+    if m.get("conductivity") is not None:     # checked by check_conductivity
+        out["conductivity"] = m["conductivity"]
     if "name" in m:
         out["name"] = str(m["name"])
     return out
@@ -497,8 +501,7 @@ def _material_from_list_entry(m, mid=None):
     In:  m dict, mid int | None -- the 1-based material id, for messages
     Out: {"type": 1, "engineering": [9], "density": rho, "name": str,
          "cte": [1 | 3 | 6] when the entry gives one}, or the block of
-         _conduction_only_entry for an entry with `conductivity` and no
-         elastic constants."""
+         _conduction_only_entry for an entry without elastic constants."""
     m = _num(m)
     if _is_conduction_only_entry(m):
         return _conduction_only_entry(m, mid)
@@ -540,8 +543,7 @@ def _material_from_dict_entry(m, mid=None):
 
     In:  m dict, mid int | None -- the material id, for messages
     Out: the same dict, numified and validated, or the block of
-         _conduction_only_entry for an entry with `conductivity` and no
-         elastic constants."""
+         _conduction_only_entry for an entry without elastic constants."""
     m = _num(m)
     if _is_conduction_only_entry(m):
         return _conduction_only_entry(m, mid)
@@ -691,6 +693,12 @@ def read_opensg_yaml(path, dim=None):
     mats_raw = raw.get("materials")
     if mats_raw is None:
         raise ValueError("%s carries no `materials:` block" % path)
+    # an elastic key written as a yaml null (`E: null`, `E: ~`, `E:`) is
+    # refused with one line before any entry is read (sg_thermal)
+    from opensg_solid.sg_thermal import refuse_null_elastic_keys
+    refuse_null_elastic_keys(
+        {int(k): v for k, v in mats_raw.items()} if isinstance(mats_raw, dict)
+        else {k + 1: m for k, m in enumerate(mats_raw)}, path)
     if isinstance(mats_raw, dict):
         materials = {int(k): _material_from_dict_entry(v, int(k))
                      for k, v in mats_raw.items()}
@@ -1167,6 +1175,27 @@ def fold_angles(materials):
     return out, folded
 
 
+def _refuse_without_elastic(materials, writer):
+    """Refuse an SG whose materials give no elastic constants: the deck
+    writers write elastic decks only (a conduction deck is not written).
+
+    In:  materials {id: block}, writer str -- named in the message.
+    Out: None.  Raises ValueError with one line."""
+    from opensg_solid.sg_thermal import has_elastic_constants
+    bare = [k for k in sorted(materials)
+            if not has_elastic_constants(materials[k])]
+    if not bare:
+        return
+    if len(bare) == len(materials):
+        raise ValueError("no material gives elastic constants: %s writes"
+                         " elastic decks only" % writer)
+    b = materials[bare[0]]
+    raise ValueError("material %s gives no elastic constants: %s writes"
+                     " elastic decks only"
+                     % (b.get("name", bare[0]) if isinstance(b, dict)
+                        else bare[0], writer))
+
+
 def _guard_sc_aux(materials, temperature, drop_density):
     """The `.sc` aux pair `T rho`: written as-is; drop_density zeroes rho.
 
@@ -1378,6 +1407,7 @@ def write_sc(sg, path, n_model=None, refined=None, analysis=0, elem_flag=0,
                          " table) or 'fold' (pre-rotated type-2 blocks),"
                          " got %r" % (angle_mode,))
     sg = read_opensg_yaml(sg) if not isinstance(sg, dict) else sg
+    _refuse_without_elastic(sg["materials"], "the SwiftComp deck writer")
     dim = int(sg["dim"])
     if dim not in (1, 2, 3):
         raise ValueError("an SG is 1-, 2- or 3-D, got dim=%d" % dim)
@@ -1652,6 +1682,7 @@ def write_sg(sg, path, timoshenko=1, damping=0, thermal=0, curvature=None,
     if comments:
         raise NotImplementedError(_NO_COMMENTS % ("VABS `.sg`", "!"))
     sg = read_opensg_yaml(sg) if not isinstance(sg, dict) else sg
+    _refuse_without_elastic(sg["materials"], "the VABS deck writer")
     if int(sg["dim"]) != 2:
         raise ValueError(
             "a VABS `.sg` is a BEAM cross-section, so its SG is 2-D; this "

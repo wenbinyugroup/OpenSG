@@ -357,7 +357,8 @@ materials:
   line: no stiffness, no compliance, no engineering constant. `read_k_blocks` returns the tensor
   under `conductivity` (and no matrix), `plate_homo_2d` returns `k_eff`, `conduction_time` and
   `conduction_only: True` and no elastic entry (no `C_eff`, `law` or `V0`). The command prints the
-  tensor in place of the law.
+  tensor in place of the law, and its header gives the conduction unknowns (`dofs : <nodes>
+  (conduction: one per node)`) and the macro line `3-D solid, conduction only`.
 - **The spellings.** The `mat_id` blocks (`cells`, materials by id) and the mesh spelling
   (`elements`, a material list or materials by id) carry `conductivity` and follow this rule. The
   layup spelling of a 1-D plate SG (`sg: plate_1d` with per-ply `sections`) and a SwiftComp `.sc`
@@ -365,14 +366,26 @@ materials:
 - **The solver.** The conduction problem is solved by the sparse direct solver. Another
   `--solver` prints one NOTE line and does not apply.
 
-Refused before any solve, with one line:
+Refused before any solve, with one line, in every spelling:
 
 - some materials give elastic constants and others do not (the line names the first material
   without them),
+- a material gives neither elastic constants nor `conductivity`: next to materials with
+  `conductivity` the line names it ("material 2 gives no conductivity while another material
+  does"), and when no material gives either the line reads "there is nothing to compute",
+- an elastic key written as a yaml null (`E: null`, `E: ~`, `E:` with no value, `engineering:
+  null`, `elastic: {E: null}`): the line names the material and the key. Leave the key out for a
+  conductivity-only run, or give a value. This holds for a yaml with elastic constants too,
 - no material gives elastic constants and a material gives `cte` (the CTE needs the elastic law),
 - no material gives elastic constants and `n_model` is 1 or 2 (the conductivity is the solid
   model's),
-- a dehomogenization (`opensg <yaml> D`) of such a yaml: it needs the elastic law.
+- a dehomogenization (`opensg <yaml> D`) of such a yaml: it needs the elastic law. The command
+  refuses it after reading the SG for its header, before any solve and before any file is
+  written (no `.out`, no mesh picture, and with `--mesh` no `.msh`).
+
+`opensg yaml_to_sc` refuses such a yaml with one line ("no material gives elastic constants: the
+SwiftComp deck writer writes elastic decks only") and writes no deck. The VABS `.sg` writer
+refuses it the same way.
 
 Every material with elastic constants: nothing changes, with or without `conductivity`.
 

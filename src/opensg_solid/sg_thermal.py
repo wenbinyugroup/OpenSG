@@ -194,6 +194,39 @@ def has_elastic_constants(m):
                                        for k in ELASTIC_KEYS)
 
 
+# a yaml null as the untyped libyaml loader of the SG readers returns it:
+# `E: null` -> 'null', `E: ~` -> '~', `E:` with no value -> ''
+_NULL_TEXT = ("null", "Null", "NULL", "~", "")
+
+
+def refuse_null_elastic_keys(materials, where=""):
+    """Refuse an elastic key written as a yaml null.
+
+    The SG readers parse with the untyped libyaml loader, which returns a
+    null as the text 'null', '~' or ''.  Such a key would count as given
+    (has_elastic_constants) and fail later in the elastic path, so it is
+    refused here, on the conductivity-only and the elastic path alike.
+
+    In:  materials {id: block} as read (before any conversion), where str --
+         the file, quoted in a message.
+    Out: None.  Raises ValueError with one line naming the material and the
+         key."""
+    pre = (where + ": ") if where else ""
+    for k, m in materials.items():
+        if not isinstance(m, dict):
+            continue
+        keys = [(key, m[key]) for key in ELASTIC_KEYS if key in m]
+        if isinstance(m.get("elastic"), dict):
+            keys += [("elastic." + key, m["elastic"][key])
+                     for key in ("E", "G", "nu") if key in m["elastic"]]
+        for key, v in keys:
+            if v is None or (isinstance(v, str) and v.strip() in _NULL_TEXT):
+                raise ValueError(
+                    "%smaterial %s: %s is null: leave the key out for a"
+                    " conductivity-only run, or give a value"
+                    % (pre, m.get("name", k), key))
+
+
 def conduction_only(materials, n_model, where=""):
     """Whether the solid model solves the conduction problem alone.
 

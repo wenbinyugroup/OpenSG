@@ -439,13 +439,15 @@ def load_sg_input(path, out_base=None):
         cells = [[int(v) for v in c] for c in raw["cells"]]
     mat_id = np.asarray(raw["mat_id"], np.int64)
     materials = {int(k): _numify(v) for k, v in raw["materials"].items()}
+    from opensg_solid.sg_thermal import (check_conductivity,
+                                         conductivity_requested,
+                                         refuse_null_elastic_keys,
+                                         refuse_quoted_conductivity)
+    refuse_null_elastic_keys(materials, path)     # `E: null` is not a value
     for k, m in materials.items():
         if isinstance(m, dict) and "cte" in m:    # the optional CTE values
             from opensg_solid.io.sg_input import _cte_values
             m["cte"] = _cte_values(m["cte"], m.get("name", k))
-    from opensg_solid.sg_thermal import (check_conductivity,
-                                         conductivity_requested,
-                                         refuse_quoted_conductivity)
     if conductivity_requested(materials):     # the optional conductivity
         refuse_quoted_conductivity(path)
         check_conductivity(materials, path)
