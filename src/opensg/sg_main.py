@@ -289,7 +289,7 @@ _ABOUT = ("OpenSG is a multiscale modeling code for composite structures and mat
           "Structural Mechanics Laboratory at Purdue University. From a Structure Genome (SG) meshed with solid "
           "elements (1D, 2D or 3D) or shell elements (line or surface), it computes the constitutive law of a "
           "beam, plate or solid model (homogenization) and the local strain and stress fields in the SG "
-          "(dehomogenization).")
+          "(dehomogenization). The code is built on the femx backend (AFRL).")
 _LICENSE = "Open source under the Apache License 2.0: free to use, modify and share."
 
 
