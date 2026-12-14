@@ -3,7 +3,7 @@
 ## One SG, one command
 
 An SG is one yaml file: the nodes, the elements, the materials and the macro model. The example below is the
-prismatic beam test case `tests/dehom/beam_prism_quad4_r0/beam_prism_quad4_r0.yaml`: a 2-D cross-section SG of
+prismatic beam test case `tests/dehom/beam_prism_quad4_r0/beam_prism_quad4_r0.yaml`: a 2D cross-section SG of
 8 four-node quadrilaterals of one isotropic material, homogenized to the Euler-Bernoulli beam, with one load case
 for dehomogenization.
 
