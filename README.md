@@ -101,7 +101,7 @@ The test tiers, the markers and how to add a case are described in [CONTRIBUTING
 
 ## Documentation
 
-The documentation is online at [wenbinyugroup.github.io/OpenSG/OpenSG_v2_0](https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/) (Sphinx sources in `docs/`): installation, getting started, the yaml input, the API
+The documentation is online at [wenbinyugroup.github.io/OpenSG](https://wenbinyugroup.github.io/OpenSG/) (Sphinx sources in `docs/`): installation, getting started, the yaml input, the API
 reference and the tutorials made from the test cases. Build it with
 
 ```bash
