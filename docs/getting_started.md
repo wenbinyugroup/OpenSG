@@ -33,19 +33,23 @@ Every key is listed in {doc}`reference/input`. Run it with
 
 ```console
 $ opensg beam_prism_quad4_r0.yaml
-Euler-Bernoulli Beam Stiffness Matrix  [eps11 kappa1 kappa2 kappa3]:
-[[ 2.80000000e+08  0.00000000e+00 -1.11758709e-11 -7.30156898e-10]
- [ 0.00000000e+00  4.61879092e+04  0.00000000e+00  0.00000000e+00]
- [-1.93715096e-10  0.00000000e+00  3.89688177e+04  1.63912773e-11]
- [-7.74860382e-10  0.00000000e+00  1.32247806e-11  2.35408630e+05]]
-Homogenization stored in beam_prism_quad4_r0.out
-Time taken: 1.21 sec
-Dehomogenization of 1 load case stored in beam_prism_quad4_r0_dehom.txt
+ =====================================================================
+  OpenSG: multiscale modeling code of composite structures and materials,
+  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.
+  It computes the constitutive law of a beam, plate or solid model from a
+  Structure Genome (homogenization) and the local fields in it (dehomogenization).
+  Open source under the Apache License 2.0: free to use, modify and share.
+ =====================================================================
+ Homogenization computed
+ Time taken: 1.96 sec
+ Output: beam_prism_quad4_r0.out
+ Dehomogenization computed
+ Time taken: 0.19 sec
+ Output: beam_prism_quad4_r0_dehom.txt
 ```
 
-The screen lines and the files above are those of the run in `work/DOC1/runs/getting_started` of the rebuild
-records ({ref}`rebuild records <ref-rebuild-records>`), made by `work/DOC1/py/run_getting_started.sh`. The time is
-one run on the shared MSG server, not a benchmark. The axial stiffness 2.8e8 N is E A = 70 GPa x 0.004 m^2.
+The screen names each step, its time and the files it wrote next to the yaml. The constitutive law is in the .out file. The time is
+one run on a shared server, not a benchmark. The axial stiffness 2.8e8 N is E A = 70 GPa x 0.004 m^2.
 
 ## The files a run writes
 
@@ -71,19 +75,25 @@ The layout of each file is in {doc}`reference/output`.
 
 `opensg --profile case.yaml` runs the same steps timed: the first call, three steady calls, the time of every
 pipeline stage and a cProfile table of the OpenSG functions (`sg_utilities.profile`, `sg_main._function_table`).
-Without `--profile` the stage markers cost nothing (`sg_utilities.stage`, SPEC UPDATE 36).
+Without `--profile` the stage markers cost nothing.
 
 ## From Python
 
-```python
-import struct
-assert struct.calcsize("P") == 8
-from opensg.sg_homo import msg_homo
+The same run from a script or a Jupyter notebook:
 
-r = msg_homo("beam_prism_quad4_r0.yaml")
-r["const_law"]      # (4, 4) Euler-Bernoulli law, same units as the yaml
-r["V0"]             # classical fluctuation columns, one per macro strain
-r["periodicity"]    # the decision of every macro direction (the .ech content)
+```python
+import opensg
+
+result = opensg.msg_homo("beam_prism_quad4_r0.yaml")   # homogenization, writes no file
+const_law = result.const_law                           # constitutive law (4x4 Euler-Bernoulli for this SG)
+print(const_law)
+
+opensg.run("beam_prism_quad4_r0.yaml")                 # the same steps and files as the opensg command
+print(open("beam_prism_quad4_r0.out").read())
+
+fields = opensg.msg_dehom("beam_prism_quad4_r0.yaml", homo=result)   # local strain and stress (yaml with a dehom block)
 ```
 
-The keys of the result are listed in {doc}`api` under `msg_homo`.
+The other functions are `opensg.msg_failure` (failure criteria), `opensg.msg_batch` (every yaml of a folder, in
+parallel) and `opensg.read_sg` (the SG as an object). The result keys and every argument are in the
+{doc}`Python API <api>`.

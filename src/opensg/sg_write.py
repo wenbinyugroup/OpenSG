@@ -511,7 +511,7 @@ def _table(f, head, ints, floats):
 
 
 def _case_lines(f, case, macro_strain):
-    """Write the # lines of one load case: id, kind, values, d1, d2 and the macro strain.
+    """Write the # lines of one load case: number, given strains or forces, d1, d2 and the macro strain.
 
     Parameters
     ----------
@@ -526,8 +526,8 @@ def _case_lines(f, case, macro_strain):
     -------
     None
     """
-    f.write("\n# case %s  kind %s  values %s\n" % (case["case"], case["kind"],
-                                                  " ".join("%.16E" % v for v in case["values"])))
+    f.write("\n# load case %s, macro %s %s\n" % (case["case"], {"strain": "strains", "force": "forces"}[case["kind"]],
+                                                 " ".join("%.16E" % v for v in case["values"])))
     for k in ("d1", "d2"):
         if k in case:
             f.write("# %s %s\n" % (k, " ".join("%.16E" % v for v in case[k])))

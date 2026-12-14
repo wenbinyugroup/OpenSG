@@ -6,7 +6,7 @@ shell:  tests/dehom/shell_tube_line3_r1: tube R 1, two isotropic plies of 0.025,
         load file shell_tube_line3_r1_loads.txt (six beam forces), and the classical twin shell_tube_line3_r0.yaml
 seed:   random seed of the load-file round trip
 thermal: one folder tests/dehom/thermal_* (a tests/solid thermal or conduction yaml, a dehom block, <case>_loads.txt
-         with the columns dT or g1 g2 g3), thermal_cond_* the conduction cases
+         whose rows end with dT or are g1 g2 g3), thermal_cond_* the conduction cases
 """
 import json
 import os
@@ -23,6 +23,7 @@ from scipy.spatial import cKDTree                 # noqa: E402
 from opensg.sg_constraints import macro_axes     # noqa: E402
 from opensg.sg_assembly import _shell_macro_rows    # noqa: E402
 from opensg.sg_dehom import msg_dehom, read_dehom, read_load_table   # noqa: E402
+from opensg.sg_errors import InputError           # noqa: E402
 from opensg.sg_write import NUM                   # noqa: E402
 from opensg.sg_homo import msg_homo               # noqa: E402
 from opensg.sg_mesh import sg_measure             # noqa: E402
@@ -160,14 +161,14 @@ def test_load_file_round_trip(tmp_path, seed=7):
         -300, 300, (50, 6))
     path = tmp_path / "loads.txt"
     with open(path, "w") as f:
-        f.write("# six strains or forces per case\n\ncase  kind  v1 v2 v3 v4 v5 v6   # header\n")
-        for i, row in enumerate(v):
-            f.write("%d %s %s\n" % (i, ("strain", "force")[i % 2], " ".join(NUM % x for x in row)))
-        f.write("short force 1 2.5 -3e2 0.1 1E-3 7   # few digits\n")
-    cases = read_load_table(path)
+        f.write("# six macro forces per case\n\n")
+        for row in v:
+            f.write("%s\n" % " ".join(NUM % x for x in row))
+        f.write("1 2.5 -3e2 0.1 1E-3 7   # few digits\n")
+    cases = read_load_table(path, "force", 3, 0)
     back = np.array([c["values"] for c in cases[:-1]])
     assert np.array_equal(back.view(np.int64), v.view(np.int64))
-    assert [c["kind"] for c in cases[:2]] == ["strain", "force"]
+    assert [c["case"] for c in cases] == [str(i + 1) for i in range(51)] and {c["kind"] for c in cases} == {"force"}
     assert np.array_equal(cases[-1]["values"], np.array([1.0, 2.5, -300.0, 0.1, 1e-3, 7.0]))
     y = tmp_path / "block.yaml"
     y.write_text("n_model: 3\ndehom:\n  cases:\n  - {case: a, kind: strain, values: [1e-3, 2.5E+2, -3, 0.1]}\n")
@@ -175,16 +176,22 @@ def test_load_file_round_trip(tmp_path, seed=7):
 
 
 def test_load_file_named_and_default(tmp_path):
-    """In: tmp_path. Out: None, the dehom block reads <yaml base>_loads.txt when it names no table, the file it names
-    otherwise, its inline cases first."""
-    text = "case kind v1 v2\nA force 1 2\n"
-    (tmp_path / "sg_loads.txt").write_text(text)
-    (tmp_path / "other.txt").write_text(text.replace("A force", "B strain"))
+    """In: tmp_path. Out: None, the dehom block reads <yaml base>_loads.txt when it names no loads file, the file it
+    names otherwise, with its kind, its inline cases first (their own kind, else the kind of the block). A load file
+    without the kind of the block is refused."""
+    (tmp_path / "sg_loads.txt").write_text("1 2 3 4 5 6\n")
+    (tmp_path / "other.txt").write_text("# two cases\n7 8 9 10 11 12\n\n1 0 0 0 0 0\n")
     y = tmp_path / "sg.yaml"
-    y.write_text("n_model: 3\ndehom:\n")
-    assert [c["case"] for c in read_dehom(str(y))] == ["A"]
-    y.write_text("n_model: 3\ndehom:\n  cases:\n  - {case: C, kind: force, values: [3, 4]}\n  table: other.txt\n")
-    assert [(c["case"], c["kind"]) for c in read_dehom(str(y))] == [("C", "force"), ("B", "strain")]
+    y.write_text("n_model: 3\ndehom:\n  kind: force\n")
+    assert [(c["case"], c["kind"]) for c in read_dehom(str(y))] == [("1", "force")]
+    y.write_text("n_model: 3\ndehom:\n  kind: strain\n  loads: other.txt\n  cases:\n"
+                 "  - {case: C, kind: force, values: [3, 4, 5, 6, 7, 8]}\n  - {values: [1, 2, 3, 4, 5, 6]}\n")
+    got = read_dehom(str(y))
+    assert [(c["case"], c["kind"]) for c in got] == [("C", "force"), ("2", "strain"), ("1", "strain"), ("2", "strain")]
+    assert np.array_equal(got[2]["values"], [7.0, 8.0, 9.0, 10.0, 11.0, 12.0])
+    y.write_text("n_model: 3\ndehom:\n  vtu: true\n")
+    with pytest.raises(InputError, match="kind"):
+        read_dehom(str(y))
 
 
 # ---- thermal stress and heat flux (tests/dehom/thermal_*: a tests/solid thermal or conduction yaml with a load file)
@@ -237,7 +244,7 @@ def test_thermal_homogeneous():
     and the strain a dT, the clamped SG (strain 0, dT) the stress -C a dT at every point, within 1e-12 of C a dT."""
     _, _, rs, cases, _, C_ess, temp_ess, _ = _thermal_run("thermal_homog_quad4")
     by = {c["case"]: (c, r) for c, r in zip(cases, rs)}
-    c, r = by["free"]
+    c, r = by["1"]                              # row 1 of the load file (kind force): free expansion
     Ca = np.einsum("eij,ej->ei", np.asarray(C_ess), np.asarray(temp_ess))[r["element"]] * c["dT"]
     a = np.asarray(temp_ess)[r["element"]] * c["dT"]
     assert np.abs(r["stress"]).max() <= 1e-12 * np.abs(Ca).max()
@@ -321,11 +328,23 @@ def test_heat_flux_series_layers():
 
 
 def test_load_file_thermal_columns(tmp_path):
-    """In: tmp_path. Out: None, the columns dT and g1 g2 g3 of a load file and the keys dT and grad of the yaml
-    block are read as the temperature change and the macro gradient, the other columns as the values."""
-    (tmp_path / "t.txt").write_text("case kind v1 v2 dT g1 g2 g3\nA force 1 2 -3.5 0.1 0.2 0.3\n")
-    c = read_load_table(str(tmp_path / "t.txt"))[0]
-    assert np.array_equal(c["values"], [1.0, 2.0]) and c["dT"] == -3.5 and np.array_equal(c["grad"], [0.1, 0.2, 0.3])
+    """In: tmp_path. Out: None, the optional columns of a load file after the values (d1 d2 of the refined plate,
+    dT, g1 g2 g3) are found by the number of columns, a row of three numbers is the gradient alone, a row of another
+    length is refused, and the keys dT and grad of the yaml block are read as the temperature change and the macro
+    gradient."""
+    (tmp_path / "t.txt").write_text("1 2 3 4 5 6 -3.5 0.1 0.2 0.3\n0 0 1\n1 2 3 4 5 6 7\n")
+    c, g, t = read_load_table(str(tmp_path / "t.txt"), "force", 3, 0)
+    assert np.array_equal(c["values"], np.arange(1.0, 7.0)) and c["dT"] == -3.5
+    assert np.array_equal(c["grad"], [0.1, 0.2, 0.3])
+    assert g["values"].size == 0 and np.array_equal(g["grad"], [0.0, 0.0, 1.0]) and "dT" not in g
+    assert t["dT"] == 7.0 and "grad" not in t
+    (tmp_path / "p.txt").write_text(" ".join(str(float(i)) for i in range(19)) + "\n")
+    p = read_load_table(str(tmp_path / "p.txt"), "strain", 2, 1)[0]
+    assert np.array_equal(p["d1"], np.arange(6.0, 12.0)) and np.array_equal(p["d2"], np.arange(12.0, 18.0))
+    assert p["dT"] == 18.0 and np.array_equal(p["values"], np.arange(6.0))
+    (tmp_path / "b.txt").write_text("1 2 3 4 5\n")
+    with pytest.raises(InputError, match="has 5 numbers"):
+        read_load_table(str(tmp_path / "b.txt"), "strain", 3, 0)
     y = tmp_path / "b.yaml"
     y.write_text("n_model: 3\ndehom:\n  cases:\n  - {case: a, kind: strain, grad: [0, 0, 1]}\n")
     c = read_dehom(str(y))[0]

@@ -10,9 +10,11 @@ case:        one load case (dict)
 sg:          SG of sg_utilities.read_sg, or a 1-D layup SG of sg_utilities.layup_sg (sg_types.SG)
 n_model:     macro model, 1 beam, 2 plate, 3 solid (int)
 refined:     0 classical, 1 refined (Timoshenko beam, Reissner-Mindlin plate) (int)
-path:        load file, plain text: # comment lines, one header line "case kind v1 ... vH" (optional columns d1_1..d2_6,
-             dT, g1 g2 g3), then one line per case, columns separated by blanks (str)
+path:        load file, numbers only: one row per load case, the values of the model, then the optional columns of
+             load_columns (d1 d2, dT, g1 g2 g3), # comment lines skipped (str)
+kind:        kind of every case of a load file, "strain" or "force" (str)
 """
+import itertools
 import os
 
 import numpy as np
@@ -35,7 +37,7 @@ from opensg.sg_utilities import element_sections, layup_sgs, material_arrays, re
 _BEAM_CLASSICAL = np.array([0, 3, 4, 5])        # eps11 k1 k2 k3 in the Timoshenko order eps11 2g12 2g13 k1 k2 k3
 KINDS = ("strain", "force")
 LOAD_FILE = "_loads.txt"                         # default load file: <yaml base>_loads.txt next to the yaml
-GRAD = ("g1", "g2", "g3")                        # load file columns of the macro temperature gradient
+EXTRA = (("d", 12), ("dT", 1), ("grad", 3))      # optional load file columns after the values, in this order
 
 
 # ---- load cases: the dehom block of the yaml and the load file
@@ -70,7 +72,7 @@ def _case(case, kind, values, d1=None, d2=None, dT=None, grad=None):
     """
     kind = str(kind).strip()
     if kind not in KINDS:
-        raise InputError("load case %s: kind is strain or force, got %r" % (case, kind))
+        raise InputError("load case %s: kind is strain or force (give kind in the dehom block), got %r" % (case, kind))
     out = dict(case=str(case).strip(), kind=kind, values=np.array([float(v) for v in values], np.float64))
     for key, vals in (("d1", d1), ("d2", d2), ("grad", grad)):
         if vals is not None:
@@ -82,46 +84,103 @@ def _case(case, kind, values, d1=None, d2=None, dT=None, grad=None):
     return out
 
 
-def read_load_table(path):
-    """Read the load cases of a plain-text load file.
+def load_columns(n_model, refined):
+    """Column layouts of the load file of one macro model.
+
+    Parameters
+    ----------
+    n_model : int
+        Macro model.
+    refined : int
+        0 classical, 1 refined.
+
+    Returns
+    -------
+    dict
+        {number of columns: (number of values, extra groups)}: the values first (4 Euler-Bernoulli beam, 6 the other
+        models), then the extra groups that are given, in the order d (d1 then d2, 12 columns, refined plate only),
+        dT (1), grad (g1 g2 g3, 3). A row of 3 numbers is the macro temperature gradient alone.
+    """
+    n_values = 4 if n_model == 1 and not refined else 6
+    extra = [(g, n) for g, n in EXTRA if g != "d" or (n_model == 2 and refined)]
+    out = {3: (0, ("grad",))}
+    for pick in itertools.product(*[(0, n) for _, n in extra]):
+        out[n_values + sum(pick)] = (n_values, tuple(g for (g, _), n in zip(extra, pick) if n))
+    return out
+
+
+def read_load_table(path, kind=None, n_model=3, refined=0):
+    """Read the load cases of a load file.
 
     Parameters
     ----------
     path : str
-        Load file: # comments, a header line "case kind ..." with the optional columns d1_1..d1_6, d2_1..d2_6, dT,
-        g1 g2 g3, then one line per case.
+        Load file: numbers only, one row per load case, # comment lines and blank lines skipped. Each row holds the
+        values of the model, then the optional columns of load_columns.
+    kind : str
+        "strain" or "force", the kind of every row.
+    n_model : int
+        Macro model.
+    refined : int
+        0 classical, 1 refined.
 
     Returns
     -------
     list of dict
-        Load cases as _case builds them.
+        Load cases as _case builds them, numbered by row 1, 2, ...
 
     Raises
     ------
     InputError
-        For a wrong header, an incomplete gradient or a row with the wrong number of columns.
+        For a missing kind or a row whose number of columns fits no layout of the model.
     """
+    if kind not in KINDS:
+        raise InputError("%s: give the kind of the load file in the dehom block, strain or force, got %r"
+                         % (path, kind))
+    n_model = int(n_model)
+    layouts = load_columns(n_model, 0 if n_model == 3 else int(refined))
+    size = dict(EXTRA)
     with open(path) as f:
         rows = [ln.split("#")[0].split() for ln in f]
-    rows = [row for row in rows if row]
-    head = rows[0]
-    if head[:2] != ["case", "kind"]:
-        raise InputError("%s: the header line starts with case kind, got %s" % (path, " ".join(head[:2])))
-    col_d1 = [i for i, h in enumerate(head) if h.startswith("d1_")]
-    col_d2 = [i for i, h in enumerate(head) if h.startswith("d2_")]
-    col_dT = [i for i, h in enumerate(head) if h == "dT"]
-    col_g = [head.index(h) for h in GRAD if h in head]
-    if col_g and len(col_g) != 3:
-        raise InputError("%s: the macro temperature gradient needs the three columns g1 g2 g3" % path)
-    col_v = [i for i in range(2, len(head)) if i not in col_d1 + col_d2 + col_dT + col_g]
     cases = []
-    for row in rows[1:]:
-        if len(row) != len(head):
-            raise InputError("%s: load case %s has %d columns, the header %d" % (path, row[0], len(row), len(head)))
-        cases.append(_case(row[0], row[1], [row[i] for i in col_v], [row[i] for i in col_d1] or None,
-                           [row[i] for i in col_d2] or None, row[col_dT[0]] if col_dT else None,
-                           [row[i] for i in col_g] or None))
+    for row in [row for row in rows if row]:
+        number = len(cases) + 1
+        if len(row) not in layouts:
+            raise InputError("%s: load case %d has %d numbers, this model takes %s" % (
+                path, number, len(row), " or ".join(str(n) for n in sorted(layouts))))
+        n_values, groups = layouts[len(row)]
+        got, at = {}, n_values
+        for g in groups:
+            got[g], at = row[at:at + size[g]], at + size[g]
+        d = got.get("d")
+        cases.append(_case(number, kind, row[:n_values], d[:6] if d else None, d[6:] if d else None,
+                           got["dT"][0] if "dT" in got else None, got.get("grad")))
     return cases
+
+
+def _model(yaml_path):
+    """Macro model of a yaml by a line scan of its top-level keys.
+
+    Parameters
+    ----------
+    yaml_path : str
+        SG yaml.
+
+    Returns
+    -------
+    n_model : int
+        Macro model, 3 when the file gives none.
+    refined : int
+        0 classical, 1 refined, 0 for n_model 3.
+    """
+    found = {}
+    with open(yaml_path) as f:
+        for line in f:
+            key, sep, value = line.partition(":")
+            if sep and key in ("n_model", "refined") and key not in found:
+                found[key] = value.split("#")[0].strip()
+    n_model = int(found.get("n_model") or 3)
+    return n_model, 0 if n_model == 3 else int(found.get("refined") or 0)
 
 
 def read_dehom(yaml_path):
@@ -135,8 +194,9 @@ def read_dehom(yaml_path):
     Returns
     -------
     list of dict
-        The cases of the block first, then the rows of its load file (table, or <yaml base>_loads.txt when the block
-        names none and that file exists), [] when the yaml has no dehom block.
+        The cases of the block first (their kind, else the kind of the block), then the rows of its load file (loads,
+        or <yaml base>_loads.txt when the block names none and that file exists) with the kind of the block, [] when
+        the yaml has no dehom block.
 
     Raises
     ------
@@ -155,15 +215,18 @@ def read_dehom(yaml_path):
     if not lines:
         return []
     block = yaml.safe_load("".join(lines))["dehom"] or {}
-    unknown = set(block) - {"cases", "table", "vtu"}
+    unknown = set(block) - {"kind", "loads", "cases", "vtu"}
     if unknown:
-        raise InputError("the dehom block has the keys cases, table and vtu, it gives %s" % ", ".join(sorted(unknown)))
-    cases = [_case(c["case"], c["kind"], c.get("values", []), c.get("d1"), c.get("d2"), c.get("dT"), c.get("grad"))
-             for c in block.get("cases") or []]
-    if block.get("table"):
-        cases += read_load_table(os.path.join(os.path.dirname(os.path.abspath(yaml_path)), str(block["table"])))
-    elif os.path.exists(os.path.splitext(yaml_path)[0] + LOAD_FILE):
-        cases += read_load_table(os.path.splitext(yaml_path)[0] + LOAD_FILE)
+        raise InputError("the dehom block has the keys kind, loads, cases and vtu, it gives %s"
+                         % ", ".join(sorted(unknown)))
+    kind = block.get("kind")
+    cases = [_case(c.get("case", i + 1), c.get("kind", kind), c.get("values", []), c.get("d1"), c.get("d2"),
+                   c.get("dT"), c.get("grad")) for i, c in enumerate(block.get("cases") or [])]
+    loads = os.path.splitext(yaml_path)[0] + LOAD_FILE
+    if block.get("loads"):
+        loads = os.path.join(os.path.dirname(os.path.abspath(yaml_path)), str(block["loads"]))
+    if block.get("loads") or os.path.exists(loads):
+        cases += read_load_table(loads, kind, *_model(yaml_path))
     return cases
 
 

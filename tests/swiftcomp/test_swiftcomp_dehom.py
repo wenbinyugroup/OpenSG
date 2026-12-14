@@ -1,6 +1,7 @@
 """test_swiftcomp_dehom.py -- local strain and stress of OpenSG (msg_dehom) against SwiftComp's local analysis (.sc.sg).
 
-case:   one folder of tests/swiftcomp (SwiftComp round 3): <case>_loads.txt and lcNN/<deck>.sc.sg, the SG yaml in
+case:   one folder of tests/swiftcomp (SwiftComp round 3): <case>_loads.txt, <case>_force_loads.txt and
+        lcNN/<deck>.sc.sg, the SG yaml in
         tests/solid (the same SG as the .sc.k of its homogenization test)
 """
 import struct

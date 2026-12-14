@@ -66,7 +66,7 @@ def test_second_run_reads_npz(tmp_path, monkeypatch, case):
         M.save_homo(path, r)
         out = dict(homo=r, dehom=msg_dehom(path, homo=r))
     else:
-        out = M.run(path)
+        out = dict(homo=M.run(path)["homo"], dehom=M.run(path, mode="D")["dehom"])
     base = os.path.splitext(path)[0]
     assert os.path.exists(base + ".npz") and os.path.exists(base + "_layups.npz") == case.startswith("shell")
     assert _same(M.load_homo(path), out["homo"])
@@ -79,9 +79,9 @@ def test_loads_edit_keeps_npz(tmp_path, monkeypatch, case):
     """In: tmp_path, monkeypatch, case.  Out: None, new loads (yaml dehom block or load file) and a new comment line
     keep the npz valid, the fields equal a dehomogenization from the msg_homo result in memory."""
     path = _copy(tmp_path, case)
-    out = M.run(path)
+    out = dict(homo=M.run(path)["homo"], dehom=M.run(path, mode="D")["dehom"])
     if case.startswith("shell"):
-        _edit(path[:-5] + "_loads.txt", "F1 force 10000 0 0 0 0 0", "F1 force 20000 0 300 0 0 7")
+        _edit(path[:-5] + "_loads.txt", "10000     0     0     0     0     0", "20000 0 300 0 0 7")
     else:
         _edit(path, "values: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]", "values: [-3.0, 2.5, 3.0, 40.0, 5.0, 0.6]")
     _edit(path, "n_model: 1\n", "# a comment line\nn_model: 1\n\n")
@@ -134,8 +134,9 @@ def test_vtu_and_header(tmp_path):
     path = _copy(tmp_path, "shell_tube_line3_r1")
     _edit(path, "dehom:\n", "dehom:\n  vtu: true\n")
     M.run(path)
+    M.run(path, mode="D")
     base = os.path.splitext(path)[0]
-    for c in ("F1", "F2", "F3", "M1", "M2", "M3"):
+    for c in ("1", "2", "3", "4", "5", "6"):
         assert os.path.exists("%s_%s.vtu" % (base, c)) and os.path.exists("%s_%s_gauss.vtu" % (base, c))
     head = open(base + ".out").read().splitlines()[1:3]
     assert head[0].startswith(" Date:") and head[1] == " Solver: direct"

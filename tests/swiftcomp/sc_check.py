@@ -1,6 +1,7 @@
 """sc_check.py -- the SwiftComp comparison of OpenSG's local fields and the test markers of the SwiftComp and CI sets.
 
-case:      one folder of tests/swiftcomp: <case>_loads.txt and lcNN/<deck>.sc.sg (SwiftComp local analysis, round 3)
+case:      one folder of tests/swiftcomp: <case>_loads.txt (strain rows lc01, lc02, ...), <case>_force_loads.txt (force
+           rows, the lcNN after them) and lcNN/<deck>.sc.sg (SwiftComp local analysis, round 3)
 yaml:      the SG yaml of the case in tests/solid (the same SG SwiftComp ran, the .sc.k of its homogenization test)
 rows:      SwiftComp .sc.sg rows compared, None for all of them
 c:         one case dict of a tests/solid or tests/shell manifest
@@ -111,11 +112,13 @@ def compare_case(case, rows=None):
     points (quad9 9 vs 16, tet10 4 vs 24): OpenSG's field of each element is fitted exactly and evaluated at
     SwiftComp's points (work/DC/README.md). Error = max |OpenSG - SwiftComp| / max |SwiftComp| over the file, strain
     and stress separately."""
-    from opensg.sg_dehom import msg_dehom, read_load_table
+    from opensg.sg_dehom import _model, msg_dehom, read_load_table
     from opensg.sg_homo import msg_homo
     folder = os.path.join(HERE, case)
     yaml_path = solid_yaml(case)
-    cases = read_load_table(os.path.join(folder, case + "_loads.txt"))
+    cases = [c for kind, name in (("strain", "_loads.txt"), ("force", "_force_loads.txt"))
+             for c in read_load_table(os.path.join(folder, case + name), kind, *_model(yaml_path))]
+    cases = [dict(c, case="lc%02d" % (i + 1)) for i, c in enumerate(cases)]
     homo = msg_homo(yaml_path)
     res = dict(zip([c["case"] for c in cases], msg_dehom(yaml_path, homo=homo, cases=cases)))
     out = {}

@@ -51,10 +51,12 @@ BLOCKS = {
                 "`elements` but no `cells` and no `orientation` is a 1-D layup SG (`sg_utilities._read_plate_1d`): "
                 "one 5-node line element per ply, each section `elementSet`, `material`, `angle`, `thickness`."),
     "sg": ("sg block of a 1-D layup SG", ""),
-    "dehom": ("dehom block", "Read by `sg_dehom.read_dehom`. Without `table`, a file `<base>_loads.txt` next to the "
-              "yaml is read when it exists (`sg_dehom.LOAD_FILE`)."),
-    "case": ("One load case (dehom and failure)", "`values` holds one number per macro strain of the model: "
-             "4 Euler-Bernoulli, 6 Timoshenko, 6 classical plate, 8 Reissner-Mindlin, 6 solid."),
+    "dehom": ("dehom block", "Read by `sg_dehom.read_dehom`, for example "
+              "`dehom: {kind: strain, loads: plate_loads.txt, vtu: true}`. Without `loads`, a file "
+              "`<base>_loads.txt` next to the yaml is read when it exists (`sg_dehom.LOAD_FILE`). The cases written "
+              "in the yaml come first, then the rows of the load file (see Load file below)."),
+    "case": ("One load case (dehom and failure)", "`values` holds one number per macro strain of the model, in the "
+             "order of the Load file table below: 4 Euler-Bernoulli beam, 6 the other models."),
     "failure": ("failure block", "Read by `sg_failure.msg_failure`. Without `cases` and `table` the dehom cases "
                 "are used. The criteria: " + ", ".join("`%s`" % c for c in CRITERIA_NAMES) + " (the first five "
                 "for isotropic materials)."),
@@ -75,27 +77,36 @@ TAIL = """
 
 ## Load file
 
-`sg_dehom.read_load_table` reads plain text: text after `#` is a comment, blank lines are skipped, the first other
-line is the header, then one line per load case. Columns are separated by blanks.
+The load file holds numbers only, read by `sg_dehom.read_load_table`: one row per load case, columns separated by
+blanks, text after `#` and blank lines skipped. The `kind` of the dehom block is the kind of every row. The load
+cases are numbered by row, 1, 2, ... A classical plate under two strain cases:
 
 ```text
-# case kind and the values of the model, then the optional columns
-case  kind    F1      M1    M2    M3
-1     force   1000.0  10.0  20.0  30.0
-2     strain  1e-4    0     0     0
+1.0e-3  0       0  0       0  0
+0       2.0e-4  0  1.0e-2  0  0
 ```
 
-| column | meaning |
-|---|---|
-| `case` | load case id, first column |
-| `kind` | `strain` or `force`, second column |
-| any other name | the values, in the order of the model strains |
-| `d1_1` to `d1_6`, `d2_1` to `d2_6` | x1 and x2 derivatives of the refined plate strains |
-| `dT` | uniform temperature change from the reference temperature |
-| `g1 g2 g3` | macro temperature gradient dT/dy1 dT/dy2 dT/dy3 (all three) |
+Each row holds the values of the model, then the optional columns that apply, in this order: d1 then d2, dT,
+g1 g2 g3. The number of columns tells which optional columns are given. A row of three numbers is a macro
+temperature gradient alone (an SG with the conductivity alone).
 
-Numbers are parsed by Python `float()`, which rounds every decimal string correctly: a value written with 17
-significant digits reads back bit for bit.
+| model | kind strain | kind force |
+|---|---|---|
+| beam, refined 0 | e11 k1 k2 k3 | F1 M1 M2 M3 |
+| beam, refined 1 | e11 2e12 2e13 k1 k2 k3 | F1 F2 F3 M1 M2 M3 |
+| plate, refined 0 | e11 e22 2e12 k11 k22 2k12 | N11 N22 N12 M11 M22 M12 |
+| plate, refined 1 | e11 e22 2e12 k11 k22 2k12 | N11 N22 N12 M11 M22 M12 |
+| solid | e11 e22 e33 2e23 2e13 2e12 | s11 s22 s33 s23 s13 s12 |
+
+| optional columns | model | meaning |
+|---|---|---|
+| d1 (6), then d2 (6) | plate, refined 1 | x1 and x2 derivatives of the six plate strains, in the order of the strains |
+| dT (1) | `msg: solid` with `cte` | uniform temperature change from the reference temperature |
+| g1 g2 g3 (3) | `msg: solid` with `conductivity` | macro temperature gradient dT/dy1 dT/dy2 dT/dy3 |
+
+The beam and plate strains are the macro strains of the reference line or surface, the forces the stress resultants
+per unit length or width, the solid values the average strain or stress. Numbers are parsed by Python `float()`,
+which rounds every decimal string correctly: a value written with 17 significant digits reads back bit for bit.
 
 ## Environment variables
 

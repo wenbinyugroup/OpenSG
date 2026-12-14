@@ -1,7 +1,4 @@
-# thermal_cond_two_phase_tet10: load cases of the thermal dehomogenization test
-# dT: uniform temperature change, g1 g2 g3: macro temperature gradient
-case  kind  g1 g2 g3
-g1  strain  1 0 0
-g2  strain  0 1 0
-g3  strain  0 0 1
-mixed  strain  0.3 -0.7 2
+  1     0  0
+  0     1  0
+  0     0  1
+0.3  -0.7  2

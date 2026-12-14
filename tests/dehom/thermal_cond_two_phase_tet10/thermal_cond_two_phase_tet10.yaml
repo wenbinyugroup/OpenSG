@@ -183,4 +183,5 @@ materials:
   2: {density: 1.000000000000000e+03, conductivity: 1.000000000000000e+00}
 # thermal dehomogenization test (Q2 two-phase 3-D SG, tet10), source tests/solid/yaml/get_conductivity_from_solid/cond_two_phase_tet10/Q2_two_phase_tet10_3d.yaml
 dehom:
-  table: thermal_cond_two_phase_tet10_loads.txt
+  kind: strain
+  loads: thermal_cond_two_phase_tet10_loads.txt

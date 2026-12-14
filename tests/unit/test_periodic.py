@@ -59,7 +59,7 @@ def test_map_equals_old(tag, yml):
 
 
 @pytest.mark.parametrize("m, move, periodic", [(4, 0.3, True), (8, 0.05, True), (13, 0.05, False)])
-def test_share_of_displaced_nodes(capsys, tmp_path, m, move, periodic):
+def test_share_of_displaced_nodes(recwarn, tmp_path, m, move, periodic):
     """1 %, 2 % and 3 % of the 441 nodes of the x = 1 face moved in the face (0.3 h: one-to-one matching,
     0.05 h: pairing window)."""
     pts, hexes, nid = _box()
@@ -67,7 +67,7 @@ def test_share_of_displaced_nodes(capsys, tmp_path, m, move, periodic):
     p = pts.copy()
     p[moved, 1] += move * SPACING
     rep = SC.detect_periodicity(p, hexes, (0, 1, 2), ech="box.ech")
-    out = capsys.readouterr().out
+    out = "\n".join(str(w.message) for w in recwarn)
     r = rep[0]
     assert [rep[a]["decision"] for a in (1, 2)] == ["periodic", "periodic"]
     if periodic:
@@ -86,7 +86,7 @@ def test_share_of_displaced_nodes(capsys, tmp_path, m, move, periodic):
         assert "WARNING" not in out and "nearly periodic" not in out
 
 
-def test_whole_face_twist_is_aperiodic(capsys, tmp_path):
+def test_whole_face_twist_is_aperiodic(recwarn, tmp_path):
     """Every node of the x = 1 face off its partner (more than 2 %): aperiodic, no warning, no node rows."""
     pts, hexes, nid = _box()
     hi = nid[N].ravel()
@@ -98,7 +98,7 @@ def test_whole_face_twist_is_aperiodic(capsys, tmp_path):
     r = rep[0]
     assert r["decision"] == "aperiodic" and not r["nearly"] and not r["unmatched"]
     assert r["reason"].startswith("440 of 441 face nodes are off")
-    assert "nearly periodic" not in capsys.readouterr().out
+    assert "nearly periodic" not in "\n".join(str(w.message) for w in recwarn)
     assert "unmatched nodes" not in open(write_ech(str(tmp_path / "twist.ech"), rep)).read()
 
 
@@ -127,7 +127,7 @@ def test_nodes_slightly_off_the_face_plane(sign):
 
 
 @pytest.mark.parametrize("sign", [-1.0, 1.0])
-def test_nodes_far_off_the_face_plane_named(tmp_path, capsys, sign):
+def test_nodes_far_off_the_face_plane_named(tmp_path, recwarn, sign):
     pts, hexes, nid = _box()
     moved = _spread(nid, 4)
     p = pts.copy()
@@ -135,7 +135,7 @@ def test_nodes_far_off_the_face_plane_named(tmp_path, capsys, sign):
     r = SC.detect_periodicity(p, hexes, (0, 1, 2))[0]
     assert r["decision"] == "aperiodic" and (r["n_lo"], r["n_hi"]) == (441, 437) and r["nearly"]
     assert sorted(u["node"] for u in r["unmatched"]) == sorted(moved)
-    assert "nearly periodic" in capsys.readouterr().out
+    assert "nearly periodic" in "\n".join(str(w.message) for w in recwarn)
     ech = open(write_ech(str(tmp_path / "off.ech"), {0: r})).read()
     assert all(("%10d" % (m + 1)) in ech for m in moved)
 
@@ -185,14 +185,14 @@ def test_leftovers_without_a_partner(monkeypatch):
     assert sorted(u["node"] for u in r["unmatched"]) == sorted([a, b])
 
 
-def test_unit_invariance_and_mesh_axes(capsys):
+def test_unit_invariance_and_mesh_axes(recwarn):
     """The same decision in mm and m, and the direction named by the yaml mesh axis."""
     pts, hexes, nid = _box()
     moved = _spread(nid, 4)
     p = pts.copy()
     p[moved, 1] += 0.3 * SPACING
     reps = [SC.detect_periodicity(s * p, hexes, (0,), mesh_axes=(2, 0, 1)) for s in (1.0, 1000.0)]
-    out = capsys.readouterr().out
+    out = "\n".join(str(w.message) for w in recwarn)
     assert [a["node"] for a in reps[0][0]["adjusted"]] == [a["node"] for a in reps[1][0]["adjusted"]]
     assert reps[0][0]["max_move_h"] == pytest.approx(reps[1][0]["max_move_h"], rel=1e-12)
     assert out.count("periodic along x3: 4 of 441 face nodes adjusted") == 2

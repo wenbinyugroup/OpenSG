@@ -155,4 +155,4 @@ materials:
     G: [76923076923.07692, 76923076923.07692, 76923076923.07692]
     nu: [0.3, 0.3, 0.3]
 dehom:
-  # no table named: the load cases are read from shell_tube_line3_r1_loads.txt next to this yaml
+  kind: force   # the load cases are the rows of shell_tube_line3_r1_loads.txt next to this yaml

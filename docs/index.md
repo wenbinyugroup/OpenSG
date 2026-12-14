@@ -21,8 +21,6 @@ elements) and the macro model (`n_model`, `refined`):
 | 2 plate | Classical plate 6x6 `[N11 N22 N12 M11 M22 M12]` | Reissner-Mindlin 8x8 `[... Q1 Q2]` | 1-D layup, 2-D or 3-D solid SG |
 | 3 solid | Cauchy continuum 6x6 `[11 22 33 23 13 12]` | (not used) | 1-D, 2-D or 3-D solid SG, line-element or surface-element shell SG |
 
-The model names and strain orders are the ones the command prints (`_LAWS` in `sg_main.py`). The SG meshes per row
-are the routes of `homo_solid` and `homo_shell` in `sg_homo.py`.
 
 ::::{grid} 2
 :gutter: 3
@@ -31,80 +29,45 @@ are the routes of `homo_solid` and `homo_shell` in `sg_homo.py`.
 :link: installation
 :link-type: doc
 
-The package, the conda environment, CPU and GPU, the dependency list.
+pip install opensg, the conda environment, CPU and GPU.
 :::
 
 :::{grid-item-card} Getting started
 :link: getting_started
 :link-type: doc
 
-Run the first SG and read the files the run writes.
+Run the first SG from a terminal or from Python, read the files.
 :::
 
-:::{grid-item-card} Input and output reference
-:link: reference/input
+:::{grid-item-card} Tutorials
+:link: tutorials/index
 :link-type: doc
 
-Every yaml key, the load file of dehomogenization, every output file.
+Beam, plate and solid SGs from the test cases, with SwiftComp.
 :::
 
 :::{grid-item-card} Theory
 :link: theory/index
 :link-type: doc
 
-Models, constraints, periodic and aperiodic SGs, shell walls, units, solvers.
+Models, constraints, periodic and aperiodic SGs, shell walls, solvers.
 :::
 
-:::{grid-item-card} Verification
-:link: verification
+:::{grid-item-card} Reference
+:link: reference/index
 :link-type: doc
 
-The tutorials made from the test cases and the comparison with SwiftComp.
-:::
-
-:::{grid-item-card} API and developer guide
-:link: api
-:link-type: doc
-
-Every public function, the code map, the test tiers and the release steps.
+Every yaml key, every output file and the Python functions.
 :::
 ::::
 
 ```{toctree}
 :hidden:
 :maxdepth: 2
-:caption: Introduction
 
 installation
 getting_started
-```
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-:caption: Tutorials
-:glob:
-
-tutorials/inde[x]
-```
-
-```{toctree}
-:hidden:
-:maxdepth: 2
-:caption: Usage
-
-reference/input
-reference/output
+tutorials/index
 theory/index
-api
-```
-
-```{toctree}
-:hidden:
-:maxdepth: 1
-:caption: Backmatter
-
-verification
-developer
-references
+reference/index
 ```

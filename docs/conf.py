@@ -57,11 +57,17 @@ if not os.path.exists(os.path.join(HERE, "tutorials", "index.md")):
 
 # ---- HTML (the OpenSG JAX documentation theme)
 html_theme = "pydata_sphinx_theme"
-html_title = "OpenSG %s" % release
+html_title = "OpenSG"
+html_favicon = "_static/rotor-mark-auto.svg"
+html_copy_source = False
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
 html_show_sourcelink = False
 html_theme_options = {
+    "header_links_before_dropdown": 6,
+    "external_links": [
+        {"name": "CompositesAI", "url": "https://wenbinyugroup.github.io/OpenSG/compositesai/index.html"},
+    ],
     "icon_links": [
         {
             "name": "GitHub",
@@ -69,14 +75,24 @@ html_theme_options = {
             "icon": "fa-brands fa-github",
         },
     ],
-    "navbar_align": "left",
+    # the rotor mark of the OpenSG website (OpenSG-AI website/_static), one file per colour scheme
+    "logo": {
+        "text": "OpenSG",
+        "image_light": "_static/rotor-mark-light.svg",
+        "image_dark": "_static/rotor-mark-dark.svg",
+    },
     "show_toc_level": 2,
+    "navbar_align": "left",
+    "navbar_center": ["navbar-nav"],
+    "navbar_persistent": [],
+    "navbar_end": ["navbar-icon-links"],
     "navigation_with_keys": False,
     "secondary_sidebar_items": ["page-toc"],
     "footer_start": ["copyright"],
     "footer_end": [],
 }
 html_context = {
+    "default_mode": "auto",
     "github_user": "wenbinyugroup",
     "github_repo": "OpenSG",
     "github_version": "main",

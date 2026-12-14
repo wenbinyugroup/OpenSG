@@ -15,7 +15,7 @@ import numpy as np
 import yaml
 
 from opensg.sg_constitutive import ply_rotation as _ply_rotation, voigt_rotation as _voigt_rotation
-from opensg.sg_dehom import msg_dehom, read_dehom, read_load_table
+from opensg.sg_dehom import _model, msg_dehom, read_dehom, read_load_table
 from opensg.sg_errors import InputError
 from opensg.sg_homo import msg_homo
 from opensg.sg_utilities import elem_rotation_from_yaml, read_sg
@@ -357,7 +357,7 @@ def _criteria(block, mats):
 
 
 def _cases(yaml_path, block):
-    """Load cases of the failure block (cases, table), else those of the dehom block.
+    """Load cases of the failure block (kind, cases, loads), else those of the dehom block.
 
     Parameters
     ----------
@@ -371,10 +371,15 @@ def _cases(yaml_path, block):
     list of dict
         Load cases.
     """
-    cases = [dict(case=str(c["case"]), kind=str(c["kind"]), values=np.array([float(x) for x in c["values"]]))
-             for c in block.get("cases") or []]
-    if block.get("table"):
-        cases += read_load_table(os.path.join(os.path.dirname(os.path.abspath(yaml_path)), str(block["table"])))
+    kind = block.get("kind")
+    cases = [dict(case=str(c.get("case", i + 1)), kind=str(c.get("kind", kind)),
+                  values=np.array([float(x) for x in c["values"]]))
+             for i, c in enumerate(block.get("cases") or [])]
+    if block.get("loads"):
+        if kind is None:
+            raise InputError("the failure block names a load file: give its kind (kind: strain or kind: force)")
+        cases += read_load_table(os.path.join(os.path.dirname(os.path.abspath(yaml_path)), str(block["loads"])),
+                                 kind, *_model(yaml_path))
     return cases or read_dehom(yaml_path)
 
 

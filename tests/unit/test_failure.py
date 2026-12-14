@@ -154,3 +154,24 @@ def test_frames_match_the_law_input(angle):
     R_flat = np.linalg.qr(np.random.default_rng(int(angle) + 50).normal(size=(3, 3)))[0].ravel()
     K = _voigt_rotation(R_flat.reshape(3, 3).T)
     assert np.abs(K @ C_m @ K.T - np.asarray(rotate_C_with_matrix(C_m, R_flat))).max() <= 1e-14 * np.abs(C_m).max()
+
+
+def test_failure_load_file(tmp_path):
+    """In: tmp_path.  Out: None, a failure block with kind and a numbers-only load file gives one case per row, the
+    inline cases first with the block kind and their position as id, and a load file without kind is refused."""
+    import os as _os
+    import pytest as _pytest
+    from opensg import sg_failure as F
+    from opensg.sg_errors import InputError as _InputError
+    src = _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "dehom", "beam_isorect_quad9_r1",
+                        "beam_isorect_quad9_r1.yaml")
+    p = tmp_path / "sg.yaml"
+    p.write_text(open(src).read())
+    (tmp_path / "f.txt").write_text("1.0 2.0 3.0 4.0 5.0 6.0\n-1.0 0.0 0.0 0.0 0.0 7.0\n")
+    block = {"kind": "force", "loads": "f.txt", "cases": [{"values": [9.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]}
+    cases = F._cases(str(p), block)
+    assert [c["case"] for c in cases] == ["1", "1", "2"] and {c["kind"] for c in cases} == {"force"}
+    assert list(cases[2]["values"]) == [-1.0, 0.0, 0.0, 0.0, 0.0, 7.0]
+    with _pytest.raises(_InputError):
+        F._cases(str(p), {"loads": "f.txt"})
+

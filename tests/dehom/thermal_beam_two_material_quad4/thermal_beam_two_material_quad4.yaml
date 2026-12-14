@@ -51,4 +51,8 @@ materials:
   2: {type: 0, E: 3.500000000000000e+09, nu: 3.500000000000000e-01, density: 1.200000000000000e+03, cte: 6.000000000000000e-05}
 # thermal dehomogenization test (B1 two-material beam section, Euler-Bernoulli), source tests/solid/yaml/get_thermal_props_from_solid/thermal_beam_two_material_eb/B1_two_material_EB.yaml
 dehom:
-  table: thermal_beam_two_material_quad4_loads.txt
+  kind: force
+  loads: thermal_beam_two_material_quad4_loads.txt
+  cases:
+  - {case: clamped, kind: strain, values: [0, 0, 0, 0], dT: 100}
+  - {case: mixed, kind: strain, values: [1e-3, 2e-3, -1e-3, 5e-4], dT: 50}

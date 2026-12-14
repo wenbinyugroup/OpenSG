@@ -19,4 +19,5 @@ materials:
   2: {density: 1.200000000000000e+03, conductivity: 1.000000000000000e+00}
 # thermal dehomogenization test (L0 two layers, k 10 and 1, 1-D SG), source tests/solid/yaml/get_conductivity_from_solid/cond_two_layer_line2/L0_two_layer_1d.yaml
 dehom:
-  table: thermal_cond_two_layer_line2_loads.txt
+  kind: strain
+  loads: thermal_cond_two_layer_line2_loads.txt

@@ -1,6 +1,6 @@
 """sg_main.py -- the opensg command and run(yaml).
 
-argv:           arguments [case.yaml], [folder] or [--profile, case.yaml], None reads sys.argv (list of str)
+argv:           arguments [case.yaml], [case.yaml, D], [folder] or [--profile, case.yaml], None reads sys.argv (list of str)
 path:           SG yaml (str)
 prof:           time the homogenization as opensg --profile does (bool)
 homo:           msg_homo result of the yaml (Result)
@@ -14,9 +14,13 @@ import os
 import time
 import zipfile
 
+import warnings
+
+
 import numpy as np
 import jax
 
+from opensg.sg_errors import InputError
 from opensg.sg_utilities import check_header, layup_sgs, msg_batch, profile, read_sg, stage, stage_table, stage_timing
 
 PROFILE_ROWS = 25               # functions listed by "opensg --profile"
@@ -29,14 +33,15 @@ _LAWS = {(1, 0): ("Euler-Bernoulli Beam", "[eps11 kappa1 kappa2 kappa3]"),
          (2, 1): ("Reissner-Mindlin", "[N11 N22 N12 M11 M22 M12 Q1 Q2]"),
          (3, 0): ("Cauchy Continuum", "[11 22 33 23 13 12]")}
 _USAGE = """opensg <case.yaml>             homogenization of the SG: <base>.out, <base>.ech and <base>.npz (the saved
-                               homogenization, with <base>_layups.npz for a shell SG), with a dehom block the
-                               local fields <base>_dehom.txt (and the ParaView files <base>_<case>.vtu and
-                               <base>_<case>_gauss.vtu with vtu: true in the block), with a nonlinear block the
-                               nonlinear classical beam <base>_nonlinear.txt
-opensg <folder>                every SG yaml of the folder, <folder>/batch_summary.txt
-opensg --profile <case.yaml>   the same, timed by profile (first call, 3 steady calls, peak memory), the time of
-                               each pipeline stage, then one more call under cProfile: the time of each OpenSG
-                               function"""
+                               homogenization, with <base>_layups.npz for a shell SG), with a nonlinear block
+                               the nonlinear classical beam <base>_nonlinear.txt
+opensg <case.yaml> D           dehomogenization under the load cases of the dehom block: <base>_dehom.txt
+                               (and <base>_<case>.vtu, <base>_<case>_gauss.vtu with vtu: true). It reads the
+                               saved homogenization while the SG is unchanged, else homogenizes first
+opensg <folder>                homogenization of every SG yaml of the folder, <folder>/batch_summary.txt
+opensg --profile <case.yaml>   homogenization timed by profile (first call, 3 steady calls, peak memory), the
+                               time of each pipeline stage, then one more call under cProfile: the time of each
+                               OpenSG function"""
 
 
 def _yaml_keys(path, keys):
@@ -131,7 +136,7 @@ def main(argv=None):
     Parameters
     ----------
     argv : list of str or None
-        [case.yaml], [folder] or [--profile, case.yaml], None reads sys.argv.
+        [case.yaml], [case.yaml, D], [folder] or [--profile, case.yaml], None reads sys.argv.
 
     Returns
     -------
@@ -147,7 +152,10 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     prof = "--profile" in argv
     rest = [a for a in argv if a != "--profile"]
-    if len(rest) != 1 or rest[0] in ("-h", "--help"):
+    mode = "H"
+    if len(rest) == 2 and rest[1].upper() in ("H", "D"):
+        mode = rest.pop().upper()
+    if len(rest) != 1 or rest[0] in ("-h", "--help") or (prof and mode == "D"):
         print(_USAGE)
         return 0 if rest[:1] in (["-h"], ["--help"]) else 2
     path = rest[0]
@@ -156,14 +164,14 @@ def main(argv=None):
         alt = os.path.splitext(path)[0] + ".yaml"
         raise SystemExit("no such file: %s%s" % (path, "\ndid you mean %s ?" % alt if os.path.exists(alt) else ""))
     try:
-        run(path, prof)
+        run(path, prof, mode)
     except ValueError as e:
         raise SystemExit("refused: %s" % e)
     return 0
 
 
-def run(path, prof=False):
-    """Run every step the yaml asks for, print the results and write the files.
+def run(path, prof=False, mode="H"):
+    """Run one step of the opensg command, print it and write its files.
 
     Parameters
     ----------
@@ -171,24 +179,52 @@ def run(path, prof=False):
         SG yaml.
     prof : bool
         Time the homogenization as opensg --profile does.
+    mode : str
+        "H" homogenization (with the nonlinear block when the yaml has one), "D" dehomogenization under the
+        load cases of the dehom block, from the saved homogenization while the SG is unchanged.
 
     Returns
     -------
     dict
-        homo : dict, msg_homo result.
-        dehom : list of dict or None, msg_dehom result when the yaml has a dehom block.
-        nonlinear : dict or None, msg_nonlinear result when the yaml has a nonlinear block.
+        homo : dict or None, msg_homo result (mode "H").
+        dehom : list of dict or None, msg_dehom result (mode "D").
+        nonlinear : dict or None, msg_nonlinear result when the yaml has a nonlinear block (mode "H").
+
+    Raises
+    ------
+    InputError
+        mode is not "H" or "D", or mode "D" for a yaml without a dehom block.
     """
     from opensg.sg_homo import msg_homo
-    t_run = time.perf_counter()
+    mode = str(mode).upper()
     hdr = _yaml_keys(path, ("msg", "n_model", "refined", "solver", "dehom", "nonlinear", "cells", "mat_id",
                             "elements", "sections", "orientation"))
     check_header(hdr, path)
+    if mode not in ("H", "D"):
+        raise InputError("mode %r: use H (homogenization) or D (dehomogenization)" % mode)
+    if mode == "D" and "dehom" not in hdr:
+        raise InputError("%s has no dehom block: dehomogenization needs its load cases" % path)
     n_model = int(hdr.get("n_model", 0) or 0)
     refined = 0 if n_model == 3 else int(hdr.get("refined", 0) or 0)
     shell = str(hdr.get("msg") or ("shell" if {"elements", "sections", "orientation"} <= set(hdr)
                                    and not {"cells", "mat_id"} & set(hdr) else "solid")).lower() == "shell"
     base, name = os.path.splitext(path)[0], os.path.basename(path)
+    stem = os.path.basename(base)
+    print(BANNER)
+    print()
+    out = dict(homo=None, dehom=None, nonlinear=None)
+    if mode == "D":
+        from opensg.sg_dehom import msg_dehom, read_dehom
+        from opensg.sg_write import write_dehom, write_vtu
+        t1 = time.perf_counter()
+        cases = read_dehom(path)
+        out["dehom"] = msg_dehom(path, cases=cases)
+        write_dehom(base + "_dehom.txt", cases, out["dehom"], name)
+        if (_yaml_block(path, "dehom") or {}).get("vtu"):
+            write_vtu(base + ".vtu", read_sg(path), out["dehom"], cases)
+        print(" Dehomogenization computed")
+        print(" Time taken: %.2f sec" % (time.perf_counter() - t1))
+        return out
     t0 = time.perf_counter()
     if prof:
         homo, stats = profile(msg_homo, path)
@@ -199,46 +235,58 @@ def run(path, prof=False):
         dt = time.perf_counter() - t0
     stage_timing(prof)
     _write(homo, path, base, dt, n_model, refined, hdr, shell)
-    sg = layups = None
     with stage("writing"):
         save_homo(path, homo)
         if shell:
-            sg = read_sg(path)
-            layups = shell_layups(path, sg, write=True)
-    print("Homogenization saved in %s.npz%s (read again by dehomogenization while the SG is unchanged)"
-          % (base, " and the wall layups in %s_layups.npz" % base if shell else ""))
+            shell_layups(path, read_sg(path), write=True)
     if prof:
         steady = dict(stats["stages"])
         steady.update(stage_timing(False))
         stage_table(stats["stages_first"], steady)
-    out = dict(homo=homo, dehom=None, nonlinear=None)
-    if "dehom" in hdr:
-        from opensg.sg_dehom import msg_dehom, read_dehom
-        from opensg.sg_write import write_dehom, write_vtu
-        cases = read_dehom(path)
-        out["dehom"] = msg_dehom(path, homo=homo if layups is None else dict(homo, layups=layups), cases=cases)
-        write_dehom(base + "_dehom.txt", cases, out["dehom"], name)
-        print("Dehomogenization of %d load case%s stored in %s_dehom.txt"
-              % (len(cases), "" if len(cases) == 1 else "s", base))
-        if (_yaml_block(path, "dehom") or {}).get("vtu"):
-            files = write_vtu(base + ".vtu", read_sg(path) if sg is None else sg, out["dehom"], cases)
-            print("ParaView files of %d load case%s: %s ... %s"
-                  % (len(files), "" if len(files) == 1 else "s", files[0][0], files[-1][1]))
+    _step("Homogenization", dt, [stem + ".out"])
+    out["homo"] = homo
     if "nonlinear" in hdr:
         from opensg.sg_nonlinear import msg_nonlinear
         from opensg.sg_write import write_nonlinear
+        print()
+        t2 = time.perf_counter()
         nl = msg_nonlinear(path, homo=homo)
         out["nonlinear"] = nl
         write_nonlinear(base + "_nonlinear.txt", nl, name)
-        print("Nonlinear classical beam at the macro strain [eps11 k1 k2 k3] = %s: %s after %d Newton iterations"
-              % (nl["eps_bar"], "converged" if nl["converged"] else "NOT converged", len(nl["history"])))
-        print("Stress resultants  [F1 M1 M2 M3]:")
-        print(nl["F"])
-        print("Tangent Stiffness Matrix  [eps11 kappa1 kappa2 kappa3]:")
-        print(nl["C_T"])
-        print("Nonlinear result stored in %s_nonlinear.txt" % base)
-    print("Run time: %.2f sec" % (time.perf_counter() - t_run))
+        if not nl["converged"]:
+            warnings.warn("the nonlinear analysis did not converge in %d Newton iterations" % len(nl["history"]))
+        _step("Nonlinear analysis", time.perf_counter() - t2, [stem + "_nonlinear.txt"])
     return out
+
+
+BANNER = """ =====================================================================
+  OpenSG: multiscale modeling code of composite structures and materials,
+  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.
+  It computes the constitutive law of a beam, plate or solid model from a
+  Structure Genome (homogenization) and the local fields in it (dehomogenization).
+  Open source under the Apache License 2.0: free to use, modify and share.
+ ====================================================================="""
+
+
+def _step(name, seconds, files):
+    """Print that a step is computed, its time and the files it wrote.
+
+    Parameters
+    ----------
+    name : str
+        Step, such as "Homogenization".
+    seconds : float
+        Time of the step in s.
+    files : list of str
+        File names the step wrote, without the folder.
+
+    Returns
+    -------
+    None
+    """
+    print(" %s computed" % name)
+    print(" Time taken: %.2f sec" % seconds)
+    print(" Output: %s" % ", ".join(files))
 
 
 def _solver_used(solver, homo, shell, path):
@@ -274,7 +322,7 @@ def _solver_used(solver, homo, shell, path):
 
 
 def _write(homo, path, base, dt, n_model, refined, hdr, shell):
-    """Print the homogenization and write <base>.out and <base>.ech (stage "writing").
+    """Write <base>.out and <base>.ech (stage "writing").
 
     Parameters
     ----------
@@ -306,36 +354,15 @@ def _write(homo, path, base, dt, n_model, refined, hdr, shell):
     date = datetime.datetime.now().isoformat(timespec="seconds")
     solver = _solver_used(str(hdr.get("solver") or "auto"), homo, shell, path)
     if homo.get("const_law") is None:
-        print("Effective thermal conductivity  [y1 y2 y3]:")
-        print(homo["k_eff"])
         with stage("writing"):
             write_conductivity_out(base + ".out", homo["k_eff"], dt, model + ", conduction only", date, solver)
     else:
-        print("%s Stiffness Matrix  %s:" % (name, cols))
-        print(homo["const_law"])
         with stage("writing"):
             write_sc_K(base + ".out", homo["const_law"], dt, model, constants=n_model == 3, name=name,
                        cte=homo.get("cte_eff"), thermal=homo.get("thermal"), conductivity=homo.get("k_eff"),
                        mass=homo.get("mass"), date=date, solver=solver)
-    if homo.get("cte_eff") is not None:
-        print("Effective CTE  [alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12]:")
-        print(homo["cte_eff"])
-    if homo.get("const_law") is not None and homo.get("k_eff") is not None:
-        print("Effective thermal conductivity  [y1 y2 y3]:")
-        print(homo["k_eff"])
-    if homo.get("thermal") is not None:
-        thermal = homo["thermal"]
-        print("Thermal stress resultants per unit temperature  [%s]:" % " ".join(thermal["resultant_labels"]))
-        print(thermal["resultants"])
-        print("Thermal strains per unit temperature  [%s]:" % " ".join(thermal["strain_labels"]))
-        print(thermal["strains"])
     with stage("writing"):
         write_ech(base + ".ech", homo.get("periodicity") or {}, os.path.basename(path))
-    moved = sum(len(rep["adjusted"]) for rep in (homo.get("periodicity") or {}).values())
-    if moved:
-        print("%d points adjusted, see %s.ech" % (moved, base))
-    print("Homogenization stored in %s.out (solver %s)" % (base, solver))
-    print("Time taken: %.2f sec" % dt)
 
 
 # ---- the saved homogenization: <base>.npz and <base>_layups.npz

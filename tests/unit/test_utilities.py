@@ -136,6 +136,7 @@ def test_run_all_steps(tmp_path, capsys):
     p = tmp_path / "prism.yaml"
     p.write_text(open(src).read() + "nonlinear:\n  strain: [1.0e-3, 0.0, 2.0e-2, 0.0]\n  steps: 2\n")
     out = M.run(str(p))
+    out["dehom"] = M.run(str(p), mode="D")["dehom"]
     assert out["nonlinear"]["converged"] and len(out["dehom"]) == 1
     law = np.asarray(out["homo"]["const_law"])
     assert rel(_out_law(str(tmp_path / "prism.out"), 4), law) < 1e-7
@@ -148,7 +149,11 @@ def test_run_all_steps(tmp_path, capsys):
     i = lines.index("# tangent law C_T")
     C_T = np.array([[float(x) for x in ln.split()] for ln in lines[i + 1:i + 5]])
     assert np.array_equal(C_T, out["nonlinear"]["C_T"])
-    assert "Nonlinear result stored in" in capsys.readouterr().out
+    screen = capsys.readouterr().out
+    assert "OpenSG: multiscale modeling code" in screen and " Homogenization computed" in screen and " Dehomogenization computed" in screen
+    assert " Nonlinear analysis computed" in screen and screen.rstrip().splitlines()[-1].startswith(" Time taken:")
+    assert screen.count(" Output:") == 2 and M.main([str(p), "D"]) == 0
+    assert "stored in" not in screen and "saved in" not in screen
 
 
 def test_profile():

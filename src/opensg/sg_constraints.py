@@ -39,6 +39,8 @@ r:              wall end node minus shared node of each rigid link (j, 3)
 """
 from functools import partial
 
+import warnings
+
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
@@ -595,8 +597,8 @@ def detect_periodicity(points, cells, axes, ndof=3, aperiodic=0, mesh_axes=None,
         report[a] = rep
         for row in rep["adjusted"]:
             pts_vd[row["node"]] = row["new"]
-        if verbose:
-            print(direction_line(rep, ech))
+        if verbose and (rep["adjusted"] or rep.get("nearly")):
+            warnings.warn(direction_line(rep, ech).strip(), stacklevel=2)
     return report
 
 
