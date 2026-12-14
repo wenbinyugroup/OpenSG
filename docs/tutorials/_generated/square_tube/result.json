@@ -127,6 +127,7 @@
  ],
  "inputs": [
   "square_tube.yaml",
-  "square_tube_loads.txt"
+  "square_tube_loads.txt",
+  "square_tube.sc.k"
  ]
 }

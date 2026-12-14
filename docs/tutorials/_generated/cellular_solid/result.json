@@ -127,6 +127,7 @@
  ],
  "inputs": [
   "cellular_solid.yaml",
-  "cellular_solid_loads.txt"
+  "cellular_solid_loads.txt",
+  "deo2023_swiftcomp.txt"
  ]
 }

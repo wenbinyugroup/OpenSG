@@ -46,6 +46,7 @@
  ],
  "solvers": [],
  "inputs": [
-  "thermal_conductivity.yaml"
+  "thermal_conductivity.yaml",
+  "yarn_vf060_a20.sc.k"
  ]
 }

@@ -153,6 +153,7 @@
  },
  "inputs": [
   "ud_composite.yaml",
-  "ud_composite_loads.txt"
+  "ud_composite_loads.txt",
+  "solid_udcomp_frames_tri3.sc.k"
  ]
 }

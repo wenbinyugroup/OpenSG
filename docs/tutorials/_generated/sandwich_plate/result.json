@@ -171,6 +171,7 @@
  },
  "inputs": [
   "sandwich_plate.yaml",
-  "sandwich_plate_loads.txt"
+  "sandwich_plate_loads.txt",
+  "plate_rhc_tri3_r0.sc.k"
  ]
 }

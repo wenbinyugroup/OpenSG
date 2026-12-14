@@ -121,6 +121,7 @@
   }
  ],
  "inputs": [
-  "solvers.yaml"
+  "solvers.yaml",
+  "plate_rhc_tri3_r1.sc.k"
  ]
 }
