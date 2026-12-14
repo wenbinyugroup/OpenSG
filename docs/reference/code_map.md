@@ -8,7 +8,7 @@ The data path of one SG, one box per module with its main functions. Homogenizat
 
 ```{mermaid}
 %%{init: {"themeVariables": {"fontSize": "22px"}}}%%
-flowchart TB
+flowchart LR
   subgraph H["Homogenization: opensg case.yaml"]
     Y(["SG yaml"])
     R["<b>sg_utilities</b><br/><i>nodes, elements, materials, header</i><br/>read_sg"]
