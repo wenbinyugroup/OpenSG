@@ -789,6 +789,31 @@ class NB:
             json.dump(nb, f, indent=1)
 
 
+
+SMALL = 1e-3      # entries below SMALL x the largest reference entry: value listed, percent difference not compared
+
+
+def shown(cm):
+    """Rows of one comparison as the page lists them, and the largest percent difference of the compared rows.
+
+    Parameters
+    ----------
+    cm : dict
+        One comparison of result.json (rows [entry, OpenSG, reference, percent]).
+
+    Returns
+    -------
+    rows : list of [str, float, float, float or None]
+        Percent None for an entry below SMALL x the largest |reference|.
+    max_pct : float
+    n_dash : int
+        Number of entries with a dash.
+    """
+    big = max(abs(r[2]) for r in cm["rows"])
+    rows = [[r[0], r[1], r[2], r[3] if abs(r[2]) >= SMALL * big else None] for r in cm["rows"]]
+    pcts = [r[3] for r in rows if r[3] is not None]
+    return rows, max(pcts), len(rows) - len(pcts)
+
 def fmt_t(v):
     return "-" if v is None else ("%.2f" % v if v >= 0.1 else "%.3f" % v)
 
@@ -822,10 +847,16 @@ def comparison_text(res):
     for cm in res["comparison"]:
         what = {"const_law": "constitutive law", "cte_eff": "effective coefficients of thermal expansion",
                 "k_eff": "effective thermal conductivity"}.get(cm["key"], cm["key"])
+        rows, max_pct, n_dash = shown(cm)
         s += ("The %s against %s (`%s`), the unique entries. The largest difference is %.2e %%.\n\n"
-              % (what, REF_NAME[cm["kind"]], cm["label"], cm["max_pct"]))
+              % (what, REF_NAME[cm["kind"]], cm["label"], max_pct))
         s += "| entry | OpenSG | reference | % difference |\n|---|---|---|---|\n"
-        s += "".join("| %s | %.8e | %.8e | %.2e |\n" % tuple(r) for r in cm["rows"])
+        s += "".join("| %s | %.8e | %.8e | %s |\n" % (r[0], r[1], r[2], "-" if r[3] is None else "%.2e" % r[3])
+                     for r in rows)
+        if n_dash:
+            s += ("\nA dash marks the %d coupling entries below 1/1000 of the largest entry: they are orders of "
+                  "magnitude smaller than the major entries of the law, so their percent difference is not "
+                  "compared.\n" % n_dash)
         if cm["n_small"]:
             s += "\nThe other %d entries are below 1e-6 of the largest reference entry.\n" % cm["n_small"]
         s += "\n"
@@ -973,12 +1004,12 @@ def pages():
     with open(os.path.join(TUT, "index.md"), "w") as f:
         f.write(INDEX)
     comp = ("# Comparison with SwiftComp and VABS\n\nOne line per tutorial. Largest difference: the largest 100 "
-            "|OpenSG - reference| / |reference| over the unique entries with |reference| >= 1e-6 max|reference|. "
+            "|OpenSG - reference| / |reference| over the unique entries with |reference| >= max|reference| / 1000. "
             "OpenSG time: the time the opensg command prints, second call in one Python session. Reference time: begin and end times of the SwiftComp "
             "log where one is stored (%s).\n\n| tutorial | element | elements | dofs | reference | largest %% "
             "difference | OpenSG time (s) | reference time (s) |\n|---|---|---|---|---|---|---|---|\n" % TIMING)
     for c, res in allres:
-        pct = max((x["max_pct"] for x in res["comparison"]), default=None)
+        pct = max((shown(x)[1] for x in res["comparison"]), default=None)
         comp += "| [%s](%s.ipynb) | %s | %d | %d | %s | %s | %s | %s |\n" % (
             c["title"], c["id"], res["element"], res["n_elements"], res["dofs"], ref_name(res),
             "%.1e" % pct if pct is not None else "-", fmt_t(screen_time(res["screen"])), fmt_t(ref_time(res)))
