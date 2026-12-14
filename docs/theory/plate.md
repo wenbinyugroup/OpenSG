@@ -7,9 +7,9 @@ of {doc}`basics`.
 ## SG and macro strains
 
 The plate keeps the macro coordinates $x_1, x_2$ of its reference surface, with $x_3$ through the thickness. Its SG
-is a 1-D line through a laminate, a 2-D cell heterogeneous in $y_2$, or a 3-D cell heterogeneous in $y_1$ and $y_2$
-(Yu 2025, Sec. 1.11). $\omega$ is 1 for a 1-D SG, the length along $y_2$ for a 2-D SG and the area in $(y_1, y_2)$
-for a 3-D SG (Yu 2025, Sec. 7.3).
+is a 1D line through a laminate, a 2D cell heterogeneous in $y_2$, or a 3D cell heterogeneous in $y_1$ and $y_2$
+(Yu 2025, Sec. 1.11). $\omega$ is 1 for a 1D SG, the length along $y_2$ for a 2D SG and the area in $(y_1, y_2)$
+for a 3D SG (Yu 2025, Sec. 7.3).
 
 | model | macro strains | law |
 |---|---|---|
@@ -104,7 +104,7 @@ $$
 are driven to zero in the least-squares sense with equal weights. $S_\alpha$ are the in-plane translation parts of
 $\bar D_\alpha$. A non-positive $X$ is refused. The law is $\mathrm{blkdiag}(\bar C, G)$, $8\times8$.
 
-The least-squares construction is for a laminate, a 1-D SG. OpenSG also applies it to 2-D and 3-D SGs, a route not
+The least-squares construction is for a laminate, a 1D SG. OpenSG also applies it to 2D and 3D SGs, a route not
 yet validated for SGs heterogeneous in plane. Yu (2005) later refined this fit. An aperiodic plate SG runs the
 Kirchhoff-Love model only.
 
@@ -129,6 +129,6 @@ Implementation: `sg_constitutive.rm_v1bar`, `sg_dehom.dehom_solid`.
 - Yu, W., Hodges, D. H., and Volovoi, V. V. (2002). Asymptotic construction of Reissner-like composite plate theory
   with accurate strain recovery. *International Journal of Solids and Structures*, 39(20), 5185–5203.
   <https://doi.org/10.1016/S0020-7683(02)00410-9>
-- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3-D recovery from Reissner-like
+- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3D recovery from Reissner-like
   composite plate finite elements. *Computers & Structures*, 81(7), 439–454.
   <https://doi.org/10.1016/S0045-7949(03)00011-7>

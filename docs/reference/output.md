@@ -72,7 +72,7 @@ direction pair the SG is checked along:
 | unmatched | nodes that could not be tied |
 
 Then one table per direction of the adjusted nodes (node, old and new coordinates, partner, gap, move/h) and of
-the unmatched nodes, with 1-based node numbers and the coordinates in the axes of the yaml mesh. A 2-D beam
+the unmatched nodes, with 1-based node numbers and the coordinates in the axes of the yaml mesh. A 2D beam
 cross-section has no macro direction in its plane, so its table is empty (the example).
 
 ## `<base>_dehom.txt`, the local fields

@@ -1,4 +1,4 @@
-# 3-D SG sample: an aluminum lattice of four-node tetrahedra (MPa)
+# 3D SG sample: an aluminum lattice of four-node tetrahedra (MPa)
 msg: solid
 n_model: 3
 refined: 0

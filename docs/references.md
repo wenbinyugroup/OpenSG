@@ -80,7 +80,7 @@ The works cited on the {doc}`theory/index` pages.
   <https://doi.org/10.1016/S0020-7683(02)00410-9>
 
 (ref-yu2003)=
-- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3-D recovery from Reissner-like
+- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3D recovery from Reissner-like
   composite plate finite elements. *Computers & Structures*, 81(7), 439–454.
   <https://doi.org/10.1016/S0045-7949(03)00011-7>
 

@@ -11,8 +11,8 @@ model of Deo and Yu (2020) and its Reissner-Mindlin form (Bagla et al. 2025a).
 
 | SG | elements | macroscopic model |
 |---|---|---|
-| cross-section contour | lines of 3 to 5 nodes | beam ($4\times4$, $6\times6$), 3-D solid |
-| segment or cell surface | triangles of 3 and 6 nodes, quadrilaterals of 4, 8 and 9 nodes | beam (periodic or aperiodic segment), 3-D solid |
+| cross-section contour | lines of 3 to 5 nodes | beam ($4\times4$, $6\times6$), 3D solid |
+| segment or cell surface | triangles of 3 and 6 nodes, quadrilaterals of 4, 8 and 9 nodes | beam (periodic or aperiodic segment), 3D solid |
 
 A line element is treated as a strip of the wall along $x_1$. The wall elements are those of {doc}`mitc`.
 
@@ -29,7 +29,7 @@ $$
 
 ## Wall law and reference surface
 
-The layup of each wall is a 1-D SG through its thickness. Its Reissner-Mindlin homogenization ({doc}`plate`) gives the
+The layup of each wall is a 1D SG through its thickness. Its Reissner-Mindlin homogenization ({doc}`plate`) gives the
 $8\times8$ wall law $\mathrm{blkdiag}(\bar C, G)$: the $A$, $B$ and $D$ blocks and the shear block $G$ of Yu et al.
 (2003).
 
@@ -64,7 +64,7 @@ rotation terms without a derivative dropped (beam model only).
 
 Implementation: `sg_gamma._shell_op_rows` (operator "1").
 
-$\Gamma_\varepsilon$ projects the macro strains on the wall. For the 3-D solid, with $\bar\varepsilon$ written as the
+$\Gamma_\varepsilon$ projects the macro strains on the wall. For the 3D solid, with $\bar\varepsilon$ written as the
 symmetric strain tensor, the macro displacement carries no rotation of the wall normal:
 
 $$
@@ -139,7 +139,7 @@ Implementation: `sg_homo.homo_shell`, `sg_mesh.segment_end_strips`, `sg_constrai
 
 ## Dehomogenization
 
-Two steps (Yu et al. 2003). The macro strains give the wall strains and resultants at every wall point. The 1-D SG of
+Two steps (Yu et al. 2003). The macro strains give the wall strains and resultants at every wall point. The 1D SG of
 each wall then gives the strain and stress through its thickness.
 
 Implementation: `sg_dehom.dehom_shell`.
@@ -152,6 +152,6 @@ Implementation: `sg_dehom.dehom_shell`.
   genome. *Thin-Walled Structures*, 152, 106663. <https://doi.org/10.1016/j.tws.2020.106663>
 - Yu, W., and Hodges, D. H. (2004). A geometrically nonlinear shear deformation theory for composite shells.
   *Journal of Applied Mechanics*, 71(1), 1–9. <https://doi.org/10.1115/1.1640367>
-- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3-D recovery from Reissner-like
+- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3D recovery from Reissner-like
   composite plate finite elements. *Computers & Structures*, 81(7), 439–454.
   <https://doi.org/10.1016/S0045-7949(03)00011-7>

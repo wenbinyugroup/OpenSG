@@ -184,7 +184,7 @@ def main(repo, src, run):
 The cross section of the BAR-URC wind turbine blade at station 11 (x3 = 37.931 m from the root, the left end of the
 tapered segment tutorials). The walls are modeled as shells: each wall is a line of shell elements (MITC line
 elements) on the outer mold line (OML), and each line element carries the layup of its wall. The SG is homogenized
-to the Timoshenko beam model (6x6 stiffness). The reference is the same section meshed with 2-D solid elements, one
+to the Timoshenko beam model (6x6 stiffness). The reference is the same section meshed with 2D solid elements, one
 element through each ply, run with OpenSG and with
 [OpenSG FEniCSx](https://github.com/wenbinyugroup/OpenSG-FEniCSx). For a cross section OpenSG gives the VABS result
 (see the airfoil section tutorial). The shell input comes from OpenSG FEniCSx

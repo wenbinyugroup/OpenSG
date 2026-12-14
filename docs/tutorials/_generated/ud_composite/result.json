@@ -10,7 +10,7 @@
  "screen_d": "==============================================================================\n                                    OpenSG\n------------------------------------------------------------------------------\n  OpenSG  is  a  multiscale  modeling  code  for  composite  structures  and\n  materials,  developed by the Multiscale Structural Mechanics Laboratory at\n  Purdue University. From a Structure Genome (SG) meshed with solid elements\n  (1D,  2D  or  3D)  or  shell  elements  (line or surface), it computes the\n  constitutive  law of a beam, plate or solid model (homogenization) and the\n  local strain and stress fields in the SG (dehomogenization).\n\n  Open source under the Apache License 2.0: free to use, modify and share.\n==============================================================================\n\n Dehomogenization computed\n Time taken: 0.84 sec\n",
  "returncode_d": 0,
  "time_first_d_s": 1.83,
- "model": "3-D solid",
+ "model": "3D solid",
  "element": "tri3",
  "shell": false,
  "n_elements": 1536,

@@ -3,6 +3,7 @@
 argv:  optional output file, default docs/reference/input.md next to this script
 """
 import os
+import re
 import struct
 import sys
 
@@ -34,8 +35,8 @@ followed by the range of each value. Default `required`: the check refuses the b
 # block: (title, text before the table)
 BLOCKS = {
     "top": ("Top-level keys", "The SG dimension of `msg: solid` decides the element tables (`sg_mesh.build_batches`): "
-            "1-D line elements, 2-D triangles and quadrilaterals, 3-D tetrahedra and hexahedra. Beam (`n_model: 1`): "
-            "a 2-D SG lies in the `(x2, x3)` plane, a 3-D SG has the beam axis along the third column. Plate: the "
+            "1D line elements, 2D triangles and quadrilaterals, 3D tetrahedra and hexahedra. Beam (`n_model: 1`): "
+            "a 2D SG lies in the `(x2, x3)` plane, a 3D SG has the beam axis along the third column. Plate: the "
             "thickness along the last column."),
     "material": ("Material block", "One entry of `materials`. `type` 0 reads `E` and `nu` (G = E / (2 (1 + nu))), "
                  "1 reads `engineering` or `elastic`, 2 reads `C`. The list form gives `name` and `elastic`. A block "
@@ -48,9 +49,9 @@ BLOCKS = {
     "sets": ("sets block", "Instead of `mat_id`: one element set per material, by material name or by position."),
     "set": ("One element set", ""),
     "section": ("One section", "`msg: shell`: `elementSet` and `layup`. A `msg: solid` file with `sections` and "
-                "`elements` but no `cells` and no `orientation` is a 1-D layup SG (`sg_utilities._read_plate_1d`): "
+                "`elements` but no `cells` and no `orientation` is a 1D layup SG (`sg_utilities._read_plate_1d`): "
                 "one 5-node line element per ply, each section `elementSet`, `material`, `angle`, `thickness`."),
-    "sg": ("sg block of a 1-D layup SG", ""),
+    "sg": ("sg block of a 1D layup SG", ""),
     "dehom": ("dehom block", "Read by `sg_dehom.read_dehom`, for example "
               "`dehom: {kind: strain, loads: plate_loads.txt, vtu: true}`. Without `loads`, a file "
               "`<base>_loads.txt` next to the yaml is read when it exists (`sg_dehom.LOAD_FILE`). The cases written "
@@ -62,7 +63,7 @@ BLOCKS = {
                 "for isotropic materials)."),
     "envelope": ("envelope block of the failure block", ""),
     "nonlinear": ("nonlinear block", "Read by `sg_nonlinear.nonlinear_block` for `msg: solid`, `n_model: 1`, "
-                  "`refined: 0` on a 2-D SG only."),
+                  "`refined: 0` on a 2D SG only."),
 }
 
 TAIL = """
@@ -71,7 +72,7 @@ TAIL = """
 | mesh | `n_model: 1` | `n_model: 3` |
 |---|---|---|
 | line elements of 3 to 5 nodes | beam cross-section | solid SG periodic in its plane |
-| surface elements of 3, 4, 6, 8 or 9 nodes | 3-D segment periodic along its axis, or aperiodic (tapered, or `aperiodic: 1`) | solid SG periodic along x1, x2, x3 |
+| surface elements of 3, 4, 6, 8 or 9 nodes | 3D segment periodic along its axis, or aperiodic (tapered, or `aperiodic: 1`) | solid SG periodic along x1, x2, x3 |
 
 `n_model: 2` with a shell mesh is refused. 2-node line elements are refused (`sg_mesh.line_order`).
 
@@ -169,6 +170,7 @@ def render():
     text = "\n".join(out) + TAIL
     for plain, tex in MATH:
         text = text.replace(plain, tex)
+    text = re.sub(r"\b([123])-D\b", r"\1D", text)   # 1D, 2D, 3D without the hyphen on the page
     return text
 
 

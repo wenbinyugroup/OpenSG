@@ -7,18 +7,18 @@ $\langle\langle\cdot\rangle\rangle$ the integral over the SG. $C$ is the $6\time
 ## Structure genome and macroscopic model
 
 MSG builds the constitutive law of a macroscopic model out of the original heterogeneous structure (Yu 2025,
-Sec. 1.11). The original model is 3-D linear elasticity for an SG of solid elements (Bagla et al. 2026, Sec. 1) and a shell
+Sec. 1.11). The original model is 3D linear elasticity for an SG of solid elements (Bagla et al. 2026, Sec. 1) and a shell
 model of the walls for an SG of shell elements ({doc}`shell`). The SG problem keeps one form for every macroscopic
 model, and only $\Gamma_\varepsilon$, $\omega$ and the constraints change with the model (Bagla et al. 2025b, Sec. 4).
 
 The SG is the smallest mathematical building block of the structure. Its dimension follows the heterogeneity and the
 macroscopic model (Yu 2025, Sec. 1.11):
 
-- 1-D: a line through the thickness of a laminate, for a plate or a 3-D solid,
-- 2-D: a beam cross-section, a plate cell heterogeneous in one in-plane direction, or a fiber composite modeled as a
-  3-D solid,
-- 3-D: a block or unit cell, for a beam heterogeneous along its span, a plate heterogeneous in both in-plane
-  directions, or a 3-D solid.
+- 1D: a line through the thickness of a laminate, for a plate or a 3D solid,
+- 2D: a beam cross-section, a plate cell heterogeneous in one in-plane direction, or a fiber composite modeled as a
+  3D solid,
+- 3D: a block or unit cell, for a beam heterogeneous along its span, a plate heterogeneous in both in-plane
+  directions, or a 3D solid.
 
 The fluctuation of the SG follows from the principle of minimum information loss: the energies of the original and
 the macroscopic model should differ as little as possible. The variational asymptotic method (VAM) drops the small
@@ -27,11 +27,11 @@ Secs. 1.11 and 7.3).
 
 ## Coordinates and displacement
 
-A beam keeps the macro coordinate $x_1$ along its reference line. A plate keeps $x_1, x_2$, and a 3-D solid all three.
-The SG uses the micro coordinates $y_i = x_i/\epsilon$: $y_3$ for a 1-D SG, $y_2, y_3$ for a 2-D SG and all three for
-a 3-D SG (Yu 2025, Sec. 7.2).
+A beam keeps the macro coordinate $x_1$ along its reference line. A plate keeps $x_1, x_2$, and a 3D solid all three.
+The SG uses the micro coordinates $y_i = x_i/\epsilon$: $y_3$ for a 1D SG, $y_2, y_3$ for a 2D SG and all three for
+a 3D SG (Yu 2025, Sec. 7.2).
 
-The displacement inside the SG is that of the macroscopic model plus a fluctuation $\epsilon w_i$. For the 3-D solid
+The displacement inside the SG is that of the macroscopic model plus a fluctuation $\epsilon w_i$. For the 3D solid
 
 $$
 u_i(x, y) = \bar u_i(x) + \epsilon\, w_i(x, y),
@@ -42,7 +42,7 @@ and the plate and the beam add the rotations of their reference surface or line 
 ## Strain
 
 The local strain $\Gamma = [\Gamma_{11}\ \Gamma_{22}\ \Gamma_{33}\ 2\Gamma_{23}\ 2\Gamma_{13}\ 2\Gamma_{12}]^T$ splits
-into a fluctuation part, with $w = [w_1\ w_2\ w_3]^T$, and a macroscopic part. For a prismatic beam, a plate or a 3-D
+into a fluctuation part, with $w = [w_1\ w_2\ w_3]^T$, and a macroscopic part. For a prismatic beam, a plate or a 3D
 solid, which carry no initial twist or curvature (Yu 2025, Sec. 7.2),
 
 $$
@@ -52,7 +52,7 @@ $$ (eq-strain)
 $\bar\varepsilon$ holds the macro strains of the model: 4 for the beam, 6 for the plate and the solid. Each model page
 gives its $\bar\varepsilon$ and $\Gamma_\varepsilon$.
 
-$\Gamma_h$ holds the derivatives with respect to $y_i$. For a 3-D SG (Yu 2025, Sec. 7.2)
+$\Gamma_h$ holds the derivatives with respect to $y_i$. For a 3D SG (Yu 2025, Sec. 7.2)
 
 $$
 \Gamma_h =
@@ -67,10 +67,10 @@ $$
 \qquad \partial_i = \frac{\partial}{\partial y_i} .
 $$
 
-A 2-D SG drops the $\partial_1$ terms, and a 1-D SG also drops the $\partial_2$ terms.
+A 2D SG drops the $\partial_1$ terms, and a 1D SG also drops the $\partial_2$ terms.
 
-Implementation: `sg_gamma._grad_rows` (the $\partial_i$ of the element basis, a 2-D SG in the $y_2, y_3$ slots and a
-1-D SG in the $y_3$ slot) and the six rows in `sg_assembly._element_Ke_einsum`.
+Implementation: `sg_gamma._grad_rows` (the $\partial_i$ of the element basis, a 2D SG in the $y_2, y_3$ slots and a
+1D SG in the $y_3$ slot) and the six rows in `sg_assembly._element_Ke_einsum`.
 
 $\Gamma_l$ has the form of $\Gamma_h$ with $\partial/\partial y_i$ replaced by $\partial/\partial x_i$ for the macro
 coordinates that the model keeps: $x_1$ for the beam, $x_1, x_2$ for the plate (Yu 2025, Sec. 7.2). It enters only

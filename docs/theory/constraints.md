@@ -19,7 +19,7 @@ with the rows $C_c$, their right-hand side $g$ (zero except for the beam drillin
 | model | rows |
 |---|---|
 | beam | $\langle w_1\rangle$, $\langle w_2\rangle$, $\langle w_3\rangle$ and the twist $\langle w_{2\vert3} - w_{3\vert2}\rangle$ |
-| plate, 3-D solid | $\langle w_1\rangle$, $\langle w_2\rangle$, $\langle w_3\rangle$ |
+| plate, 3D solid | $\langle w_1\rangle$, $\langle w_2\rangle$, $\langle w_3\rangle$ |
 | shell walls | the same rows on the translations, the drilling rows and the junction links ({doc}`shell`) |
 
 The weight of node $a$ in an average is $\int \phi_a\, dV$.

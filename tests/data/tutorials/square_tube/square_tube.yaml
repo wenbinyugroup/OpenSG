@@ -1,4 +1,4 @@
-# Square tube 2-D SG: one orthotropic ply in walls of thickness 0.03 on a 1.0 square midline (SI units).
+# Square tube 2D SG: one orthotropic ply in walls of thickness 0.03 on a 1.0 square midline (SI units).
 msg: solid      # the ENGINE this SG belongs to (opensg_solid); `opensg <yaml>` dispatches on it
 n_model: 3
 omega: 0.12     # SG measure: the material area of the walls, as the SwiftComp deck uses
