@@ -763,11 +763,16 @@ def comparison_text(res):
     return s
 
 
+def mesh_line(res):
+    """In: stored result. Out: the mesh in one line: element count and type, node count."""
+    return "Mesh: {:,} {} elements, {:,} nodes.".format(res["n_elements"], res["element"], res["n_nodes"])
+
+
 def page(res, c):
     nb = NB()
     g = "_generated/%s" % c["id"]
     nb.md("# %s\n\n%s" % (c["title"], c["text"]))
-    nb.md("## 1. Input\n\nThe SG yaml, shortened.\n\n```yaml\n%s\n```" % plain_yaml(res["yaml_short"]))
+    nb.md("## 1. Input\n\n%s The SG yaml, shortened.\n\n```yaml\n%s\n```" % (mesh_line(res), plain_yaml(res["yaml_short"])))
     if res.get("sg_png"):
         nb.md("The SG as solved: the mesh of the yaml, coloured by %s.%s\n\n![SG](%s/sg.png)"
               % ("layup" if res.get("shell") else "material",
@@ -813,7 +818,7 @@ def solver_page(res, c):
     nb = NB()
     nb.md("# %s\n\n%s\n\nThe solver is chosen in the yaml with one line, for example `solver: cg_amg`. Without the "
           "line OpenSG uses `auto`: the direct solver up to 1.2 million dofs, cg_amg above." % (c["title"], c["text"]))
-    nb.md("```yaml\n%s\n```" % plain_yaml(res["yaml_short"]))
+    nb.md("%s\n\n```yaml\n%s\n```" % (mesh_line(res), plain_yaml(res["yaml_short"])))
     nb.md("The run with the default solver:\n\n" + console("opensg %s.yaml" % c["id"], res["screen"]) + "\n\n" + SECOND)
     nb.md("Each solver on a copy of the yaml with the line `solver: <name>`, timed in Python. The first call includes "
           "the JAX compilation unless the compile cache holds it, the second call is the steady time.")
