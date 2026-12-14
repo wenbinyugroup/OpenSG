@@ -5,7 +5,7 @@
 | file | role | main functions |
 |---|---|---|
 | `src/fe_jax/` | finite-element core (femx, vendored, not edited) | basis, quadrature, periodic map |
-| `sg_utilities.py` | yaml reader, materials and frames, the 1-D layup SG, stage timing, profile, batch run | `read_sg`, `material_arrays`, `layup_sg`, `layup_sgs`, `stage`, `profile`, `msg_batch` |
+| `sg_utilities.py` | yaml reader, materials and frames, the 1D layup SG, stage timing, profile, batch run | `read_sg`, `material_arrays`, `layup_sg`, `layup_sgs`, `stage`, `profile`, `msg_batch` |
 | `sg_mesh.py` | basis and quadrature tables, element batches, SG measure, boundary faces, shell strips and junctions | `fe_tables`, `build_batches`, `sg_measure`, `solid_end_faces`, `shell_batches`, `line_strip`, `line_junctions` |
 | `sg_assembly.py` | element residuals and stiffness of solid and wall elements, the operator columns, thermal and conduction blocks | `calculate_RHS_and_Ke_batch_periodic`, `kernel_columns`, `solid_system`, `gamma_l_columns`, `thermal_columns`, `conduction_system`, `shell_system`, `shell_kernel_columns` |
 | `sg_constraints.py` | periodicity check, master-slave renumbering, Dirichlet values, Lagrange rows (rigid, drilling, junction links) | `detect_periodicity`, `periodic_remap`, `boundary_values`, `rigid_body_rows`, `shell_constraint_rows`, `rigid_link_rows` |
