@@ -51,8 +51,7 @@ MOVED = os.environ.get("OPENSG_TUTORIAL_MOVED",
                        "/home/msg/a/bagla0/claude_tmp_systematic/12132026/08_pypi_check/moved_pages/tutorials")
 PVPYTHON = os.environ.get("OPENSG_PVPYTHON", "/home/msg/a/bagla0/opt/paraview/bin/pvpython")
 PV_LIB = "/home/msg/a/bagla0/opt/paraview_extra_lib"
-IEA_S10 = os.environ.get("OPENSG_IEA_S10_SOLID",
-                         "/home/msg/a/bagla0/OpenSG_TWbeam_IEA/IEA_51/2d_yaml/sg/iea_s10_solid.yaml")
+IEA_S10 = os.environ.get("OPENSG_IEA_S10_SOLID", os.path.join(CASE_DIR, "airfoil_section", "iea_s10_coarse.yaml"))
 SAMPLE_1 = os.environ.get("OPENSG_SAMPLE_1_SC", "")
 SAMPLE_1_GIT = "v2.2.3:examples/OpenSG-solid/6_get_solid_props_from_3D_SG/sample_1/Sample_1.sc"
 SQUARE_TUBE_LOG = "/home/msg/a/bagla0/OpenSG_LLM_Eval/refs/C22/swiftcomp/square_tube_conv_run.log"
@@ -62,54 +61,86 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(TESTS, "swiftcomp"))
 
 K_TIMO = "Timoshenko Stiffness Matrix"
+
+
+def unit_rows(n, value):
+    """In: number of columns, value of the diagonal (float or list of n floats). Out: n load rows, one unit load
+    case per column (list of list of float)."""
+    v = value if isinstance(value, (list, tuple)) else [value] * n
+    return [[float(v[i]) if i == j else 0.0 for j in range(n)] for i in range(n)]
+
+
 K_SOLID = "The Effective Stiffness Matrix"
 CASES = [
     # ---- msg_solid, beam
     dict(id="airfoil_section", group="msg_solid_beam", title="Airfoil section",
          text="A 2-D SG of the cross section at station s10 of the IEA wind turbine blade, meshed with solid "
               "elements: the skin laminates, the two spar caps and the shear webs, homogenized to the Timoshenko "
-              "beam constitutive law.",
+              "beam constitutive law. The mesh is the PreVABS mesh of the section at mesh size 0.05 (6,658 elements), and "
+              "the reference is VABS on the finer PreVABS mesh of the same section (mesh size 0.01, 55,399 elements).",
          src=("file", IEA_S10),
-         ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10.sg.K"), block=K_TIMO)),
+         ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10.sg.K"), block=K_TIMO),
+         dehom=dict(kind="force", columns="F1 F2 F3 M1 M2 M3", rows=unit_rows(6, 1.0), plot=5,
+                    plot_text="load case 5, the bending moment M2 = 1 about the x2 axis (the chord direction), the "
+                              "flapwise bending of the blade")),
     dict(id="tapered_segment", group="msg_solid_beam", title="Tapered blade segment",
-         text="A 3-D SG of a tapered segment of the BAR-URC blade, not periodic along the span: the two end faces "
-              "are solved as 2-D SGs and their solutions are applied to the segment. Homogenized to the Timoshenko "
-              "beam constitutive law.",
-         src=("test", "solid", "seg_taper_bar_urc_segment12")),
+         text="A 3-D SG of segment 10 of the BAR-URC blade (span 37.93 m to 41.38 m), 42,974 eight-node hexahedra, "
+              "not periodic along the span: the two end faces are solved as 2-D SGs and their solutions are applied "
+              "to the segment. Homogenized to the Timoshenko beam constitutive law per unit length. The mesh is "
+              "`examples/data/Solid_3DSG/bar_urc_npl_1_ar_5-segment_10.yaml` of "
+              "[OpenSG FEniCSx](https://github.com/wenbinyugroup/OpenSG-FEniCSx) (OpenSG 1.0), and the reference "
+              "is the OpenSG FEniCSx result of the same segment (commit ef452e9, "
+              "`examples/3_get_beam_props_from_3D_solid_segment.py` with `Taper=True`, solve time 33.2 s).",
+         src=("file", os.path.join(CASE_DIR, "tapered_segment", "bar_urc_solid_segment_10.yaml")),
+         ref=dict(kind="fenicsx", path=os.path.join(CASE_DIR, "tapered_segment", "fenicsx_segment_10.txt"))),
     # ---- msg_solid, plate
     dict(id="laminate_plate", group="msg_solid_plate", title="Laminate plate",
          text="A 9-ply laminate given as a 1-D SG through the thickness (one five-node line element per ply), "
               "homogenized to the Reissner-Mindlin plate constitutive law.",
-         src=("test", "solid", "plate_layup_line5_r1")),
+         src=("test", "solid", "plate_layup_line5_r1"),
+         dehom=dict(kind="strain", columns="e11 e22 2e12 k11 k22 2k12",
+                    rows=unit_rows(6, [1e-3, 1e-3, 1e-3, 1.3123e-2, 1.3123e-2, 1.3123e-2]), plot=4,
+                    plot_text="load case 4, the curvature k11 = 1.3123e-2 (a surface strain of 1e-3 on the 0.1524 "
+                              "thick laminate)")),
     dict(id="sandwich_plate", group="msg_solid_plate", title="Sandwich plate",
          text="A 2-D SG of a sandwich plate: two face laminates and a re-entrant honeycomb core, 6640 three-node "
               "triangles. Homogenized to the classical plate constitutive law, then dehomogenized under six unit "
               "strains.",
          src=("test", "solid", "plate_rhc_tri3_r0"),
-         dehom=dict(kind="strain", columns="e11 e22 2e12 k11 k22 2k12", sc="plate_rhc_tri3_r0", plot=4)),
+         dehom=dict(kind="strain", columns="e11 e22 2e12 k11 k22 2k12", sc="plate_rhc_tri3_r0", plot=4,
+                    plot_text="load case 4, the curvature k11")),
     # ---- msg_solid, solid
     dict(id="ud_composite", group="msg_solid_solid", title="Unidirectional composite",
          text="A 2-D SG of a unidirectional composite, a fiber in a matrix. Every element carries its material "
               "frame in the orientation block, here with the fiber axis normal to the SG plane. Homogenized to the "
               "3-D solid constitutive law, then dehomogenized under six unit strains.",
          src=("test", "solid", "solid_udcomp_frames_tri3"),
-         dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", sc="solid_udcomp_frames_tri3", plot=1)),
+         dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", sc="solid_udcomp_frames_tri3", plot=1,
+                    plot_text="load case 1, the strain e11 = 1e-3 along the fiber")),
     dict(id="square_tube", group="msg_solid_solid", title="Square tube",
          text="A 2-D SG of a square grid: walls of one orthotropic ply on a square midline. Homogenized to the 3-D "
               "solid constitutive law per unit area of the walls (omega 0.12).",
          src=("file", os.path.join(CASE_DIR, "square_tube", "square_tube.yaml")),
          ref=dict(kind="swiftcomp", path=os.path.join(CASE_DIR, "square_tube", "square_tube.sc.k"), block=K_SOLID,
-                  log=SQUARE_TUBE_LOG)),
+                  log=SQUARE_TUBE_LOG),
+         dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=2,
+                    plot_text="load case 2, the strain e22 = 1e-3 in the plane of the SG")),
     dict(id="sg_3d_sample", group="msg_solid_solid", title="3-D SG sample",
          text="A 3-D SG of an aluminum lattice sample, 545741 four-node tetrahedra, periodic along the three axes. "
               "Homogenized to the 3-D solid constitutive law.",
          src=("sample_1",),
-         ref=dict(kind="swiftcomp", path=os.path.join(CASE_DIR, "sg_3d_sample", "Sample_1.sc.k"), block=K_SOLID)),
+         ref=dict(kind="swiftcomp", path=os.path.join(CASE_DIR, "sg_3d_sample", "Sample_1.sc.k"), block=K_SOLID),
+         dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=1,
+                    plot_text="load case 1, the strain e11 = 1e-3")),
     # ---- msg_solid, thermal
     dict(id="thermal_expansion", group="msg_solid_thermal", title="Unidirectional composite thermal expansion",
          text="A 2-D SG of a unidirectional glass/epoxy composite with a coefficient of thermal expansion for each "
               "material: the 3-D solid constitutive law and the effective coefficients of thermal expansion.",
-         src=("test", "solid", "thermal_solid_ud_frames_tri3")),
+         src=("test", "solid", "thermal_solid_ud_frames_tri3"),
+         dehom=dict(kind="force", columns="s11 s22 s33 s23 s13 s12, then the temperature change dT",
+                    rows=[r + [0.0] for r in unit_rows(6, 1e6)] + [[0.0] * 6 + [1.0]], plot=7,
+                    plot_text="load case 7, a uniform temperature change dT = 1 with zero average stress: the "
+                              "stress left in the SG by the different expansion of fiber and matrix")),
     dict(id="thermal_conductivity", group="msg_solid_thermal", title="Unidirectional yarn conductivity",
          text="A 2-D SG of a unidirectional yarn (fiber and matrix) with a thermal conductivity for each material: "
               "the effective 3x3 thermal conductivity.",
@@ -128,12 +159,16 @@ CASES = [
               "homogenized to the 3-D solid constitutive law. The reference is the SwiftComp result of Deo et al. "
               "(2023) on a solid mesh of the walls.",
          src=("test", "shell", "line_honeycomb_p15_omega"), add=["reference: 0.5"],
+         dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=2,
+                    plot_text="load case 2, the strain e22 = 1e-3 in the plane of the SG"),
          ref=dict(kind="table", path=os.path.join(CASE_DIR, "cellular_solid", "deo2023_swiftcomp.txt"), scale=1e6)),
     dict(id="hierarchical_square", group="msg_shell_solid", title="Hierarchical square",
          text="A 2-D SG of a hierarchical square lattice made of shell line elements, homogenized to the 3-D solid "
               "constitutive law. The reference is the SwiftComp result of Deo et al. (2023) on a solid mesh of the "
               "walls.",
          src=("file", os.path.join(CASE_DIR, "hierarchical_square", "hierarchical_square.yaml")),
+         dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=2,
+                    plot_text="load case 2, the strain e22 = 1e-3 in the plane of the SG"),
          ref=dict(kind="table", path=os.path.join(CASE_DIR, "hierarchical_square", "deo2023_swiftcomp.txt"),
                   scale=1e6)),
     dict(id="schwarz_p_lattice", group="msg_shell_solid", title="Schwarz P lattice", surface=True,
@@ -165,7 +200,7 @@ INDEX = ("# Tutorials\n\nEach tutorial runs one SG with OpenSG as a user runs it
          "`opensg` command in a notebook (download it from the page), with a plain `.py` script beside it. The same "
          "run from Python is in {doc}`../getting_started`.\n\n```{toctree}\n:maxdepth: 1\n\nmsg_solid\nmsg_shell\n"
          "solvers\ncomparison\n```\n")
-REF_NAME = {"swiftcomp": "SwiftComp", "vabs": "VABS", "table": "SwiftComp", "text": "FEniCSx OpenSG",
+REF_NAME = {"fenicsx": "OpenSG FEniCSx", "swiftcomp": "SwiftComp", "vabs": "VABS", "table": "SwiftComp", "text": "FEniCSx OpenSG",
             "dat": "the stored OpenSG result"}
 ELEMENT = {(1, 2): "line2", (1, 3): "line3", (1, 5): "line5", (2, 3): "tri3", (2, 6): "tri6", (2, 4): "quad4",
            (2, 8): "quad8", (2, 9): "quad9", (3, 4): "tet4", (3, 10): "tet10", (3, 8): "hex8", (3, 20): "hex20"}
@@ -352,7 +387,7 @@ def references(c, r):
             out.append(cm)
         return out
     law = np.asarray(r["const_law"], float)
-    if ref["kind"] == "table":
+    if ref["kind"] in ("table", "fenicsx"):
         entries = []
         for line in open(ref["path"]):
             if line.strip() and not line.startswith("#"):
@@ -425,8 +460,8 @@ def sg_picture(sg, c, png):
         fig, ax = plt.subplots(figsize=(7, 6))
         corner = {3: 3, 6: 3, 4: 4, 8: 4, 9: 4}
         polys = [nodes[e[:corner[len(e)]]][:, :2] for e in cells]
-        ax.add_collection(PolyCollection(polys, facecolors=[col[int(g)] for g in group], edgecolors="k",
-                                         linewidths=0.15 if len(cells) > 500 else 0.6))
+        ax.add_collection(PolyCollection(polys, facecolors=[col[int(g)] for g in group], edgecolors="none" if len(cells) > 2000 else "k",
+                                         linewidths=0 if len(cells) > 2000 else 0.6))
         ori = sg.get("orientation")
         if ori is not None:
             ori = np.asarray(ori, float).reshape(len(cells), 9)
@@ -463,8 +498,8 @@ def sg_picture(sg, c, png):
                     seen[key] = None if key in seen else (t, g)
             faces = [v for v in seen.values() if v is not None]
         polys = [nodes[list(f)] for f, _ in faces]
-        ax.add_collection3d(Poly3DCollection(polys, facecolors=[col[int(g)] for _, g in faces], edgecolors="k",
-                                             linewidths=0.05 if len(polys) > 3000 else 0.3))
+        ax.add_collection3d(Poly3DCollection(polys, facecolors=[col[int(g)] for _, g in faces], edgecolors="none" if len(polys) > 3000 else "k",
+                                             linewidths=0 if len(polys) > 3000 else 0.3))
         lo, hi = nodes.min(0), nodes.max(0)
         for k, f in enumerate((ax.set_xlim, ax.set_ylim, ax.set_zlim)):
             f(lo[k], hi[k])
@@ -501,30 +536,33 @@ def exploded_vtu(r, sg, comp_idx, path):
     nodes = np.asarray(sg["nodes"], float)
     cells = [list(map(int, e)) for e in sg["cells"]]
     n_sg = int(sg.get("dim", nodes.shape[1]))
-    x_o = np.asarray(r["points"], float)[:, :n_sg]
+    x_o = np.asarray(r["points"], float)[:, 3 - n_sg:]      # the writer puts the SG coordinates last
     s_o = np.asarray(r["stress"], float)
     el = np.asarray(r["element"], int)
     corner = {(2, 3): 3, (2, 6): 3, (2, 4): 4, (2, 8): 4, (2, 9): 4, (3, 4): 4, (3, 10): 4, (3, 8): 8, (3, 20): 8}
     vtype = {3: "triangle", 4: "quad" if n_sg == 2 else "tetra", 8: "hexahedron"}
-    pts, conn, vals = [], [], []
     order = np.argsort(el, kind="stable")
     starts = np.searchsorted(el[order], np.arange(len(cells) + 1))
+    n_q = np.diff(starts)
+    groups = {}
     for e, cell in enumerate(cells):
-        nc = corner[(n_sg, len(cell))]
-        xc = nodes[cell[:nc], :n_sg]
-        q = order[starts[e]:starts[e + 1]]
-        A = np.hstack([np.ones((len(q), 1)), x_o[q] - xc.mean(0)])
-        coef = np.linalg.lstsq(A, s_o[q], rcond=None)[0]
-        val = np.hstack([np.ones((nc, 1)), xc - xc.mean(0)]) @ coef
-        conn.append(list(range(len(pts), len(pts) + nc)))
-        pts.extend(nodes[cell[:nc]])
-        vals.extend(val)
-    by = {}
-    for k, cc in enumerate(conn):
-        by.setdefault(len(cc), []).append(k)
-    blocks = [(vtype[n], np.array([conn[k] for k in ks])) for n, ks in by.items()]
-    vals = np.array(vals)
-    p = np.array(pts)
+        groups.setdefault((corner[(n_sg, len(cell))], int(n_q[e])), []).append(e)
+    pts, vals, blocks, off = [], [], [], 0
+    for (nc, nq), es in groups.items():
+        es = np.array(es)
+        cc = np.array([cells[e][:nc] for e in es])                  # (G, nc) corner nodes
+        xc = nodes[cc][:, :, :n_sg]                                  # (G, nc, d)
+        xm = xc.mean(1, keepdims=True)
+        q = order[starts[es][:, None] + np.arange(nq)[None, :]]      # (G, nq) Gauss points of each element
+        A = np.concatenate([np.ones((len(es), nq, 1)), x_o[q] - xm], axis=2)
+        coef = np.linalg.pinv(A) @ s_o[q]                            # least squares per element, (G, 1+d, 6)
+        val = np.concatenate([np.ones((len(es), nc, 1)), xc - xm], axis=2) @ coef
+        pts.append(nodes[cc].reshape(-1, nodes.shape[1]))
+        vals.append(val.reshape(-1, 6))
+        blocks.append((vtype[nc], off + np.arange(len(es) * nc).reshape(-1, nc)))
+        off += len(es) * nc
+    vals = np.concatenate(vals)
+    p = np.concatenate(pts)
     p = p[:, :3] if p.shape[1] >= 3 else np.hstack([p, np.zeros((len(p), 3 - p.shape[1]))])
     meshio.write(path, meshio.Mesh(p, blocks, point_data={"s%s" % COMP[k]: vals[:, k] for k in comp_idx}))
     return path
@@ -543,16 +581,41 @@ def layup_plot(r, png):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    x = np.asarray(r["points"], float)[:, 0]
+    x = np.asarray(r["points"], float)[:, 2]           # the writer puts the thickness coordinate last
     s = np.asarray(r["stress"], float)
     o = np.argsort(x)
-    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    fig, axs = plt.subplots(2, 3, figsize=(11, 6.5), sharey=True)
     cols = plt.cm.rainbow(np.linspace(0, 1, 6))
-    for k in range(6):
-        ax.plot(s[o, k], x[o], ".", color=cols[k], label="s%s" % COMP[k], ms=5)
-    ax.set_xlabel("stress")
-    ax.set_ylabel("x3")
-    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False)
+    for k, ax in enumerate(axs.ravel()):
+        ax.plot(s[o, k], x[o], ".", color=cols[k], ms=5)
+        ax.set_xlabel("s%s" % COMP[k])
+        ax.ticklabel_format(axis="x", style="sci", scilimits=(-2, 3))
+    for ax in axs[:, 0]:
+        ax.set_ylabel("x3")
+    fig.tight_layout()
+    fig.savefig(png, dpi=110, bbox_inches="tight")
+    plt.close(fig)
+
+
+def shell_plot(path, comp, png):
+    """msg: shell SG of line elements: one stress at the through-thickness points of every wall, in the mesh axes of
+    the yaml. In: <base>_<case>_gauss.vtu, component index (0..5 in the order of COMP), output picture."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import meshio
+    m = meshio.read(path)
+    x = np.asarray(m.points, float)
+    s = np.asarray(m.point_data["stress"], float)[:, comp]
+    a, b = [k for k in range(3) if np.ptp(x[:, k]) > 0][:2]
+    fig, ax = plt.subplots(figsize=(6.5, 5.5))
+    sc = ax.scatter(x[:, a], x[:, b], c=s, s=3, cmap="rainbow", linewidths=0)
+    ax.set_aspect("equal")
+    ax.set_xlabel("x%d" % (a + 1))
+    ax.set_ylabel("x%d" % (b + 1))
+    cb = fig.colorbar(sc, ax=ax, shrink=0.85)
+    cb.formatter.set_powerlimits((-2, 3))
+    cb.update_ticks()
     fig.savefig(png, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
@@ -592,7 +655,11 @@ def run_case(cid):
     dh = c.get("dehom")
     if dh:
         loads = cid + "_loads.txt"
-        shutil.copy(os.path.join(CASE_DIR, cid, loads), os.path.join(run, loads))
+        if os.path.exists(os.path.join(CASE_DIR, cid, loads)):
+            shutil.copy(os.path.join(CASE_DIR, cid, loads), os.path.join(run, loads))
+        else:
+            with open(os.path.join(run, loads), "w") as f:
+                f.write("".join("  ".join("%.11e" % v for v in row) + "\n" for row in dh["rows"]))
         text += "dehom: {kind: %s, loads: %s, vtu: true}\n" % (dh["kind"], loads)
         res["loads"] = loads
         res["loads_text"] = open(os.path.join(run, loads)).read()
@@ -658,17 +725,28 @@ def run_case(cid):
         n_cases = len([ln for ln in res["loads_text"].splitlines() if ln.strip() and not ln.startswith("#")])
         res["n_load_cases"] = n_cases
         k = str(dh.get("plot", n_cases))
-        fld = gauss_field(os.path.join(run, "%s_%s_gauss.vtu" % (cid, k)), len(sg["cells"]))
+        gauss = os.path.join(run, "%s_%s_gauss.vtu" % (cid, k))
         res["contours"] = []
-        if n_sg == 1:
-            layup_plot(fld, os.path.join(gen, "stress_%s.png" % k))
+        for f in os.listdir(gen):               # stress plots of an earlier run of this case
+            if re.match(r"^(s\d\d|stress)_\w+\.png$", f):
+                os.remove(os.path.join(gen, f))
+        if res["shell"]:
+            for j in range(6):
+                png = "s%s_%s.png" % (COMP[j], k)
+                shell_plot(gauss, j, os.path.join(gen, png))
+                res["contours"].append(dict(png=png, field="s%s" % COMP[j], case=k, shell=True))
+        elif n_sg == 1:
+            layup_plot(gauss_field(gauss, len(sg["cells"])), os.path.join(gen, "stress_%s.png" % k))
             res["contours"].append(dict(png="stress_%s.png" % k, field="all six stresses", case=k))
         else:
             vtu = os.path.join(run, "%s_%s_exploded.vtu" % (cid, k))
-            exploded_vtu(fld, sg, [0, 5, 4], vtu)
-            for j in (0, 5, 4):
-                png = "s%s_%s.png" % (COMP[j], k)
-                ok, log = pv_render(vtu, "s%s" % COMP[j], os.path.join(gen, png), "flat" if n_sg == 2 else "iso")
+            exploded_vtu(gauss_field(gauss, len(sg["cells"])), sg, list(range(6)), vtu)
+            jobs = [(j, "s%s_%s.png" % (COMP[j], k)) for j in range(6)]
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(3) as ex:
+                done = list(ex.map(lambda jp: pv_render(vtu, "s%s" % COMP[jp[0]], os.path.join(gen, jp[1]),
+                                                        "flat" if n_sg == 2 else "iso"), jobs))
+            for (j, png), (ok, log) in zip(jobs, done):
                 res["contours"].append(dict(png=png if ok else None, field="s%s" % COMP[j], case=k,
                                             log=None if ok else log))
         if dh.get("sc"):
@@ -791,13 +869,22 @@ def page(res, c):
                  console("opensg %s.yaml D" % c["id"], res["screen_d"]) + "\n\n" + SECOND))
         case = res["contours"][0]["case"] if res.get("contours") else "-"
         nb.md("The run writes `%s_dehom.txt` and, with `vtu: true`, one pair of VTU files per load case. The plots "
-              "below are made from the integration-point file of load case %s." % (c["id"], case))
+              "below are made from the integration-point file of %s: all six stresses, %s." % (
+                  c["id"], dh.get("plot_text", "load case %s" % case),
+                  "s11 s22 s33 s23 s13 s12, in the axes of the SG" if not res.get("shell") else
+                  "s11 s22 s33 s23 s13 s12, in the mesh axes of the yaml, at the points through the thickness of "
+                  "every wall"))
         for ct in res.get("contours", []):
             if ct["png"]:
-                what = ("Stress at the integration points through the thickness, load case %s" % ct["case"]
-                        if ct["field"].startswith("all") else
-                        "Stress %s under load case %s, each element fitted linearly through its integration points "
-                        "(no averaging across elements)" % (ct["field"], ct["case"]))
+                if ct["field"].startswith("all"):
+                    what = ("The six stresses s11 s22 s33 s23 s13 s12 at the integration points through the "
+                            "thickness, load case %s, one panel per stress" % ct["case"])
+                elif ct.get("shell"):
+                    what = ("Stress %s under load case %s at the points through the thickness of every wall"
+                            % (ct["field"], ct["case"]))
+                else:
+                    what = ("Stress %s under load case %s, each element fitted linearly through its integration "
+                            "points (no averaging across elements)" % (ct["field"], ct["case"]))
                 nb.md("%s.\n\n![%s](%s/%s)" % (what, ct["field"], g, ct["png"]))
         n = 5
     nb.md("## %d. Comparison with %s\n\n" % (n, ref_name(res)) + comparison_text(res)

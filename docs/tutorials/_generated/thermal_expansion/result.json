@@ -1,10 +1,15 @@
 {
  "id": "thermal_expansion",
- "yaml_short": "msg: solid      # the ENGINE this SG belongs to (opensg_solid), `opensg <yaml>` dispatches on it\nn_model: 3      # 1 = beam, 2 = plate, 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical, 1 = shear-refined\nnodes:\n- [-0.5 -0.5 0]\n- [0.5 -0.5 0]\n- [-0.5 0.5 0]\n...",
- "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 0.09 sec\n Output: thermal_expansion.out\n",
- "time_first_s": 2.64,
+ "loads": "thermal_expansion_loads.txt",
+ "loads_text": "1.00000000000e+06  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  1.00000000000e+06  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  1.00000000000e+06  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+06  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+06  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+06  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+00\n",
+ "yaml_short": "msg: solid      # the ENGINE this SG belongs to (opensg_solid), `opensg <yaml>` dispatches on it\nn_model: 3      # 1 = beam, 2 = plate, 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical, 1 = shear-refined\ndehom: {kind: force, loads: thermal_expansion_loads.txt, vtu: true}\nnodes:\n- [-0.5 -0.5 0]\n- [0.5 -0.5 0]\n- [-0.5 0.5 0]\n...",
+ "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 0.12 sec\n Output: thermal_expansion.out\n",
+ "time_first_s": 12.43,
  "returncode": 0,
- "out_text": " OpenSG msg-solid 3D solid model\n Date:   2026-12-14T12:28:50\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     4.0928434E+010     4.9606295E+009     4.9604848E+009     3.2142381E+004     0.0000000E+000     0.0000000E+000\n     4.9606295E+009     1.3251907E+010     4.6724518E+009    -1.5843506E+005     0.0000000E+000     0.0000000E+000\n     4.9604848E+009     4.6724518E+009     1.3251213E+010     3.1255048E+005     0.0000000E+000     0.0000000E+000\n     3.2142381E+004    -1.5843506E+005     3.1255048E+005     2.7033860E+009     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.5582440E+009    -1.1507037E+004\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.1507037E+004     3.5581866E+009\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     2.6189859E-011    -7.2480981E-012    -7.2482426E-012     1.0182948E-016     0.0000000E+000     0.0000000E+000\n    -7.2480981E-012     8.8180326E-011    -2.8379609E-011     8.5351803E-015     0.0000000E+000     0.0000000E+000\n    -7.2482426E-012    -2.8379609E-011     8.8184918E-011    -1.1772491E-014     0.0000000E+000     0.0000000E+000\n     1.0182948E-016     8.5351803E-015    -1.1772491E-014     3.6990648E-010     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.8103750E-010     9.0886433E-016\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     9.0886433E-016     2.8104204E-010\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     3.8182718E+010\n  E2  =     1.1340398E+010\n  E3  =     1.1339808E+010\n  G12 =     3.5581866E+009\n  G13 =     3.5582440E+009\n  G23 =     2.7033860E+009\n  nu12=     2.7675209E-001\n  nu13=     2.7675760E-001\n  nu23=     3.2183606E-001\n\n The Effective Coefficients of Thermal Expansion\n ----------------------------------------------------------\n  alpha11 =     7.8346624E-006\n  alpha22 =     3.6629673E-005\n  alpha33 =     3.6632807E-005\n  2alpha23=    -2.2096967E-009\n  2alpha13=     0.0000000E+000\n  2alpha12=     0.0000000E+000\n\n Effective Density =     0.0000000E+000\n\n Time taken: 0.09 sec\n",
+ "out_text": " OpenSG msg-solid 3D solid model\n Date:   2026-12-14T12:53:05\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     4.0928434E+010     4.9606295E+009     4.9604848E+009     3.2142381E+004     0.0000000E+000     0.0000000E+000\n     4.9606295E+009     1.3251907E+010     4.6724518E+009    -1.5843506E+005     0.0000000E+000     0.0000000E+000\n     4.9604848E+009     4.6724518E+009     1.3251213E+010     3.1255048E+005     0.0000000E+000     0.0000000E+000\n     3.2142381E+004    -1.5843506E+005     3.1255048E+005     2.7033860E+009     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.5582440E+009    -1.1507037E+004\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.1507037E+004     3.5581866E+009\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     2.6189859E-011    -7.2480981E-012    -7.2482426E-012     1.0182948E-016     0.0000000E+000     0.0000000E+000\n    -7.2480981E-012     8.8180326E-011    -2.8379609E-011     8.5351803E-015     0.0000000E+000     0.0000000E+000\n    -7.2482426E-012    -2.8379609E-011     8.8184918E-011    -1.1772491E-014     0.0000000E+000     0.0000000E+000\n     1.0182948E-016     8.5351803E-015    -1.1772491E-014     3.6990648E-010     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.8103750E-010     9.0886433E-016\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     9.0886433E-016     2.8104204E-010\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     3.8182718E+010\n  E2  =     1.1340398E+010\n  E3  =     1.1339808E+010\n  G12 =     3.5581866E+009\n  G13 =     3.5582440E+009\n  G23 =     2.7033860E+009\n  nu12=     2.7675209E-001\n  nu13=     2.7675760E-001\n  nu23=     3.2183606E-001\n\n The Effective Coefficients of Thermal Expansion\n ----------------------------------------------------------\n  alpha11 =     7.8346624E-006\n  alpha22 =     3.6629673E-005\n  alpha33 =     3.6632807E-005\n  2alpha23=    -2.2096967E-009\n  2alpha13=     0.0000000E+000\n  2alpha12=     0.0000000E+000\n\n Effective Density =     0.0000000E+000\n\n Time taken: 0.12 sec\n",
+ "screen_d": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Dehomogenization computed\n Time taken: 0.74 sec\n",
+ "returncode_d": 0,
+ "time_first_d_s": 3.83,
  "model": "3-D solid",
  "element": "tri3",
  "shell": false,
@@ -19,57 +24,57 @@
    "rows": [
     [
      "C11",
-     40928434263.77264,
+     40928434263.77263,
      40928434000.0,
-     6.444728288738685e-07
+     6.444728102330514e-07
     ],
     [
      "C12",
-     4960629468.332097,
+     4960629468.332093,
      4960629500.0,
-     6.383847644028277e-07
+     6.38384841302287e-07
     ],
     [
      "C13",
-     4960484765.61384,
+     4960484765.613832,
      4960484800.0,
-     6.932015978932258e-07
+     6.932017516966309e-07
     ],
     [
      "C22",
-     13251907043.332413,
+     13251907043.33237,
      13251907000.0,
-     3.26990015246308e-07
+     3.2698969860003275e-07
     ],
     [
      "C23",
-     4672451839.70754,
+     4672451839.707533,
      4672451800.0,
-     8.498223471970464e-07
+     8.498222043230158e-07
     ],
     [
      "C24",
-     -158435.06170039822,
+     -158435.0617081268,
      -158435.06,
-     1.0732461748973462e-06
+     1.0781242494759443e-06
     ],
     [
      "C33",
-     13251213226.661282,
+     13251213226.661259,
      13251213000.0,
-     1.7104945908400488e-06
+     1.710494418114853e-06
     ],
     [
      "C34",
-     312550.47834912786,
+     312550.478352984,
      312550.48,
-     5.281937549552859e-07
+     5.269599890944254e-07
     ],
     [
      "C44",
-     2703386005.082079,
+     2703386005.0820885,
      2703386000.0,
-     1.8798939306912961e-07
+     1.879897458394393e-07
     ],
     [
      "C55",
@@ -79,12 +84,12 @@
     ],
     [
      "C66",
-     3558186569.30422,
+     3558186569.3042088,
      3558186600.0,
-     8.62680439536674e-07
+     8.626807611637578e-07
     ]
    ],
-   "max_pct": 1.7104945908400488e-06,
+   "max_pct": 1.710494418114853e-06,
    "n_small": 10,
    "kind": "swiftcomp",
    "label": "thermal_solid_ud_frames_tri3.sc.k",
@@ -95,30 +100,30 @@
    "rows": [
     [
      "CTE 11",
-     7.834662360601718e-06,
+     7.834662360601711e-06,
      7.8346624e-06,
-     5.028714745759868e-07
+     5.028715610668045e-07
     ],
     [
      "CTE 22",
-     3.6629673053480555e-05,
+     3.662967305348069e-05,
      3.6629673e-05,
-     1.4600336661119882e-07
+     1.4600373659886308e-07
     ],
     [
      "CTE 33",
-     3.663280749638026e-05,
+     3.663280749638027e-05,
      3.6632807e-05,
-     1.3550156292971154e-06
+     1.3550156662927166e-06
     ],
     [
      "CTE 23",
-     -2.209696683597714e-09,
+     -2.209696683511618e-09,
      -2.2096967e-09,
-     7.422867564523235e-07
+     7.461830498611415e-07
     ]
    ],
-   "max_pct": 1.3550156292971154e-06,
+   "max_pct": 1.3550156662927166e-06,
    "n_small": 2,
    "kind": "swiftcomp",
    "label": "thermal_solid_ud_frames_tri3.sc.k",
@@ -126,5 +131,44 @@
    "ref_s": 0.7470000000030268
   }
  ],
- "solvers": []
+ "solvers": [],
+ "n_load_cases": 7,
+ "contours": [
+  {
+   "png": "s11_7.png",
+   "field": "s11",
+   "case": "7",
+   "log": null
+  },
+  {
+   "png": "s22_7.png",
+   "field": "s22",
+   "case": "7",
+   "log": null
+  },
+  {
+   "png": "s33_7.png",
+   "field": "s33",
+   "case": "7",
+   "log": null
+  },
+  {
+   "png": "s23_7.png",
+   "field": "s23",
+   "case": "7",
+   "log": null
+  },
+  {
+   "png": "s13_7.png",
+   "field": "s13",
+   "case": "7",
+   "log": null
+  },
+  {
+   "png": "s12_7.png",
+   "field": "s12",
+   "case": "7",
+   "log": null
+  }
+ ]
 }
