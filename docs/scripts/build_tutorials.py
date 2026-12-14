@@ -497,6 +497,8 @@ def sg_picture(sg, c, png):
                     key = tuple(sorted(t))
                     seen[key] = None if key in seen else (t, g)
             faces = [v for v in seen.values() if v is not None]
+        if beam:                                # plot axes (x3, x1, x2): the beam axis mesh z along the horizontal
+            nodes = nodes[:, [2, 0, 1]]
         polys = [nodes[list(f)] for f, _ in faces]
         ax.add_collection3d(Poly3DCollection(polys, facecolors=[col[int(g)] for _, g in faces], edgecolors="none" if len(polys) > 3000 else "k",
                                              linewidths=0 if len(polys) > 3000 else 0.3))
@@ -504,9 +506,10 @@ def sg_picture(sg, c, png):
         for k, f in enumerate((ax.set_xlim, ax.set_ylim, ax.set_zlim)):
             f(lo[k], hi[k])
         ax.set_box_aspect(tuple(np.maximum(hi - lo, 1e-3 * (hi - lo).max())))
-        ax.set_xlabel("x1", labelpad=8)
-        ax.set_ylabel("x2", labelpad=8)
-        ax.set_zlabel("x3", labelpad=8)
+        names = ("x3", "x1", "x2") if beam else ("x1", "x2", "x3")    # a beam segment: its axis x3 horizontal
+        ax.set_xlabel(names[0], labelpad=8)
+        ax.set_ylabel(names[1], labelpad=8)
+        ax.set_zlabel(names[2], labelpad=8)
     if len(ids) <= 20:
         fig.legend(handles, [name(g) for g in ids], title=label, loc="center left", bbox_to_anchor=(0.86, 0.5),
                    frameon=False)
