@@ -51,7 +51,7 @@ opensg = "opensg.sg_main:main"
 [project.urls]
 Homepage = "https://github.com/wenbinyugroup/OpenSG"
 Repository = "https://github.com/wenbinyugroup/OpenSG"
-Documentation = "https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/"
+Documentation = "https://wenbinyugroup.github.io/OpenSG/"
 Issues = "https://github.com/wenbinyugroup/OpenSG/issues"
 Changelog = "https://github.com/wenbinyugroup/OpenSG/blob/main/CHANGELOG.md"
 
