@@ -220,47 +220,6 @@ solid colored by material and the shell colored by layup.
 ![BAR-URC segment 10/11, solid and shell](_generated/tapered_shell_segment/taper_pair_10_11.png)
 """ % (mesh["shell"], short(files["shell"]), mesh["solid"], mesh["left"], mesh["right"])),
         md("""
-Shell layups, plies listed from the first ply (material / thickness m / angle deg). Trailing edge = x min, leading
-edge = x max.
-
-| set | elements | location | plies | total thickness (m) |
-|---|---|---|---|---|
-| layup_0 | 280 | trailing edge glass_uni strip, both surfaces, x -2.41 to -1.89 m | glass_triax / 0.005 / 0<br>glass_uni / 0.01 / 0<br>glass_triax / 0.003 / 0 | 0.018 |
-| layup_1 | 245 | -y surface panel, x -1.68 to -0.12 m | glass_triax / 0.005 / 0<br>medium_density_foam / 0.048 / 0<br>glass_triax / 0.003 / 0 | 0.056 |
-| layup_2 | 490 | spar caps, both surfaces, x 0.05 to 0.91 m | glass_triax / 0.005 / 0<br>carbon_uni_industry_baseline / 0.04 / 0<br>glass_triax / 0.003 / 0 | 0.048 |
-| layup_3 | 210 | -y surface panel next to the leading edge, x 1.07 to 2.06 m | glass_triax / 0.005 / 0<br>medium_density_foam / 0.067 / 0<br>glass_triax / 0.003 / 0 | 0.075 |
-| layup_4 | 140 | leading edge glass_uni strip, both surfaces, x 1.98 to 2.11 m | glass_triax / 0.005 / 0<br>glass_uni / 0.005 / 0<br>glass_triax / 0.003 / 0 | 0.013 |
-| layup_5 | 210 | +y surface panel next to the leading edge, x 1.09 to 2.07 m | glass_triax / 0.005 / 0<br>medium_density_foam / 0.038 / 0<br>glass_triax / 0.003 / 0 | 0.046 |
-| layup_6 | 245 | +y surface panel, x -1.66 to -0.14 m | glass_triax / 0.005 / 0<br>medium_density_foam / 0.077 / 0<br>glass_triax / 0.003 / 0 | 0.085 |
-| layup_7 | 210 | shear web at x = 0.96 m | glass_biax / 0.002 / 0<br>medium_density_foam / 0.052 / 0<br>glass_biax / 0.002 / 0 | 0.056 |
-| layup_8 | 210 | shear web at x = 0.00 m | glass_biax / 0.002 / 0<br>medium_density_foam / 0.03 / 0<br>glass_biax / 0.002 / 0 | 0.034 |
-
-Materials, the same values in the shell and the solid yaml (E and G in Pa, density in kg/m^3). Adhesive is in the
-solid only, no shell layup uses it. The shell yaml also lists Gelcoat, resin and steel, which no layup uses.
-
-| material | E1 | E2 | E3 | G12 | G13 | G23 | nu12 | nu13 | nu23 | density |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Adhesive | 3.9e+09 | 3.9e+09 | 3.9e+09 | 1.5e+09 | 1.5e+09 | 1.5e+09 | 0.3 | 0.3 | 0.3 | 1100 |
-| glass_biax | 1.10231e+10 | 1.10231e+10 | 1.60477e+10 | 1.32314e+10 | 3.48748e+09 | 3.48748e+09 | 0.688074 | 0.117173 | 0.117173 | 1940 |
-| glass_triax | 2.82114e+10 | 1.62388e+10 | 1.58355e+10 | 8.24822e+09 | 3.49124e+09 | 3.49124e+09 | 0.497511 | 0.18091 | 0.27481 | 1940 |
-| glass_uni | 4.37e+10 | 1.65e+10 | 1.545e+10 | 3.265e+09 | 3.495e+09 | 3.48e+09 | 0.262 | 0.264 | 0.35 | 1940 |
-| medium_density_foam | 1.425e+08 | 1.425e+08 | 1.425e+08 | 5.4e+07 | 5.4e+07 | 5.4e+07 | 0.3194 | 0.3194 | 0.3194 | 130 |
-| carbon_uni_industry_baseline | 1.57599e+11 | 9.1e+09 | 9.1e+09 | 4.131e+09 | 4.131e+09 | 2.689e+09 | 0.3133 | 0.3133 | 0.47066 | 1600 |
-
-Wall area of each material at the two ends (m^2): shell = edge length x ply thickness over the end ring, solid =
-area of the end face elements.
-
-| material | left shell | left solid | left shell/solid | right shell | right solid | right shell/solid |
-|---|---|---|---|---|---|---|
-| Adhesive | 0 | 0.007327 | 0 | 0 | 0.006851 | 0 |
-| carbon_uni_industry_baseline | 0.077251 | 0.076734 | 1.007 | 0.077255 | 0.076698 | 1.007 |
-| glass_biax | 0.007914 | 0.009650 | 0.820 | 0.007507 | 0.009134 | 0.822 |
-| glass_triax | 0.076424 | 0.075333 | 1.014 | 0.073363 | 0.072002 | 1.019 |
-| glass_uni | 0.013408 | 0.011052 | 1.213 | 0.013390 | 0.010421 | 1.285 |
-| medium_density_foam | 0.443672 | 0.416810 | 1.064 | 0.417923 | 0.389231 | 1.074 |
-| total | 0.618670 | 0.596905 | 1.036 | 0.589437 | 0.564338 | 1.044 |
-"""),
-        md("""
 ## The two ends
 
 The shell segment solves its two end sections first. Below, each shell end section against the solid end face
@@ -300,7 +259,7 @@ The shell segment against the solid segment, %% = shell vs solid. The solid segm
         md("""
 ## The shell and solid walls
 
-The two models do not hold the same amount of each material in the wall (the area table above, both ends): the
+The two models do not hold the same amount of each material in the wall (wall area per material at both end faces): the
 shell has 21 to 29 %% more glass_uni, 6 to 7 %% more foam and 18 %% less glass_biax, and no adhesive, which takes
 0.0069 to 0.0073 m^2 in the solid. Carbon and glass_triax agree within 2 %%, the total wall area is 3.6 to 4.4 %%
 larger in the shell. Measured C11, shell vs solid: %+.2f %% at the left end, %+.2f %% at the right end, %+.2f %%
