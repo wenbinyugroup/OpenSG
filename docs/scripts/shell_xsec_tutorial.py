@@ -135,7 +135,6 @@ def main(repo, src, run):
     out_text = open(os.path.join(run, "shell_cross_section.out")).read()
     shutil.copy(os.path.join(run, "shell_cross_section.out"), gen)
     fx_shell = np.loadtxt(os.path.join(case, "fenicsx_shell_6x6.txt"))
-    fx_time = float(open(os.path.join(case, "fenicsx_shell_6x6.txt")).read().split("time_s")[1].split()[0])
     fx_solid = np.loadtxt(os.path.join(case, "fenicsx_solid_6x6.txt"))
     kpath = os.path.join(case, "seg10_left.sg.K")
     vabs = read_K(kpath) if os.path.exists(kpath) else None
@@ -231,10 +230,9 @@ DISCONTINUOUS GALERKIN (DG) APPROACH.**
 |---|---|---|
 | OpenSG shell, `opensg shell_cross_section.yaml` | %.2f | **%.2f** |
 | OpenSG solid section, `opensg tapered_segment_left.yaml` | %.2f | **%.2f** |
-| OpenSG FEniCSx shell (ABD of each layup and Timoshenko 6x6, after the imports) | %.2f | - |
 
 The OpenSG times are those of a second call in one Python session. Each run used 4 threads on one node.
-""" % (tsh[0], tsh[1], tso[0], tso[1], fx_time)),
+""" % (tsh[0], tsh[1], tso[0], tso[1])),
     ]
     nb = {"cells": cells, "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3",
                                                       "language": "python"},
