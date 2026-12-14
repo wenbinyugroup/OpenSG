@@ -287,7 +287,7 @@ def run(path, prof=False, mode="H"):
 _WIDTH = 78
 _ABOUT = ("OpenSG is a multiscale modeling code for composite structures and materials, developed by the Multiscale "
           "Structural Mechanics Laboratory at Purdue University. From a Structure Genome (SG) meshed with solid "
-          "elements (1-D, 2-D or 3-D) or shell elements (line or surface), it computes the constitutive law of a "
+          "elements (1D, 2D or 3D) or shell elements (line or surface), it computes the constitutive law of a "
           "beam, plate or solid model (homogenization) and the local strain and stress fields in the SG "
           "(dehomogenization).")
 _LICENSE = "Open source under the Apache License 2.0: free to use, modify and share."
@@ -324,9 +324,8 @@ def _banner():
     -------
     str
     """
-    from opensg import __version__
     rule = "=" * _WIDTH
-    title = ("OpenSG %s" % __version__).center(_WIDTH).rstrip()
+    title = "OpenSG".center(_WIDTH).rstrip()
     body = ["  " + ln for ln in _justify(_ABOUT, _WIDTH - 4)]
     return "\n".join([rule, title, "-" * _WIDTH] + body + ["", "  " + _LICENSE, rule])
 
