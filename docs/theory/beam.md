@@ -141,7 +141,7 @@ $\partial_1$ terms of $\Gamma_h$ kept.
   of the segment.
 - **Aperiodic (tapered) segment.** Each end face is homogenized as a 2D SG. Its $V_0$ and $V_1$ are prescribed on
   the end nodes of the segment, and the interior is solved with these boundary values. The ends remove the rigid
-  motions, so no constraint row is added. The law is divided by the segment length.
+  motions, so no constraint row is added. The law is divided by the segment length (Bagla et al. 2025b).
 
 Implementation: `sg_homo.homo_solid`, `sg_constraints.boundary_values`, `sg_constitutive.tapered_timoshenko`.
 
@@ -161,6 +161,9 @@ Implementation: `sg_dehom.dehom_solid`.
 
 ## References
 
+- Bagla, A., Camarena, E., and Yu, W. (2025b). Timoshenko beam modeling of realistic wind turbine blades using
+  mechanics of structure genome. In *Proceedings of the ASME 2025 International Mechanical Engineering Congress and
+  Exposition (IMECE2025)*, Memphis, TN, Paper IMECE2025-167634. <https://doi.org/10.1115/IMECE2025-167634>
 - Yu, W. (2025). *Multiscale structural mechanics: Top-down modeling of composite structures using mechanics of
   structure genome*. John Wiley & Sons, Hoboken, NJ. <https://doi.org/10.1002/9781119092704>
 - Yu, W., Hodges, D. H., and Ho, J. C. (2012). Variational asymptotic beam sectional analysis – an updated version.
