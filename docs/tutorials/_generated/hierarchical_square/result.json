@@ -124,5 +124,9 @@
    "case": "2",
    "shell": true
   }
+ ],
+ "inputs": [
+  "hierarchical_square.yaml",
+  "hierarchical_square_loads.txt"
  ]
 }

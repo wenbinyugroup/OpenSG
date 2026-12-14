@@ -184,5 +184,9 @@
    "case": "1",
    "log": null
   }
+ ],
+ "inputs": [
+  "sg_3d_sample.yaml",
+  "sg_3d_sample_loads.txt"
  ]
 }

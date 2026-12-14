@@ -87,5 +87,9 @@
    "field": "all six stresses",
    "case": "4"
   }
+ ],
+ "inputs": [
+  "laminate_plate.yaml",
+  "laminate_plate_loads.txt"
  ]
 }

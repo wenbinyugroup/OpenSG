@@ -152,5 +152,8 @@
    "ref_s": null
   }
  ],
- "solvers": []
+ "solvers": [],
+ "inputs": [
+  "tapered_segment.yaml"
+ ]
 }

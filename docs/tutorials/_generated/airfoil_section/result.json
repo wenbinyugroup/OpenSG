@@ -142,5 +142,9 @@
    "case": "5",
    "log": null
   }
+ ],
+ "inputs": [
+  "airfoil_section.yaml",
+  "airfoil_section_loads.txt"
  ]
 }

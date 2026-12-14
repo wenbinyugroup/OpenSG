@@ -44,5 +44,8 @@
    "ref_s": null
   }
  ],
- "solvers": []
+ "solvers": [],
+ "inputs": [
+  "thermal_conductivity.yaml"
+ ]
 }
