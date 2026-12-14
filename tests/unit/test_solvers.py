@@ -270,3 +270,46 @@ def test_cg_amg_ebe_C_and_g(monkeypatch):
     monkeypatch.setattr(A, "EBE", False)
     Xa = make_solver("cg_amg", J_euu=[(J, cells)], n_unique=n, ndof=6, C=C, g=g)(B)
     assert np.max(np.abs(X - Xa)) < 1e-10 * np.max(np.abs(Xa))
+
+
+def test_direct_falls_back_to_superlu(monkeypatch, capsys):
+    """direct without pypardiso: one screen line, then the superlu solve, bit for bit."""
+    import sys
+    T = np.zeros((N, 3))
+    T[0::3, 0] = T[1::3, 1] = T[2::3, 2] = 1.0
+    ref = _solver("superlu", C=T)(-D["Dhe"])
+    monkeypatch.setitem(sys.modules, "pypardiso", None)
+    capsys.readouterr()
+    X = _solver("direct", C=T)(-D["Dhe"])
+    assert "pypardiso cannot be imported, solving with superlu" in capsys.readouterr().out
+    assert np.array_equal(X, ref)
+
+
+def test_cg_amg_falls_back_to_cg_cheb(monkeypatch, capsys):
+    """cg_amg without pyamg: one screen line, then the cg_cheb solve, bit for bit."""
+    import sys
+    ref = _solver("cg_cheb")(-D["Dhe"])
+    monkeypatch.setitem(sys.modules, "pyamg", None)
+    capsys.readouterr()
+    X = _solver("cg_amg")(-D["Dhe"])
+    assert "pyamg cannot be imported, solving with cg_cheb" in capsys.readouterr().out
+    assert np.array_equal(X, ref)
+
+
+@pytest.mark.parametrize("name,rows", [("cg_cheb", False), ("cg_cheb", True), ("cg_amg", False),
+                                       ("cg_amg", True)])
+def test_cap_warning(name, rows, monkeypatch, capsys):
+    """A CG solver stopped at its iteration cap above its tolerance returns the last iterate and prints one line."""
+    import opensg.sg_solvers as S
+    T = np.zeros((N, 3))
+    T[0::3, 0] = T[1::3, 1] = T[2::3, 2] = 1.0
+    kw = dict(C=T) if rows else {}
+    monkeypatch.setitem(S.SOLVERS, name, (1e-10, 2))
+    capsys.readouterr()
+    X = _solver(name, **kw)(-D["Dhe"])
+    out = capsys.readouterr().out
+    assert out.count("iteration cap reached after 2 iterations") == 1 and out.startswith(name + ":")
+    assert np.all(np.isfinite(X)) and np.max(np.abs(X)) > 0.0
+    monkeypatch.setitem(S.SOLVERS, name, (1e-10, 10000))
+    _solver(name, **kw)(-D["Dhe"])
+    assert "iteration cap" not in capsys.readouterr().out

@@ -9,7 +9,7 @@
    "benchmark": [
     {
      "kind": "dat",
-     "file": "yaml/get_beam_props_from_shell/line_iea22_r020_refined/reference/three_node.dat",
+     "file": "yaml/get_beam_props_from_shell/line_iea22_r020_refined/reference/three_node_s3.dat",
      "key": "const_law",
      "tol": 1e-10
     }
@@ -25,7 +25,7 @@
    "benchmark": [
     {
      "kind": "dat",
-     "file": "yaml/get_beam_props_from_shell/line_iea22_r020_classical/reference/three_node.dat",
+     "file": "yaml/get_beam_props_from_shell/line_iea22_r020_classical/reference/three_node_s3.dat",
      "key": "const_law",
      "tol": 1e-10
     }

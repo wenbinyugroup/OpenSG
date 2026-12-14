@@ -1,5 +1,94 @@
 # Changelog
 
+## 2.3.0 (not released yet)
+
+OpenSG 2.3.0 is a rebuild of the homogenization code from first principles on new modules. Every function is used by
+a route that runs and is tested. The laws of the test SGs equal those of 2.2.3 and SwiftComp within the gates
+stated in the tests (direct solves 1e-10 of max|K|).
+
+### Added
+
+- Public interface in `opensg/__init__.py`: `run`, `msg_homo`, `msg_dehom`, `msg_failure`, `msg_batch`, `read_sg` and
+  `__version__`, so `from opensg import msg_homo` works. These are the stable promise across versions. Every other
+  function stays importable from its module.
+- `opensg.__version__` is the one place of the version. pyproject.toml reads it.
+- `sg_main.py`: the `opensg` command and `run(yaml)`, which calls `msg_homo` and, when the yaml asks, `msg_dehom`,
+  `msg_failure` and `msg_nonlinear`, and writes every output through `sg_write`. `opensg --profile` prints the time
+  per stage (materials, assembly, solve, law). Plain `opensg case.yaml` carries no profiling cost.
+- `sg_errors.py`: `OpenSGError`, `InputError` and `MeshError` (also `ValueError`), `SolverError` (also
+  `RuntimeError`), raised in place of the generic errors, so existing callers keep working.
+- `sg_dehom.py`: dehomogenization, `dehom_solid` and `dehom_shell` (shell two-step recovery as in 2.2.3), picked by
+  `msg_dehom`. Load cases from a dehom block in the SG yaml or from a plain text table (whitespace columns, `#`
+  comments, one header line). Thermal dehomogenization (thermal stress, heat flux).
+- `sg_failure.py`: the SwiftComp failure criteria, failure index and strength ratio from the dehomogenized
+  stresses. Strength and strain limits per material, a top-level failure block in the yaml. Tsai-Wu with
+  SwiftComp's interaction terms.
+- `sg_nonlinear.py`: the nonlinear loop (state variables, load steps, Newton iterations) for the classical beam. Its
+  first Newton step from zero state gives the `msg_homo` law.
+- Saved homogenization: `msg_homo` writes V0, V1 and the law to `<base>.npz` with a format number inside.
+  `msg_dehom` reads it when it matches the SG of the yaml, else runs `msg_homo`.
+- Mass matrix in the result for beam, plate and solid models, shell line SGs included (density default 0). With
+  equal principal inertias the `.out` says so, as SwiftComp does.
+- VTU output for ParaView through `sg_write` (Gauss-point fields in material axes, nodal fields).
+- `msg_batch`: a run over a folder of SG yamls.
+- Mesh check at read time: a zero or negative Jacobian is an error that names the elements. Bad aspect ratio and
+  strongly distorted elements are warnings in the `.ech` file with element numbers. The mesh is never changed.
+- Shell elements follow the input order: MITC4+ on 4-node and MITC3+ on 3-node surface elements, MITC9 on 8- and
+  9-node quads, 6-node triangles. Line elements with 3 nodes (default) or 5 nodes, n-1 drilling rows per element.
+- Shell junctions at the OML: each wall end gets its own mid-surface point tied to the shared OML node by six
+  rigid-link Lagrange rows, so the shear flow passes between wall mid-surfaces.
+- Shell wall reference as a number from the yaml key `reference`: 0 = OML (default), 0.5 = mid-surface, 1 = IML.
+- Solver `superlu` (scipy SuperLU) for users without PARDISO.
+- Optional dependency group `fast` (pypardiso, pyamg). Without it `direct` falls back to `superlu` and `cg_amg` to
+  `cg_cheb`, with one line on screen.
+- Iterative solvers print one line when they stop at the iteration limit above the tolerance and return the last
+  iterate.
+- Unit, regression and benchmark test tiers. SwiftComp results (`.sc.k` laws, local fields) are tests. Plain-text
+  `.dat` test references with 17 significant digits.
+- ruff lint in CI (`ruff.toml`), a publish workflow (`.github/workflows/publish.yml`, trusted publishing to PyPI on
+  a `v*` tag), `constraints-ref.txt` with the reference package versions, `CITATION.cff`, `.zenodo.json`.
+
+### Changed
+
+- `msg_homo(yaml_path)` takes only the yaml. The solver comes from the yaml key `solver` (default `auto`: direct
+  for shells and beams, iterative above about 1.2 million dofs or when the yaml names one).
+- Constraints are Lagrange rows only, solved as one KKT system (no penalty, no null space, no pinned node). Beams:
+  rigid-body rows (3 translations and the twist). Plates and solids: 3 translation rows. Shells: one drilling row
+  per node from the drilling kinematics of 2.2.3.
+- Periodicity per direction pair. A periodic pair is renumbered master-slave. A pair that is not periodic has its
+  two faces cut from the mesh and solved as boundary SGs by the same `homo_solid`, whose laws enter as Dirichlet
+  values. Nodes within the periodic tolerance are moved onto their partner in place, and the `.ech` lists them.
+- One jitted kernel per element shape for every SG, the boundary SGs of a tapered segment included.
+- PARDISO (symmetric indefinite, scaling and weighted matching always on for shell systems) is the direct solver
+  and the default for shells and beams. The iterative default is `cg_amg` (AMG with the rigid modes as near null
+  space and a Chebyshev smoother). Every CG-type solver stops at relative residual 1e-10.
+- The solve runs in units of the SG size, so thin plies in SI units lose no digits.
+- The `.out` holds everything SwiftComp's `.sc.k` holds, in the same layout, with the date, the solver and the run
+  time. No version number in it.
+- Thermal resultants keep OpenSG's sign (SwiftComp prints the opposite sign).
+- Shell surface mass: the wall offset follows the surface normal at each quadrature point (BAR-URC segment 12 mass
+  moments change by up to 1.3e-3).
+- Void SGs: the SG measure comes from the SG bounds for every model, not from the element volume sum.
+- Names: one symbol per role across solid and shell, shape suffixes on variables, NumPy docstrings.
+- Dependencies: the femx list, with `fenics-basix` pinned to 0.8.0, plus `pyyaml`. `pypardiso` and `pyamg` moved to
+  the `fast` extra.
+
+### Removed
+
+- `jetsci`, `petsc4py` and the solvers `cg_gamg` and `cg_stream`.
+- The penalty and null-space constraint routes, `average_rows` and every mean-zero row, the pinned node.
+- The forced raise of linear shells to quadratic elements, plain MITC4, the MITC4 prb variant, MITC6a and
+  `mitc4_g23`.
+- Loads in homogenization, the `scale` key, `aperiodic_axes`, the separate tapered and boundary solvers.
+- Intermediate files (`<base>_boundaries.npz`, `<base>_sg.npz`): data passes in memory.
+- The Kirchhoff-Love shell element and the pyNuMAD route (they stay in the FEniCSx version of OpenSG).
+- `tests/validation_data` and the `.npz` test references (kept in a backup folder).
+
+### Fixed
+
+- Dependent drilling rows on regular quad meshes: one drilling row per node in place of one per element.
+- BAR-URC segment 12 reference replaced by the corrected FEniCSx result (`segment_timo_12_fixed.txt`).
+
 ## Unreleased
 
 ### Fixed

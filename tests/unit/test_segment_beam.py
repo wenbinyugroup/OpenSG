@@ -16,6 +16,7 @@ import jax.numpy as jnp                           # noqa: E402
 from opensg import sg_constraints as SC           # noqa: E402
 from opensg import sg_mesh as M                   # noqa: E402
 from opensg.sg_homo import homo_shell             # noqa: E402
+from opensg.sg_types import SG                    # noqa: E402
 
 jax.config.update("jax_enable_x64", True)
 
@@ -39,7 +40,7 @@ def tube(n_el):
 
 
 def sg_dict(nodes, cells, orient):
-    return dict(msg="shell", header=dict(n_model=1, refined=1, reference=0.5), nodes=nodes, cells=cells,
+    return SG(msg="shell", header=dict(n_model=1, refined=1, reference=0.5), nodes=nodes, cells=cells,
                 orientation=orient, sections=[{"type": "shell", "elementSet": "wall", "layup": [["iso", T, 0.0]]}],
                 materials=[{"name": "iso", "elastic": {"E": [E] * 3, "G": [G] * 3, "nu": [NU] * 3}}],
                 sets={"element": [{"name": "wall", "labels": list(range(1, len(cells) + 1))}]})

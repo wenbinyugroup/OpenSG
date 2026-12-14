@@ -14,6 +14,7 @@ assert struct.calcsize("P") == 8
 jax.config.update("jax_enable_x64", True)
 
 from opensg import sg_constitutive as K           # noqa: E402
+from opensg.sg_types import SG                    # noqa: E402
 from conftest import read_dat                 # noqa: E402
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "constitutive")
@@ -103,7 +104,7 @@ def test_mass_law():
     xs, ys = np.linspace(x0, x0 + b, 5), np.linspace(y0, y0 + h, 3)
     pts = np.array([[x, y] for y in ys for x in xs])
     cells = [[j * 5 + i, j * 5 + i + 1, (j + 1) * 5 + i + 1, (j + 1) * 5 + i] for j in range(2) for i in range(4)]
-    sg = {"materials": {1: {"density": 3.0}, 2: {}}, "mat_id": np.ones(8, int)}
+    sg = SG(materials={1: {"density": 3.0}, 2: {}}, mat_id=np.ones(8, int))
     r = K.mass_law(1, 1.0, sg, pts, cells)
     m, c2, c3 = 3.0 * b * h, x0 + b / 2, y0 + h / 2
     M = r["mass"]
@@ -114,15 +115,15 @@ def test_mass_law():
     assert abs(M[4, 5] + m * c2 * c3) <= 1e-13 * m and abs(M[0, 5] + m * c2) <= 1e-14 * m
     assert abs(r["i22"] - m * h * h / 12) <= 1e-13 * m and abs(r["i33"] - m * b * b / 12) <= 1e-13 * m
     assert r["angle"] == 0.0
-    sg2 = {"materials": {1: {"density": 2540.0}, 2: {"density": 1200.0}}, "mat_id": np.array([1, 1, 2, 2])}
+    sg2 = SG(materials={1: {"density": 2540.0}, 2: {"density": 1200.0}}, mat_id=np.array([1, 1, 2, 2]))
     z = np.linspace(-5e-4, 5e-4, 5)[:, None]
     p = K.mass_law(2, 1.0, sg2, z, [[0, 1], [1, 2], [2, 3], [3, 4]])
     assert abs(p["mass"][3, 3] - 3740.0 * 5e-4 ** 3 / 3) <= 1e-14 * p["mass"][3, 3]        # SwiftComp line2: 15/16
     assert abs(p["mass"][0, 4] - (1200.0 - 2540.0) * 5e-4 ** 2 / 2) <= 1e-14 * 1e-3
     assert abs(K.mass_law(3, b * h, sg, pts, cells)["density"] - 3.0) <= 1e-14
     t, L, ref = 0.01, 2.0, 0.0
-    shell = {"materials": [{"name": "a", "density": 1000.0}, {"name": "b"}],
-             "sections": [{"layup": [["a", t / 2, 0.0], ["b", t / 2, 0.0]]}]}
+    shell = SG(msg="shell", materials=[{"name": "a", "density": 1000.0}, {"name": "b"}],
+               sections=[{"layup": [["a", t / 2, 0.0], ["b", t / 2, 0.0]]}])
     w = K.mass_law(1, 1.0, shell, np.array([[0.0, 0.0], [L / 2, 0.0], [L, 0.0]]), [[0, 1], [1, 2]],
                    np.array([[0.0, 1.0], [0.0, 1.0]]), np.array([0, 0]), ref)
     mw = 1000.0 * t / 2 * L
@@ -153,7 +154,7 @@ def test_mass_law_quadratic_surfaces():
     the wall integral m = rho t 2 pi R, M44 = rho 2 pi R (R^3 - (R - t)^3) / 3: measured 1.5e-6 and 4.7e-6
     (work/MS/gate_r3.txt), error of order h^4. Equal principal inertias flagged, angle 0."""
     rho, t, R, Lz = 1500.0, 0.05, 1.0, 0.5
-    shell = {"materials": [{"name": "a", "density": rho}], "sections": [{"layup": [["a", t, 0.0]]}]}
+    shell = SG(msg="shell", materials=[{"name": "a", "density": rho}], sections=[{"layup": [["a", t, 0.0]]}])
     m, polar = rho * t * 2 * np.pi * R, rho * 2 * np.pi * R * (R ** 3 - (R - t) ** 3) / 3
     for nn in (8, 9, 6):
         P, cells, e3 = _tube(32, nn, R, Lz)
@@ -170,6 +171,6 @@ def test_mass_law_principal_equal():
         c, s = np.cos(np.radians(a)), np.sin(np.radians(a))
         P = np.array([[x, y] for y in ys for x in xs]) @ np.array([[c, s], [-s, c]])
         cells = [[j * 5 + i, j * 5 + i + 1, (j + 1) * 5 + i + 1, (j + 1) * 5 + i] for j in range(4) for i in range(4)]
-        r = K.mass_law(1, 1.0, {"materials": {1: {"density": 7.0}}, "mat_id": np.ones(16, int)}, P, cells)
+        r = K.mass_law(1, 1.0, SG(materials={1: {"density": 7.0}}, mat_id=np.ones(16, int)), P, cells)
         assert r["principal_equal"] is equal
         assert abs(r["angle"] - (0.0 if equal else a)) <= 1e-12

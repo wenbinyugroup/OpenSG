@@ -5,8 +5,8 @@ cells:           element connectivity, node numbers (E, N)
 periodic_cells:  element connectivity in the periodic (master) node numbers (E, N)
 v_g:             global vector, nodes unraveled (V*U,)
 v_en:            element-node values (E, N, U)
-U:               dofs per node
-num_nodes:       number of global (periodic) nodes
+U:               dofs per node (int)
+num_nodes:       number of global (periodic) nodes (int)
 """
 from functools import partial
 from typing import Any
@@ -21,10 +21,22 @@ def mesh_to_jax(
     vertices: np.ndarray[Any, np.dtype[np.float32|np.float64]],
     cells: np.ndarray[Any, np.dtype[np.uint64]],
 ) -> jnp.ndarray:
-    """In: vertices (V, D), cells (E, N).  Out: element node coordinates x_end (E, N, D)."""
-    j_vertices = jnp.array(vertices)
-    j_cells = jnp.array(cells)
-    x_end = j_vertices[j_cells]
+    """Element node coordinates of a mesh as a jax array.
+
+    Parameters
+    ----------
+    vertices : ndarray, shape (V, D)
+        Node coordinates.
+    cells : ndarray of int, shape (E, N)
+        Element connectivity.
+
+    Returns
+    -------
+    x_end : jax.Array, shape (E, N, D)
+    """
+    x_vd = jnp.array(vertices)
+    cells_en = jnp.array(cells)
+    x_end = x_vd[cells_en]
     return x_end
 
 
@@ -32,7 +44,19 @@ def mesh_to_jax(
 def transform_global_unraveled_to_element_node(
     periodic_cells: jnp.ndarray, v_g: jnp.ndarray, U: int =3
 ):
-    """In: periodic_cells (E, N), v_g (V*U,), U.  Out: element-node values (E, N, U)."""
+    """Gather a global vector to element-node values.
+
+    Parameters
+    ----------
+    periodic_cells : jax.Array of int, shape (E, N)
+    v_g : jax.Array, shape (V*U,)
+    U : int
+        Dofs per node.
+
+    Returns
+    -------
+    jax.Array, shape (E, N, U)
+    """
     return v_g.reshape(-1, U)[periodic_cells]
 
 
@@ -40,8 +64,20 @@ def transform_global_unraveled_to_element_node(
 def transform_element_node_to_global_unraveled_sum(
     periodic_cells: jnp.ndarray, v_en: jnp.ndarray, num_nodes:int
 ):
-    """In: periodic_cells (E, N), v_en (E, N, U), num_nodes.  Out: summed global vector (num_nodes*U,)."""
+    """Scatter-add element-node values to a global vector.
+
+    Parameters
+    ----------
+    periodic_cells : jax.Array of int, shape (E, N)
+    v_en : jax.Array, shape (E, N, U)
+    num_nodes : int
+        Number of global nodes V.
+
+    Returns
+    -------
+    jax.Array, shape (V*U,)
+    """
     ndof = v_en.shape[-1]
-    v_g_nodes = jnp.zeros((num_nodes, ndof), dtype=v_en.dtype)
-    v_g_nodes = v_g_nodes.at[periodic_cells].add(v_en)
-    return v_g_nodes.ravel()
+    v_vu = jnp.zeros((num_nodes, ndof), dtype=v_en.dtype)
+    v_vu = v_vu.at[periodic_cells].add(v_en)
+    return v_vu.ravel()

@@ -1,9 +1,12 @@
 # Input reference
 
-One SG is one yaml file. The reader is `sg_utilities.read_sg`. The mesh blocks (`nodes`, `cells`, `elements`,
-`orientation`, `mat_id`) are read by a byte scanner without the yaml parser (`sg_utilities._mesh_rows`), the rest
-by PyYAML. Every number is read as float64. The keys below are the ones the code reads: the source of each row is
-given as `file:function`.
+One SG is one yaml file. The reader is `sg_utilities.read_sg`. It checks the file once against the key table
+`sg_utilities.YAML_KEYS` (this page is generated from the same table by `docs/scripts/input_reference.py`): a value
+of the wrong type or outside the allowed values raises `InputError` with the key, the value found and what is
+allowed. A key the table does not hold is read past with a warning that names it and the closest known key.
+
+The mesh blocks (`nodes`, `cells`, `elements`, `orientation`, `mat_id`) are read by a byte scanner without the yaml
+parser (`sg_utilities._mesh_rows`), the rest by PyYAML. Every number is read as float64.
 
 ## Units
 
@@ -12,101 +15,193 @@ and Pa, or mm and MPa). The law comes back in the same units. Inside the solve t
 size and the moduli by the nearest power of 2 to the largest modulus, then the law is scaled back
 (`sg_constitutive.unit_scale`, `sg_constitutive.scale_back`, {doc}`../theory/units_solvers`).
 
-## Header keys
+In the tables, allowed `a|b` means one of the values, `lo..hi` a closed range, `n|m values` the count of a list,
+followed by the range of each value. Default `required`: the check refuses the block without the key.
 
-| key | type | default | allowed | meaning | read in |
+## Top-level keys
+
+The SG dimension of `msg: solid` decides the element tables (`sg_mesh.build_batches`): 1-D line elements, 2-D triangles and quadrilaterals, 3-D tetrahedra and hexahedra. Beam (`n_model: 1`): a 2-D SG lies in the `(x2, x3)` plane, a 3-D SG has the beam axis along the third column. Plate: the thickness along the last column.
+
+| key | type | default | units | allowed | meaning |
 |---|---|---|---|---|---|
-| `msg` | str | from the mesh keys | `solid`, `shell` | SG meshed with solid elements, or with Reissner-Mindlin wall elements | `sg_utilities:read_sg` |
-| `n_model` | int | none, required | `1`, `2`, `3` | macro model: 1 beam, 2 plate, 3 solid | `sg_homo:msg_homo` |
-| `refined` | int | none, required for `n_model` 1 and 2 | `0`, `1` | 0 classical, 1 refined (Timoshenko beam, Reissner-Mindlin plate). Ignored for `n_model: 3` | `sg_homo:msg_homo` |
-| `solver` | str | `auto` | `auto`, `direct`, `superlu`, `cg_amg`, `cg_cheb`, `iterative` | linear solver ({doc}`../theory/units_solvers`) | `sg_homo:msg_homo`, `sg_solvers:make_solver` |
-| `aperiodic` | int | `0` | `0`, `1` | 1 forces the aperiodic route along the first macro direction even when its faces match | `sg_homo:homo_solid`, `sg_homo:homo_shell` |
-| `omega` | float | the SG measure | > 0 | the measure the law is divided by, for `n_model: 3` only (volume of a 3-D SG, area of a 2-D SG). Use it for an SG with voids at its boundary | `sg_homo:homo_solid`, `sg_homo:homo_shell` |
-| `reference` | float | `0.0` | 0 to 1 | `msg: shell` only: wall reference surface, 0 OML (outer mold line, the default), 0.5 mid-surface, 1 IML (inner mold line), any value between | `sg_homo:homo_shell` (`REFERENCE_DEFAULT`) |
-| `dim` | int | from the node spread | `1`, `2`, `3` | SG dimension of a `msg: solid` SG. Without it the highest coordinate column with a spread above 1e-9 times the largest spread decides | `sg_utilities:read_sg` |
-| `analysis` | str | none | any | read and kept in the header, no route reads it | `sg_utilities:read_sg` |
+| `msg` | str | from the mesh keys | - | solid\|shell | SG meshed with solid elements, or with Reissner-Mindlin wall elements |
+| `n_model` | int | required by msg_homo | - | 1\|2\|3 | macro model: 1 beam, 2 plate, 3 solid |
+| `refined` | int | required by msg_homo for n_model 1 and 2 | - | 0\|1 | 0 classical, 1 refined (Timoshenko beam, Reissner-Mindlin plate), ignored for n_model 3 |
+| `solver` | str | auto | - | auto\|iterative\|direct\|superlu\|cg_cheb\|cg_amg | linear solver |
+| `aperiodic` | int | 0 | - | 0\|1 | 1 forces the aperiodic route along the first macro direction even when its faces match |
+| `omega` | float | the SG measure | length^dim | > 0 | measure the law is divided by, n_model 3 only, for an SG with voids at its boundary |
+| `reference` | float | 0 | - | 0..1 | msg: shell wall reference surface, 0 OML, 0.5 mid-surface, 1 IML |
+| `dim` | int | from the node spread | - | 1\|2\|3 | SG dimension of a msg: solid SG |
+| `analysis` | any | none | - | - | kept in the header, no route reads it |
+| `nodes` | mesh | required | length | - | node coordinates, one row of 1 to 3 numbers per node |
+| `cells` | mesh | cells or elements | - | - | elements, 0-based node numbers in gmsh order |
+| `elements` | mesh | cells or elements | - | - | elements, 1-based node numbers in gmsh order |
+| `mat_id` | mesh | one material, or the element sets | - | - | 1-based material id of each element |
+| `orientation` | mesh | the SG frame | - | - | element frame, 9 numbers per element (msg: shell e1 e2 e3, e3 the inward wall normal) |
+| `elementOrientations` | mesh | none | - | - | older spelling of orientation |
+| `materials` | materials | required | - | - | {id: material block} or a list of material blocks |
+| `sets` | block sets | none | - | - | element sets |
+| `sections` | blocks section | none | - | - | msg: shell wall layups, or the plies of a 1-D layup SG |
+| `sg` | block sg | none | - | - | header of a 1-D layup SG |
+| `dehom` | block dehom | none | - | - | load cases of the dehomogenization |
+| `failure` | block failure | none | - | - | failure criteria and load cases |
+| `nonlinear` | block nonlinear | none | - | - | macro strain of the nonlinear classical beam |
 
-The SG dimension of `msg: solid` decides the element tables (`sg_mesh.build_batches`): 1-D line elements,
-2-D triangles and quadrilaterals, 3-D tetrahedra and hexahedra.
+## Material block
 
-## msg: solid
+One entry of `materials`. `type` 0 reads `E` and `nu` (G = E / (2 (1 + nu))), 1 reads `engineering` or `elastic`, 2 reads `C`. The list form gives `name` and `elastic`. A block with `conductivity` alone and no elastic keys runs the conduction alone. An SG whose materials give `cte` or `conductivity` must be periodic in every macro direction.
 
-| key | type | meaning |
-|---|---|---|
-| `nodes` | list of rows of 1 to 3 floats | node coordinates. Beam (`n_model: 1`): a 2-D SG in the `(x2, x3)` plane (the cross-section), a 3-D SG with the beam axis along the third column (mesh z, `sg_homo._BEAM_AXES`). Plate: the thickness along the last column. |
-| `cells` | list of int rows | elements, 0-based node numbers in gmsh order. A file may mix element types. |
-| `elements` | list of int rows | the same, 1-based (the other spelling) |
-| `mat_id` | list of int | 1-based material id of each element |
-| `sets: element:` | list of `{name, labels}` | instead of `mat_id`: one set per material, by material name or by position, `labels` 1-based element numbers or `all` (`sg_utilities._mat_id_from_sets`) |
-| `materials` | dict `{id: block}` or list of blocks | see the material table below |
-| `orientation` | list of rows of 9 floats | element frame of each element: three unit vectors, each written in the order (y2, y3, axial) (`sg_utilities.elem_rotation_from_yaml`). `elementOrientations` is read as the same key. Without it the element frame is the SG frame. |
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `type` | int | from the keys given | - | 0\|1\|2 | 0 isotropic, 1 orthotropic, 2 anisotropic |
+| `name` | id | the material id | - | - | name used by element sets and layups |
+| `E` | numbers | none | stress | 1\|3 values > 0 | Young's modulus, or E1 E2 E3 |
+| `G` | numbers | none | stress | 1\|3 values > 0 | shear modulus, or G12 G13 G23 |
+| `nu` | numbers | none | - | 1\|3 values | Poisson ratio, or nu12 nu13 nu23 |
+| `elastic` | block elastic | none | - | - | E, G and nu of the list form |
+| `engineering` | numbers | none | stress | 9 values | E1 E2 E3 G12 G13 G23 nu12 nu13 nu23 |
+| `C` | numbers | none | stress | 36 values | 6 x 6 stiffness, order 11 22 33 23 13 12 |
+| `angle` | float | 0 | degree | - | ply angle about y3, fiber at +angle |
+| `density` | float | 0 | mass/length^3 | >= 0 | mass per unit volume |
+| `rho` | float | 0 | mass/length^3 | >= 0 | older spelling of density |
+| `cte` | numbers | none | 1/temperature | 1\|3\|6 values | thermal expansion: 1 isotropic, 3 alpha11 alpha22 alpha33, 6 with 2alpha23 2alpha13 2alpha12 |
+| `conductivity` | numbers | none | power/(length temperature) | 1\|3\|6 values | k11 k22 k33 k23 k13 k12, 1 isotropic, 3 the diagonal |
+| `strength` | block strength | none | stress | - | strengths for the failure criteria |
+| `strain_limit` | block strength | none | - | - | strain limits for the failure criteria |
+| `criterion` | criterion | the failure block | - | - | failure criterion of this material |
+| `aux` | any | none | - | - | written by other tools, not read |
+| `full_name` | any | none | - | - | written by other tools, not read |
 
-### Material block
+## elastic block of a material
 
-| key | type | default | meaning |
-|---|---|---|---|
-| `type` | int | from the keys given | 0 isotropic (`E`, `nu`), 1 orthotropic (`engineering` or `elastic`), 2 anisotropic (`C`) |
-| `E`, `nu` | float | none | isotropic modulus and Poisson ratio, G = E / (2 (1 + nu)) (`sg_utilities.build_material_C`) |
-| `engineering` | 9 floats | none | E1 E2 E3 G12 G13 G23 nu12 nu13 nu23 (`sg_utilities.C_from_eng`) |
-| `elastic: {E, G, nu}` | 3 values each, or 1 | none | the list form, read into `engineering` (`sg_utilities._material_list_entry`) |
-| `C` | 6 x 6 floats | none | stiffness in the order 11 22 33 23 13 12, engineering shear strains |
-| `angle` | float, degrees | `0` | ply angle about y3, fiber at +angle (`sg_utilities.rotate_C`) |
-| `density` or `rho` | float | `0` | mass per unit volume, for the mass matrix (`sg_constitutive.mass_law`) |
-| `cte` | 1, 3 or 6 floats | none | thermal expansion: 1 isotropic, 3 alpha11 alpha22 alpha33, 6 alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12 (`sg_constitutive.cte_column`). Given for any material, the thermal law is computed. |
-| `conductivity` | 1, 3 or 6 floats | none | k11 k22 k33 k23 k13 k12 (`sg_constitutive.conductivity_tensor`). Given for every material and `n_model: 3`, the effective conductivity is computed. A material block with the conductivity alone and no elastic keys runs the conduction alone. |
-| `name` | str | id | used by element sets and by layups |
+Three values each are E1 E2 E3, G12 G13 G23, nu12 nu13 nu23.
 
-An SG whose materials give `cte` or `conductivity` must be periodic in every macro direction
-(`sg_homo.homo_solid` refuses it otherwise).
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `E` | numbers | required | stress | 1\|3 values > 0 | Young's modulus, or E1 E2 E3 |
+| `G` | numbers | required | stress | 1\|3 values > 0 | shear modulus, or G12 G13 G23 |
+| `nu` | numbers | required | - | 1\|3 values | Poisson ratio, or nu12 nu13 nu23 |
 
-### 1-D layup SG (plate)
+## strength and strain_limit blocks of a material
 
-A `msg: solid` file with `sections` and `elements` but no `cells` and no `orientation` is a 1-D layup SG
-(`sg_utilities._read_plate_1d`): one 5-node line element per ply, each section `{elementSet, material, angle,
-thickness}`, and `sg: {reference_fraction}` for the reference plane (0 bottom to 1 top). The layup SG is built by
-`sg_utilities.layup_sg` with `LAYUP_ELEMENT_ORDER = 4` (5 nodes per ply).
+Stresses in `strength`, strains in `strain_limit`. Isotropic: `Xt Xc S`. Orthotropic and anisotropic: `Xt Yt Zt Xc Yc Zc S23 S13 S12`. Compressive strengths are positive.
 
-## msg: shell
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `Xt` | float | none | stress | > 0 | tension along 1, isotropic: the tension |
+| `Yt` | float | none | stress | > 0 | tension along 2 |
+| `Zt` | float | none | stress | > 0 | tension along 3 |
+| `Xc` | float | none | stress | > 0 | compression along 1, isotropic: the compression |
+| `Yc` | float | none | stress | > 0 | compression along 2 |
+| `Zc` | float | none | stress | > 0 | compression along 3 |
+| `S23` | float | none | stress | > 0 | shear in the 2-3 plane |
+| `S13` | float | none | stress | > 0 | shear in the 1-3 plane |
+| `S12` | float | none | stress | > 0 | shear in the 1-2 plane |
+| `S` | float | none | stress | > 0 | isotropic shear |
 
-A shell SG is meshed with wall elements on the reference surface of the walls (SPEC UPDATE 19 and 20).
+## sets block
 
-| key | type | meaning |
-|---|---|---|
-| `nodes` | rows of 3 floats | nodes on the reference surface |
-| `elements` | 1-based int rows | line elements of 3 to 5 nodes (2-D cross-section SG) or surface elements of 3, 4, 6, 8 or 9 nodes (3-D SG). 2-node line elements are refused (`sg_mesh.line_order`). |
-| `sets: element:` | list of `{name, labels}` | element sets the sections name |
-| `sections` | list of `{elementSet, layup}` | `layup`: plies from the OML side first, each `[material name, thickness, angle in degrees]` |
-| `orientation` | rows of 9 floats | per element: e1, e2, e3. e3 is the wall normal pointing inward. A surface element takes e1 from this row projected on its tangent plane (`sg_mesh.surface_e1`). |
-| `materials` | list of `{name, density, elastic: {E, G, nu}}` | ply materials, 3 values each for E, G, nu |
+Instead of `mat_id`: one element set per material, by material name or by position.
 
-Routes of `msg: shell` (`sg_homo.homo_shell`):
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `element` | blocks set | none | - | - | element sets |
+
+## One element set
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `name` | id | none | - | - | set name, a material name or a section elementSet |
+| `labels` | labels | none | - | - | 1-based element numbers, or all |
+
+## One section
+
+`msg: shell`: `elementSet` and `layup`. A `msg: solid` file with `sections` and `elements` but no `cells` and no `orientation` is a 1-D layup SG (`sg_utilities._read_plate_1d`): one 5-node line element per ply, each section `elementSet`, `material`, `angle`, `thickness`.
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `elementSet` | id | required | - | - | element set of the section |
+| `layup` | layup | none | length, degree | - | msg: shell plies from the OML side, each [material name, thickness, angle] |
+| `material` | id | none | - | - | 1-D layup SG: material name of the ply |
+| `angle` | float | 0 | degree | - | 1-D layup SG: ply angle |
+| `thickness` | float | the element span | length | > 0 | 1-D layup SG: ply thickness |
+| `type` | any | none | - | - | written by other tools, not read |
+
+## sg block of a 1-D layup SG
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `reference_fraction` | float | from the node coordinates | - | 0..1 | reference plane of a 1-D layup SG, 0 bottom, 1 top |
+| `type` | any | none | - | - | written by other tools, not read |
+| `thickness` | any | none | - | - | written by other tools, not read |
+| `n_ply` | any | none | - | - | written by other tools, not read |
+| `n_per_layer` | any | none | - | - | written by other tools, not read |
+| `elem_order` | any | none | - | - | written by other tools, not read |
+
+## dehom block
+
+Read by `sg_dehom.read_dehom`. Without `table`, a file `<base>_loads.txt` next to the yaml is read when it exists (`sg_dehom.LOAD_FILE`).
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `cases` | blocks case | none | - | - | load cases |
+| `table` | str | <base>_loads.txt when it exists | - | - | load file, path from the yaml folder |
+| `vtu` | bool | false | - | true\|false | write the ParaView files of every load case |
+
+## One load case (dehom and failure)
+
+`values` holds one number per macro strain of the model: 4 Euler-Bernoulli, 6 Timoshenko, 6 classical plate, 8 Reissner-Mindlin, 6 solid.
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `case` | id | required | - | - | load case id |
+| `kind` | str | required | - | strain\|force | the values are macro strains or stress resultants |
+| `values` | numbers | none | - | - | one value per macro strain of the model |
+| `d1` | numbers | none | - | 6 values | x1 derivative of the refined plate strains |
+| `d2` | numbers | none | - | 6 values | x2 derivative of the refined plate strains |
+| `dT` | float | none | temperature | - | uniform temperature change |
+| `grad` | numbers | none | temperature/length | 3 values | macro temperature gradient |
+
+## failure block
+
+Read by `sg_failure.msg_failure`. Without `cases` and `table` the dehom cases are used. The criteria: `max_principal_stress`, `max_principal_strain`, `max_shear_stress`, `max_shear_strain`, `mises`, `max_stress`, `max_strain`, `tsai_hill`, `tsai_wu`, `hashin` (the first five for isotropic materials).
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `criterion` | criterion | required unless every material names one | - | - | one criterion, or {material name: criterion} |
+| `cases` | blocks case | the dehom cases | - | - | load cases |
+| `table` | str | none | - | - | load file, path from the yaml folder |
+| `strengths` | str | none | - | force\|strain | strength ratios under unit loads of this kind |
+| `envelope` | block envelope | none | - | - | failure envelope in one load plane |
+
+## envelope block of the failure block
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `kind` | str | force | - | force\|strain | load kind of the envelope |
+| `directions` | numbers | required | - | 2 values >= 1 | the two 1-based load directions |
+
+## nonlinear block
+
+Read by `sg_nonlinear.nonlinear_block` for `msg: solid`, `n_model: 1`, `refined: 0` on a 2-D SG only.
+
+| key | type | default | units | allowed | meaning |
+|---|---|---|---|---|---|
+| `strain` | numbers | required | - | - | macro strain eps11 k1 k2 k3 |
+| `steps` | int | 1 | - | >= 1 | load steps |
+| `tol` | float | 1e-9 | - | > 0 | residual over load, 2-norms, per step |
+| `max_iter` | int | 25 | - | >= 1 | Newton iterations per step |
+
+## Routes of msg: shell
 
 | mesh | `n_model: 1` | `n_model: 3` |
 |---|---|---|
-| line elements | beam cross-section | solid SG periodic in its plane |
-| surface elements | 3-D segment periodic along its axis, or aperiodic (tapered, or `aperiodic: 1`) | solid SG periodic along x1, x2, x3 |
+| line elements of 3 to 5 nodes | beam cross-section | solid SG periodic in its plane |
+| surface elements of 3, 4, 6, 8 or 9 nodes | 3-D segment periodic along its axis, or aperiodic (tapered, or `aperiodic: 1`) | solid SG periodic along x1, x2, x3 |
 
-`n_model: 2` with a shell mesh is refused.
+`n_model: 2` with a shell mesh is refused. 2-node line elements are refused (`sg_mesh.line_order`).
 
-## The dehom block
-
-```yaml
-dehom:
-  cases:
-  - case: 1
-    kind: force          # strain | force
-    values: [1000.0, 10.0, 20.0, 30.0]
-  table: loads.txt       # optional, path from the yaml folder
-```
-
-`sg_dehom.read_dehom` reads the keys `cases` and `table` (any other key is refused). Each case has `case` (id),
-`kind` (`strain` or `force`), `values` (one per macro strain of the model: 4 Euler-Bernoulli, 6 Timoshenko,
-6 classical plate, 8 Reissner-Mindlin, 6 solid), and optionally `d1`, `d2` (6 values each, x1 and x2
-derivatives of the refined plate strains), `dT` (uniform temperature change) and `grad` (3 values, macro
-temperature gradient). Without `table`, a file `<base>_loads.txt` next to the yaml is read when it exists
-(`sg_dehom.LOAD_FILE`).
-
-### Load file
+## Load file
 
 `sg_dehom.read_load_table` reads plain text: text after `#` is a comment, blank lines are skipped, the first other
 line is the header, then one line per load case. Columns are separated by blanks.
@@ -128,29 +223,7 @@ case  kind    F1      M1    M2    M3
 | `g1 g2 g3` | macro temperature gradient dT/dy1 dT/dy2 dT/dy3 (all three) |
 
 Numbers are parsed by Python `float()`, which rounds every decimal string correctly: a value written with 17
-significant digits reads back bit for bit (SPEC UPDATE 37 and 38).
-
-## The nonlinear block
-
-```yaml
-nonlinear:
-  strain: [1e-3, 0.0, 0.0, 0.0]   # eps11 k1 k2 k3
-  steps: 4
-  tol: 1e-9
-  max_iter: 25
-```
-
-Read by `sg_nonlinear.nonlinear_block` for `msg: solid`, `n_model: 1`, `refined: 0` on a 2-D SG only
-(`sg_nonlinear.msg_nonlinear`). Defaults: `steps` 1, `tol` 1e-9 (2-norm of the residual over the 2-norm of the
-load of the step), `max_iter` 25 (`N_STEPS`, `TOL`, `MAX_ITER`).
-
-## The failure block
-
-Read by `sg_failure.msg_failure`: each material carries `strength` (stresses: isotropic `Xt Xc S`, anisotropic
-`Xt Yt Zt Xc Yc Zc S23 S13 S12`) or `strain_limit` (the same names in strain), and the top-level `failure:` block
-gives `criterion` (one name, or one per material name) and `cases` or `table` as the dehom block. The criteria
-(`sg_failure.CRITERIA`): `max_principal_stress`, `max_principal_strain`, `max_shear_stress`, `max_shear_strain`,
-`mises` (isotropic), `max_stress`, `max_strain`, `tsai_hill`, `tsai_wu`, `hashin` (orthotropic and anisotropic).
+significant digits reads back bit for bit.
 
 ## Environment variables
 

@@ -12,6 +12,7 @@ import numpy as np
 from opensg.sg_constraints import rigid_link_rows
 from opensg.sg_homo import homo_shell
 from opensg.sg_mesh import line_junctions
+from opensg.sg_types import SG
 
 E, NU, T = 70e9, 0.3, 0.05
 
@@ -34,7 +35,7 @@ def box(ref, solver="direct"):
             e1 = np.array([0.0, 0.0, 1.0])
             orient.append(np.concatenate([e1, np.cross(n3, e1), n3]))
     G = E / (2 * (1 + NU))
-    return dict(msg="shell", header=dict(n_model=1, refined=0, reference=ref, solver=solver), nodes=nodes,
+    return SG(msg="shell", header=dict(n_model=1, refined=0, reference=ref, solver=solver), nodes=nodes,
                 cells=cells, orientation=np.array(orient),
                 sections=[{"type": "shell", "elementSet": "w", "layup": [["iso", T, 0.0]]}],
                 materials=[{"name": "iso", "elastic": {"E": [E] * 3, "G": [G] * 3, "nu": [NU] * 3}}],

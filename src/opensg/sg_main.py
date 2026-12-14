@@ -1,11 +1,10 @@
-"""sg_main.py -- the opensg command: reads the arguments, runs the steps the yaml asks for, prints the results and
-writes the files through sg_write, and saves the homogenization (<base>.npz, <base>_layups.npz) that
-dehomogenization reads again instead of solving.  No physics here.
-argv:           command-line arguments [case.yaml] or [--profile, case.yaml], None reads sys.argv (list of str)
+"""sg_main.py -- the opensg command and run(yaml).
+
+argv:           arguments [case.yaml], [folder] or [--profile, case.yaml], None reads sys.argv (list of str)
 path:           SG yaml (str)
 prof:           time the homogenization as opensg --profile does (bool)
-r:              msg_homo result of the yaml (dict)
-sg:             SG dict of sg_utilities.read_sg of the yaml (dict)
+homo:           msg_homo result of the yaml (Result)
+sg:             SG of sg_utilities.read_sg of the yaml (sg_types.SG)
 write:          rewrite <base>_layups.npz when a layup of the yaml is missing from it or a saved one is unused (bool)
 """
 import datetime
@@ -18,10 +17,11 @@ import zipfile
 import numpy as np
 import jax
 
-from opensg.sg_utilities import layup_sgs, profile, read_sg, stage, stage_table, stage_timing
+from opensg.sg_utilities import check_header, layup_sgs, msg_batch, profile, read_sg, stage, stage_table, stage_timing
 
 PROFILE_ROWS = 25               # functions listed by "opensg --profile"
 NPZ_TAG = "opensg homogenization npz 1"     # part of every fingerprint: a new tag makes every saved npz stale
+NPZ_FORMAT = 1                  # layout number stored in every saved npz: another number is recomputed, never read
 _NOT_SG = (b"dehom", b"nonlinear", b"failure")    # top-level yaml blocks that do not change the homogenization
 _LAWS = {(1, 0): ("Euler-Bernoulli Beam", "[eps11 kappa1 kappa2 kappa3]"),
          (1, 1): ("Timoshenko Beam", "[eps11 gam12 gam13 kappa1 kappa2 kappa3]"),
@@ -33,24 +33,51 @@ _USAGE = """opensg <case.yaml>             homogenization of the SG: <base>.out,
                                local fields <base>_dehom.txt (and the ParaView files <base>_<case>.vtu and
                                <base>_<case>_gauss.vtu with vtu: true in the block), with a nonlinear block the
                                nonlinear classical beam <base>_nonlinear.txt
+opensg <folder>                every SG yaml of the folder, <folder>/batch_summary.txt
 opensg --profile <case.yaml>   the same, timed by profile (first call, 3 steady calls, peak memory), the time of
                                each pipeline stage, then one more call under cProfile: the time of each OpenSG
                                function"""
 
 
 def _yaml_keys(path, keys):
-    """In:  path, keys top-level scalar keys.  Out: {key: str value} of the ones the file gives (line scan)."""
-    out = {}
+    """Read top-level scalar keys of a yaml by a line scan.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+    keys : tuple of str
+        Top-level keys to look for.
+
+    Returns
+    -------
+    dict
+        {key: str value} of the keys the file gives, comments stripped.
+    """
+    found = {}
     with open(path) as f:
         for line in f:
-            k, sep, v = line.partition(":")
-            if sep and k in keys and k not in out:
-                out[k] = v.split("#")[0].strip()
-    return out
+            key, sep, value = line.partition(":")
+            if sep and key in keys and key not in found:
+                found[key] = value.split("#")[0].strip()
+    return found
 
 
 def _yaml_block(path, key):
-    """In:  path, key.  Out: the top-level block key: of the yaml, parsed alone, None when the file has none."""
+    """Parse one top-level block of a yaml alone.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+    key : str
+        Top-level key of the block.
+
+    Returns
+    -------
+    dict or None
+        The parsed block, None when the file has none.
+    """
     import yaml
     lines, inside = [], False
     with open(path) as f:
@@ -64,30 +91,58 @@ def _yaml_block(path, key):
     return yaml.safe_load("".join(lines))[key] if lines else None
 
 
-def _function_table(f, *args):
-    """One call of f under cProfile: the PROFILE_ROWS OpenSG and fe_jax functions with the largest cumulative time."""
+def _function_table(func, *args):
+    """Print the OpenSG and fe_jax functions with the largest cumulative time of one call under cProfile.
+
+    Parameters
+    ----------
+    func : callable
+        Function to call once.
+    *args
+        Its arguments.
+
+    Returns
+    -------
+    None
+        Prints PROFILE_ROWS rows: cumulative s, own s, calls, function.
+    """
     import cProfile
     import pstats
     pr = cProfile.Profile()
     pr.enable()
-    jax.block_until_ready(f(*args))
+    jax.block_until_ready(func(*args))
     pr.disable()
     rows = []
-    for k, v in pstats.Stats(pr).stats.items():
-        p = k[0].replace("\\", "/")
-        i = max(p.rfind("/opensg/"), p.rfind("/fe_jax/"))
+    for key, stat in pstats.Stats(pr).stats.items():
+        fname = key[0].replace("\\", "/")
+        i = max(fname.rfind("/opensg/"), fname.rfind("/fe_jax/"))
         if i >= 0:
-            rows.append((v[3], v[2], v[1], "%s:%d %s" % (p[i + 1:], k[1], k[2])))
+            rows.append((stat[3], stat[2], stat[1], "%s:%d %s" % (fname[i + 1:], key[1], key[2])))
     rows = sorted(rows, reverse=True)[:PROFILE_ROWS]
     print("\n%10s %10s %8s  function (one call of %s, cumulative = with the functions it calls)"
-          % ("cumul s", "own s", "calls", getattr(f, "__name__", "f")))
+          % ("cumul s", "own s", "calls", getattr(func, "__name__", "f")))
     for cum, own, calls, name in rows:
         print("%10.3f %10.3f %8d  %s" % (cum, own, calls, name))
 
 
 def main(argv=None):
-    """In:  argv [case.yaml] or [--profile, case.yaml], None reads sys.argv
-    Out: exit code, the files of run() written next to the yaml."""
+    """Entry point of the opensg command.
+
+    Parameters
+    ----------
+    argv : list of str or None
+        [case.yaml], [folder] or [--profile, case.yaml], None reads sys.argv.
+
+    Returns
+    -------
+    int
+        Exit code: 0 on success or help, 1 when an SG of the folder fails, 2 on wrong arguments.
+
+    Raises
+    ------
+    SystemExit
+        When the yaml does not exist or the input is refused (ValueError of the pipeline).
+    """
     import sys
     argv = sys.argv[1:] if argv is None else list(argv)
     prof = "--profile" in argv
@@ -96,6 +151,7 @@ def main(argv=None):
         print(_USAGE)
         return 0 if rest[:1] in (["-h"], ["--help"]) else 2
     path = rest[0]
+    if os.path.isdir(path): return 0 if all(r["status"] == "ok" for r in msg_batch(path)) else 1
     if not os.path.exists(path):
         alt = os.path.splitext(path)[0] + ".yaml"
         raise SystemExit("no such file: %s%s" % (path, "\ndid you mean %s ?" % alt if os.path.exists(alt) else ""))
@@ -107,15 +163,27 @@ def main(argv=None):
 
 
 def run(path, prof=False):
-    """In:  path of the SG yaml, prof (time the homogenization as opensg --profile does)
-    Out: {homo: msg_homo result, dehom: msg_dehom result or None, nonlinear: msg_nonlinear result or None}.
-    msg_homo always (<base>.out, <base>.ech, <base>.npz, and <base>_layups.npz for msg: shell), msg_dehom when the
-    yaml has a dehom block (<base>_dehom.txt, the .vtu pairs with vtu: true), msg_nonlinear when it has a nonlinear
-    block (<base>_nonlinear.txt). The homogenization passes on in memory."""
+    """Run every step the yaml asks for, print the results and write the files.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+    prof : bool
+        Time the homogenization as opensg --profile does.
+
+    Returns
+    -------
+    dict
+        homo : dict, msg_homo result.
+        dehom : list of dict or None, msg_dehom result when the yaml has a dehom block.
+        nonlinear : dict or None, msg_nonlinear result when the yaml has a nonlinear block.
+    """
     from opensg.sg_homo import msg_homo
     t_run = time.perf_counter()
     hdr = _yaml_keys(path, ("msg", "n_model", "refined", "solver", "dehom", "nonlinear", "cells", "mat_id",
                             "elements", "sections", "orientation"))
+    check_header(hdr, path)
     n_model = int(hdr.get("n_model", 0) or 0)
     refined = 0 if n_model == 3 else int(hdr.get("refined", 0) or 0)
     shell = str(hdr.get("msg") or ("shell" if {"elements", "sections", "orientation"} <= set(hdr)
@@ -123,17 +191,17 @@ def run(path, prof=False):
     base, name = os.path.splitext(path)[0], os.path.basename(path)
     t0 = time.perf_counter()
     if prof:
-        r, stats = profile(msg_homo, path)
+        homo, stats = profile(msg_homo, path)
         dt = stats["mean"]
         _function_table(msg_homo, path)
     else:
-        r = msg_homo(path)
+        homo = msg_homo(path)
         dt = time.perf_counter() - t0
     stage_timing(prof)
-    _write(r, path, base, dt, n_model, refined, hdr, shell)
+    _write(homo, path, base, dt, n_model, refined, hdr, shell)
     sg = layups = None
     with stage("writing"):
-        save_homo(path, r)
+        save_homo(path, homo)
         if shell:
             sg = read_sg(path)
             layups = shell_layups(path, sg, write=True)
@@ -143,12 +211,12 @@ def run(path, prof=False):
         steady = dict(stats["stages"])
         steady.update(stage_timing(False))
         stage_table(stats["stages_first"], steady)
-    out = dict(homo=r, dehom=None, nonlinear=None)
+    out = dict(homo=homo, dehom=None, nonlinear=None)
     if "dehom" in hdr:
         from opensg.sg_dehom import msg_dehom, read_dehom
         from opensg.sg_write import write_dehom, write_vtu
         cases = read_dehom(path)
-        out["dehom"] = msg_dehom(path, homo=r if layups is None else dict(r, layups=layups), cases=cases)
+        out["dehom"] = msg_dehom(path, homo=homo if layups is None else dict(homo, layups=layups), cases=cases)
         write_dehom(base + "_dehom.txt", cases, out["dehom"], name)
         print("Dehomogenization of %d load case%s stored in %s_dehom.txt"
               % (len(cases), "" if len(cases) == 1 else "s", base))
@@ -159,7 +227,7 @@ def run(path, prof=False):
     if "nonlinear" in hdr:
         from opensg.sg_nonlinear import msg_nonlinear
         from opensg.sg_write import write_nonlinear
-        nl = msg_nonlinear(path, homo=r)
+        nl = msg_nonlinear(path, homo=homo)
         out["nonlinear"] = nl
         write_nonlinear(base + "_nonlinear.txt", nl, name)
         print("Nonlinear classical beam at the macro strain [eps11 k1 k2 k3] = %s: %s after %d Newton iterations"
@@ -173,57 +241,97 @@ def run(path, prof=False):
     return out
 
 
-def _solver_used(solver, r, shell, path):
-    """In:  solver key of the yaml, r, shell, path.  Out: the solver of the fluctuation solve, "auto" and "iterative"
-    resolved as make_solver resolves them (an SG with the conductivity alone is solved by direct)."""
+def _solver_used(solver, homo, shell, path):
+    """Name the solver of the fluctuation solve, "auto" and "iterative" resolved as make_solver resolves them.
+
+    Parameters
+    ----------
+    solver : str
+        Solver key of the yaml.
+    homo : dict
+        msg_homo result.
+    shell : bool
+        msg: shell SG.
+    path : str
+        SG yaml.
+
+    Returns
+    -------
+    str
+        Solver name, "direct" for an SG with the conductivity alone.
+    """
     from opensg.sg_solvers import ITERATIVE_DEFAULT, resolve_auto_solver
-    if r.get("V0") is None:
+    if homo.get("V0") is None:
         return "direct"
     if solver == "iterative":
         return ITERATIVE_DEFAULT
     if solver != "auto":
         return solver
-    n = len(r["V0"])
-    if resolve_auto_solver(n, not shell) == "direct":
+    n_dof = len(homo["V0"])
+    if resolve_auto_solver(n_dof, not shell) == "direct":
         return "direct"
-    return resolve_auto_solver(n, len({len(c) for c in read_sg(path)["cells"]}) == 1)
+    return resolve_auto_solver(n_dof, len({len(c) for c in read_sg(path).cells}) == 1)
 
 
-def _write(r, path, base, dt, n_model, refined, hdr, shell):
-    """Prints the results of run r of path and writes <base>.out and <base>.ech (the stage "writing")."""
+def _write(homo, path, base, dt, n_model, refined, hdr, shell):
+    """Print the homogenization and write <base>.out and <base>.ech (stage "writing").
+
+    Parameters
+    ----------
+    homo : dict
+        msg_homo result.
+    path : str
+        SG yaml.
+    base : str
+        Path without the .yaml extension.
+    dt : float
+        Run time of msg_homo in s.
+    n_model : int
+        Macro model, 1 beam, 2 plate, 3 solid.
+    refined : int
+        0 classical, 1 refined.
+    hdr : dict
+        Top-level scalar keys of the yaml (_yaml_keys).
+    shell : bool
+        msg: shell SG.
+
+    Returns
+    -------
+    None
+    """
     from opensg.sg_write import write_conductivity_out, write_ech, write_sc_K
     name, cols = _LAWS.get((n_model, refined), ("", ""))
     model = "%s%s model" % ("msg-%s " % hdr["msg"] if hdr.get("msg") else "",
                             {1: "beam", 2: "plate", 3: "3D solid"}.get(n_model, ""))
     date = datetime.datetime.now().isoformat(timespec="seconds")
-    solver = _solver_used(str(hdr.get("solver") or "auto"), r, shell, path)
-    if r.get("const_law") is None:
+    solver = _solver_used(str(hdr.get("solver") or "auto"), homo, shell, path)
+    if homo.get("const_law") is None:
         print("Effective thermal conductivity  [y1 y2 y3]:")
-        print(r["k_eff"])
+        print(homo["k_eff"])
         with stage("writing"):
-            write_conductivity_out(base + ".out", r["k_eff"], dt, model + ", conduction only", date, solver)
+            write_conductivity_out(base + ".out", homo["k_eff"], dt, model + ", conduction only", date, solver)
     else:
         print("%s Stiffness Matrix  %s:" % (name, cols))
-        print(r["const_law"])
+        print(homo["const_law"])
         with stage("writing"):
-            write_sc_K(base + ".out", r["const_law"], dt, model, constants=n_model == 3, name=name,
-                       cte=r.get("cte_eff"), thermal=r.get("thermal"), conductivity=r.get("k_eff"),
-                       mass=r.get("mass"), date=date, solver=solver)
-    if r.get("cte_eff") is not None:
+            write_sc_K(base + ".out", homo["const_law"], dt, model, constants=n_model == 3, name=name,
+                       cte=homo.get("cte_eff"), thermal=homo.get("thermal"), conductivity=homo.get("k_eff"),
+                       mass=homo.get("mass"), date=date, solver=solver)
+    if homo.get("cte_eff") is not None:
         print("Effective CTE  [alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12]:")
-        print(r["cte_eff"])
-    if r.get("const_law") is not None and r.get("k_eff") is not None:
+        print(homo["cte_eff"])
+    if homo.get("const_law") is not None and homo.get("k_eff") is not None:
         print("Effective thermal conductivity  [y1 y2 y3]:")
-        print(r["k_eff"])
-    if r.get("thermal") is not None:
-        th = r["thermal"]
-        print("Thermal stress resultants per unit temperature  [%s]:" % " ".join(th["resultant_labels"]))
-        print(th["resultants"])
-        print("Thermal strains per unit temperature  [%s]:" % " ".join(th["strain_labels"]))
-        print(th["strains"])
+        print(homo["k_eff"])
+    if homo.get("thermal") is not None:
+        thermal = homo["thermal"]
+        print("Thermal stress resultants per unit temperature  [%s]:" % " ".join(thermal["resultant_labels"]))
+        print(thermal["resultants"])
+        print("Thermal strains per unit temperature  [%s]:" % " ".join(thermal["strain_labels"]))
+        print(thermal["strains"])
     with stage("writing"):
-        write_ech(base + ".ech", r.get("periodicity") or {}, os.path.basename(path))
-    moved = sum(len(rep["adjusted"]) for rep in (r.get("periodicity") or {}).values())
+        write_ech(base + ".ech", homo.get("periodicity") or {}, os.path.basename(path))
+    moved = sum(len(rep["adjusted"]) for rep in (homo.get("periodicity") or {}).values())
     if moved:
         print("%d points adjusted, see %s.ech" % (moved, base))
     print("Homogenization stored in %s.out (solver %s)" % (base, solver))
@@ -233,9 +341,22 @@ def _write(r, path, base, dt, n_model, refined, hdr, shell):
 # ---- the saved homogenization: <base>.npz and <base>_layups.npz
 
 def sg_fingerprint(path):
-    """In:  path.  Out: sha256 (hex) of the yaml lines that define the SG: every top-level key except the dehom,
-    nonlinear and failure blocks, without comment lines, blank lines and trailing blanks."""
-    h = hashlib.sha256(NPZ_TAG.encode())
+    """Hash the yaml lines that define the SG.
+
+    Every top-level key except the dehom, nonlinear and failure blocks counts, without comment lines, blank lines
+    and trailing blanks.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+
+    Returns
+    -------
+    str
+        sha256 hex digest.
+    """
+    digest = hashlib.sha256(NPZ_TAG.encode())
     skip = False
     with open(path, "rb") as f:
         for line in f:
@@ -245,14 +366,31 @@ def sg_fingerprint(path):
             if s[:1] not in b" \t-":
                 skip = s.split(b":", 1)[0].strip() in _NOT_SG
             if not skip:
-                h.update(s + b"\n")
-    return h.hexdigest()
+                digest.update(s + b"\n")
+    return digest.hexdigest()
 
 
 def _pack(obj, arrays):
-    """In:  obj (dict, list, tuple, array, numpy or Python scalar, str, None), arrays {name: array} filled here.
-    Out: JSON tree of obj: dict {"d": [[key, value], ...]}, tuple {"t": [...]}, array {"a": name}, numpy scalar
-    {"s": name}, the rest as itself (a Python float is written by repr, so it reads back bit for bit)."""
+    """Turn an object into a JSON tree whose arrays are stored apart.
+
+    Parameters
+    ----------
+    obj : dict, list, tuple, ndarray, numpy or Python scalar, str or None
+        Object to store.
+    arrays : dict
+        {name: ndarray}, filled here.
+
+    Returns
+    -------
+    object
+        JSON tree: dict as {"d": [[key, value], ...]}, tuple as {"t": [...]}, array as {"a": name}, numpy scalar as
+        {"s": name}, the rest as itself.
+
+    Raises
+    ------
+    TypeError
+        For an object array.
+    """
     if isinstance(obj, dict):
         return {"d": [[_pack(k, arrays), _pack(v, arrays)] for k, v in obj.items()]}
     if isinstance(obj, (list, tuple)):
@@ -260,67 +398,138 @@ def _pack(obj, arrays):
         return {"t": items} if isinstance(obj, tuple) else items
     if obj is None or (isinstance(obj, (bool, int, float, str)) and not isinstance(obj, np.generic)):
         return obj
-    a = np.asarray(obj)
-    if a.dtype == object:
+    arr = np.asarray(obj)
+    if arr.dtype == object:
         raise TypeError("the saved homogenization holds numbers and text only, got an object array")
     name = "a%d" % len(arrays)
-    arrays[name] = a
+    arrays[name] = arr
     return {"s" if isinstance(obj, np.generic) else "a": name}
 
 
-def _unpack(tree, z):
-    """In:  tree of _pack, z the open npz.  Out: the object _pack was given (arrays as numpy arrays)."""
+def _unpack(tree, npz):
+    """Rebuild the object of a _pack tree.
+
+    Parameters
+    ----------
+    tree : object
+        JSON tree of _pack.
+    npz : numpy.lib.npyio.NpzFile
+        The open npz with the arrays.
+
+    Returns
+    -------
+    object
+        The object _pack was given, arrays as ndarray.
+    """
     if isinstance(tree, list):
-        return [_unpack(v, z) for v in tree]
+        return [_unpack(v, npz) for v in tree]
     if not isinstance(tree, dict):
         return tree
     if "d" in tree:
-        return {_unpack(k, z): _unpack(v, z) for k, v in tree["d"]}
+        return {_unpack(k, npz): _unpack(v, npz) for k, v in tree["d"]}
     if "t" in tree:
-        return tuple(_unpack(v, z) for v in tree["t"])
-    return z[tree["a"]] if "a" in tree else z[tree["s"]][()]
+        return tuple(_unpack(v, npz) for v in tree["t"])
+    return npz[tree["a"]] if "a" in tree else npz[tree["s"]][()]
 
 
 def _save_npz(path, obj):
-    """In:  path, obj.  Out: None, obj written to path (uncompressed npz, no pickle), through a .part file so a
-    stopped run leaves no half-written npz."""
+    """Write an object to an uncompressed npz without pickle, through a .part file.
+
+    Parameters
+    ----------
+    path : str
+        Output npz.
+    obj : object
+        As _pack takes.
+
+    Returns
+    -------
+    None
+        The npz holds the tree, the format number NPZ_FORMAT and the arrays.
+    """
     arrays = {}
     tree = json.dumps(_pack(obj, arrays))
     with open(path + ".part", "wb") as f:
-        np.savez(f, tree=np.array(tree), **arrays)
+        np.savez(f, tree=np.array(tree), npz_format=np.array(NPZ_FORMAT), **arrays)
     os.replace(path + ".part", path)
 
 
 def _load_npz(path):
-    """In:  path.  Out: the object of _save_npz, None when the file is missing or not one of ours."""
+    """Read an object written by _save_npz.
+
+    Parameters
+    ----------
+    path : str
+        Saved npz.
+
+    Returns
+    -------
+    object or None
+        The object, None when the file is missing, not one of ours or of another format number.
+    """
     if not os.path.exists(path):
         return None
     try:
-        with np.load(path, allow_pickle=False) as z:
-            return _unpack(json.loads(str(z["tree"])), z)
+        with np.load(path, allow_pickle=False) as npz:
+            if "npz_format" not in npz.files or int(npz["npz_format"]) != NPZ_FORMAT:
+                return None
+            return _unpack(json.loads(str(npz["tree"])), npz)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile):
         return None
 
 
 def _digest(obj):
-    """In:  obj (as _pack takes).  Out: sha256 (hex) of its structure and of the dtype, shape and bytes of its
-    arrays."""
+    """Hash the structure of an object and the dtype, shape and bytes of its arrays.
+
+    Parameters
+    ----------
+    obj : object
+        As _pack takes.
+
+    Returns
+    -------
+    str
+        sha256 hex digest.
+    """
     arrays = {}
-    h = hashlib.sha256((NPZ_TAG + json.dumps(_pack(obj, arrays))).encode())
-    for a in arrays.values():
-        a = np.ascontiguousarray(a)
-        h.update(("%s%s" % (a.dtype.str, a.shape)).encode())
-        h.update(a.tobytes())
-    return h.hexdigest()
+    digest = hashlib.sha256((NPZ_TAG + json.dumps(_pack(obj, arrays))).encode())
+    for arr in arrays.values():
+        arr = np.ascontiguousarray(arr)
+        digest.update(("%s%s" % (arr.dtype.str, arr.shape)).encode())
+        digest.update(arr.tobytes())
+    return digest.hexdigest()
 
 
 def save_homo(path, r):
-    """In:  path, r.  Out: None, <base>.npz holds r and the fingerprint of the SG part of the yaml."""
+    """Save a msg_homo result with the fingerprint of the SG part of the yaml in <base>.npz.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+    r : Result or dict
+        msg_homo result.
+
+    Returns
+    -------
+    None
+    """
     _save_npz(os.path.splitext(path)[0] + ".npz", dict(fingerprint=sg_fingerprint(path), homo=r))
 
 
 def load_homo(path):
-    """In:  path.  Out: the msg_homo result saved in <base>.npz when its fingerprint is that of the yaml, else None."""
+    """Read the msg_homo result saved in <base>.npz.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+
+    Returns
+    -------
+    dict or None
+        The saved msg_homo result when its fingerprint is that of the yaml, else None.
+    """
     saved = _load_npz(os.path.splitext(path)[0] + ".npz")
     if not isinstance(saved, dict) or saved.get("fingerprint") != sg_fingerprint(path):
         return None
@@ -328,21 +537,37 @@ def load_homo(path):
 
 
 def shell_layups(path, sg, write=False):
-    """In:  path, sg (msg: shell), write.
-    Out: per section the record of sg_dehom.layup_records (law, V0, V1, map) with its 1-D layup SG under "sg",
-    read from <base>_layups.npz when the layup's fingerprint (a hash of its 1-D SG: plies, materials, reference) is
-    there, else computed. A layup that several sections share is computed once."""
+    """Wall records of every section of a shell SG, read from <base>_layups.npz or computed.
+
+    A layup is keyed by the hash of its 1-D SG (plies, materials, reference) and computed once.
+
+    Parameters
+    ----------
+    path : str
+        SG yaml.
+    sg : SG
+        SG of read_sg, msg: shell.
+    write : bool
+        Rewrite <base>_layups.npz when a layup is new or a saved one is unused.
+
+    Returns
+    -------
+    list of dict
+        One per section: the record of sg_dehom.layup_records (law, V0, V1, map) and sg, its 1-D layup SG.
+    """
     from opensg.sg_dehom import layup_records
-    from opensg.sg_homo import REFERENCE_DEFAULT
-    lams = layup_sgs(sg, float(sg["header"].get("reference", REFERENCE_DEFAULT)))
-    keys = [_digest(lam) for lam in lams]
-    f = os.path.splitext(path)[0] + "_layups.npz"
-    saved = _load_npz(f)
+    lams = layup_sgs(sg, sg.reference)
+    # the saved form of a layup SG, its key order sets the digest
+    saved_l = [dict(dim=lam.dim, nodes=lam.nodes, cells=lam.cells, mat_id=lam.mat_id, materials=lam.materials)
+               for lam in lams]
+    keys = [_digest(lam) for lam in saved_l]
+    fname = os.path.splitext(path)[0] + "_layups.npz"
+    saved = _load_npz(fname)
     saved = saved if isinstance(saved, dict) else {}
     new = [k for k, key in enumerate(keys) if key not in saved and key not in keys[:k]]
     recs = dict(saved)
     for k, rec in zip(new, layup_records([lams[k] for k in new])):
-        recs[keys[k]] = dict(rec, sg=lams[k])
+        recs[keys[k]] = dict(rec, sg=saved_l[k])
     if write and (new or set(saved) != set(keys)):
-        _save_npz(f, {key: recs[key] for key in dict.fromkeys(keys)})
+        _save_npz(fname, {key: recs[key] for key in dict.fromkeys(keys)})
     return [recs[key] for key in keys]

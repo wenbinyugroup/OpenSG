@@ -1,13 +1,15 @@
 """sg_constraints.py -- periodicity of the SG faces, periodic renumbering, Dirichlet values and Lagrange rows.
 
 points:         SG node coordinates (V, d)
-cells:          element connectivity, a list of them for mixed element batches (E, N)
+cells:          element connectivity, or a list of them for mixed element batches (E, N)
 n_model:        macro model, 1 beam, 2 plate, 3 solid (int)
+n_sg:           SG dimension (int)
 ndof:           dofs per node, 3 solid, 6 shell (int)
 axes:           macro directions to check, columns of points (k,)
-mesh_axes:      axis of the yaml mesh (0 = x1) of each column of points, None = the same order (d,)
+mesh_axes:      yaml mesh axis (0 = x1) of each column of points, None = the same order (d,)
 aperiodic:      header override, 1 forces the aperiodic route along the first macro direction (int)
 ech:            name of the .ech file the screen lines point to (str)
+verbose:        print one screen line per checked direction (bool)
 report:         periodicity of each checked direction, from detect_periodicity (dict)
 periodic_cells: element connectivity on the periodic nodes, reduced numbering (E, N)
 dof_map:        full dof -> master full dof (V*ndof,)
@@ -20,35 +22,35 @@ K_csr:          assembled fluctuation stiffness (n, n)
 B:              right-hand side columns (n, m)
 G:              constraint rows (k, n)
 ref:            2-norm of every live constraint row after scaling (float)
+C:              Lagrange columns of full column rank (n, k)
 face_fields:    fluctuation columns of each boundary SG, node-major (M*ndof, m)
 face_nodes:     parent node of each boundary SG node (M,)
 node_map:       parent node -> reduced node of the solve, None = identity (V,)
 dep_dofs:       constrained dofs of the parent (n_dep,)
 values:         prescribed values of the constrained dofs, one column per macro strain (n_dep, m)
-n_sg:           SG dimension (int)
-node_w:         int N_a dV of each reduced node (V,)
-twist:          Lagrange row of the rigid rotation about the beam axis (n,)
 
 shell:
 e3:             wall normal of each element (E, 3)
 perm:           axes (beam axis, cross-section axis 1, cross-section axis 2) (3,)
 h:              strip depth of line elements, 1 for surface elements (float)
-line:           True: line element strips, nl - 1 drilling rows per element, False: surface elements, one drilling
-                row per node (bool)
-links:          wall end node and shared node of each rigid link of the wall junctions (j, 2)
-r:              wall end node minus shared node (j, 3)
+line:           True for line element strips, False for surface elements (bool)
+links:          wall end node and shared node of each rigid link (j, 2), or their rows from rigid_link_rows (n, 6 j)
+r:              wall end node minus shared node of each rigid link (j, 3)
 """
 from functools import partial
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.csgraph import min_weight_full_bipartite_matching
+from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 
 import jax
 import jax.numpy as jnp
 
 from opensg.sg_assembly import _shell_op_rows, _shell_points
+from opensg.sg_elements import element
+from opensg.sg_errors import MeshError
 
 jax.config.update("jax_enable_x64", True)
 
@@ -61,20 +63,22 @@ MATCH_K = 8              # partner candidates of each leftover node in the one-t
 TIED_VALUES_RTOL = 1e-9  # two tied boundary nodes: values agree to this share of the largest value
 EMPTY_ROW_RTOL = 1e-12   # a constraint row is empty when its 2-norm is below this share of the largest row
 
-# h of a node: the shortest element edge at the node (the local node spacing)
-# corner neighbours of each corner by element dimension and corner count, gmsh order
-_CORNER_NBR = {(1, 2): [[1], [0]],
-               (2, 3): [[1, 2], [2, 0], [0, 1]],
-               (2, 4): [[1, 3], [2, 0], [3, 1], [0, 2]],
-               (3, 4): [[1, 2, 3], [2, 0, 3], [0, 1, 3], [1, 0, 2]],
-               (3, 8): [[1, 3, 4], [2, 0, 5], [3, 1, 6], [0, 2, 7], [7, 5, 0], [4, 6, 1], [5, 7, 2], [6, 4, 3]]}
-_N_CORNERS = {(1, 2): 2, (2, 3): 3, (2, 6): 3, (2, 4): 4, (2, 8): 4, (2, 9): 4,
-              (3, 4): 4, (3, 10): 4, (3, 8): 8}
-
 
 def macro_axes(n_model, n_sg):
-    """In:  n_model, n_sg (a 3-D beam SG has its beam axis in column 0)
-    Out: tuple of the columns of points whose two faces are tied"""
+    """Columns of points whose two faces are tied (a 3-D beam SG has its beam axis in column 0).
+
+    Parameters
+    ----------
+    n_model : int
+        Macro model, 1 beam, 2 plate, 3 solid.
+    n_sg : int
+        SG dimension, 1, 2 or 3.
+
+    Returns
+    -------
+    axes : tuple of int
+        Columns of points checked for periodicity.
+    """
     if n_sg == 3:
         return {1: (0,), 2: (0, 1), 3: (0, 1, 2)}[n_model]
     if n_sg == 2:
@@ -83,590 +87,1192 @@ def macro_axes(n_model, n_sg):
 
 
 def _batches(cells):
-    """In: cells (E, N) or a list of them.  Out: list of int64 (E_k, N_k) batches."""
+    """Element connectivity as a list of int64 batches.
+
+    Parameters
+    ----------
+    cells : ndarray, shape (E, N), or list of them
+        Element connectivity.
+
+    Returns
+    -------
+    batches : list of ndarray, shape (E_k, N_k)
+        One int64 connectivity array per batch.
+    """
     is_list = isinstance(cells, (list, tuple)) and len(cells) and np.ndim(cells[0]) == 2
     return [np.asarray(c, np.int64) for c in (cells if is_list else [cells])]
 
 
 def node_edge_length(points, cells, near):
-    """In:  points (V, d), cells, near (V,) bool nodes that need it
-    Out: h (V,) shortest node-to-node distance in the elements touching a near node, inf elsewhere"""
-    pts = np.asarray(points, float)
-    h = np.full(len(pts), np.inf)
-    for c in _batches(cells):
-        c = c[near[c].any(1)]
-        if not len(c) or c.shape[1] < 2:
+    """Local node spacing h: the shortest element edge at each node that needs it.
+
+    Parameters
+    ----------
+    points : ndarray, shape (V, d)
+        SG node coordinates.
+    cells : ndarray, shape (E, N), or list of them
+        Element connectivity.
+    near : ndarray of bool, shape (V,)
+        Nodes that need h.
+
+    Returns
+    -------
+    h_v : ndarray, shape (V,)
+        Shortest node-to-node distance in the elements touching a near node, inf elsewhere.
+    """
+    pts_vd = np.asarray(points, float)
+    h_v = np.full(len(pts_vd), np.inf)
+    for cells_en in _batches(cells):
+        cells_en = cells_en[near[cells_en].any(1)]
+        if not len(cells_en) or cells_en.shape[1] < 2:
             continue
-        nn = c.shape[1]
-        i, j = np.triu_indices(nn, 1)
-        d = np.linalg.norm(pts[c[:, i]] - pts[c[:, j]], axis=2).min(1)
-        np.minimum.at(h, c.ravel(), np.repeat(d, nn))
-    return h
+        nn = cells_en.shape[1]
+        i_a, j_a = np.triu_indices(nn, 1)
+        d_e = np.linalg.norm(pts_vd[cells_en[:, i_a]] - pts_vd[cells_en[:, j_a]], axis=2).min(1)
+        np.minimum.at(h_v, cells_en.ravel(), np.repeat(d_e, nn))
+    return h_v
 
 
-def _box_gap(pts, lo, hi, inplane):
-    """In:  pts (V, d), lo / hi face nodes, inplane columns
-    Out: largest difference of the two in-face bounding boxes (float)"""
+def _box_gap(pts_vd, lo_f, hi_f, inplane):
+    """Largest difference of the in-face bounding boxes of two faces.
+
+    Parameters
+    ----------
+    pts_vd : ndarray, shape (V, d)
+        Node coordinates.
+    lo_f, hi_f : ndarray of int, shape (F,)
+        Nodes of the low and the high face.
+    inplane : list of int
+        Columns of points in the face plane.
+
+    Returns
+    -------
+    gap : float
+        Largest difference of the two bounding boxes, 0 without in-face columns.
+    """
     if not inplane:
         return 0.0
-    a, b = pts[lo][:, inplane], pts[hi][:, inplane]
-    return float(max(np.abs(a.min(0) - b.min(0)).max(), np.abs(a.max(0) - b.max(0)).max()))
+    a_fd, b_fd = pts_vd[lo_f][:, inplane], pts_vd[hi_f][:, inplane]
+    return float(max(np.abs(a_fd.min(0) - b_fd.min(0)).max(), np.abs(a_fd.max(0) - b_fd.max(0)).max()))
 
 
-def _face_plane(x, side, reach, tol):
-    """In:  x (V,) coordinates along the direction, side -1 low face / +1 high face, reach search depth, tol
-    Out: plane coordinate, the outermost coordinate shared within tol by at least half as many nodes as the largest
-         such group within reach of the extreme (a few nodes off the plane do not move it)"""
-    s = side * x
-    v = np.sort(s[s >= s.max() - reach])[::-1]
-    gid = np.concatenate([[0], np.cumsum(-np.diff(v) > tol)])
-    cnt = np.bincount(gid)
-    return side * float(np.median(v[gid == np.flatnonzero(2 * cnt >= cnt.max())[0]]))
+def _face_plane(x_v, side, reach, tol):
+    """Face plane coordinate that a few off-plane nodes do not move.
+
+    Parameters
+    ----------
+    x_v : ndarray, shape (V,)
+        Node coordinates along the direction.
+    side : float
+        -1 low face, +1 high face.
+    reach : float
+        Search depth from the extreme node.
+    tol : float
+        Nodes within tol share one coordinate.
+
+    Returns
+    -------
+    plane : float
+        Outermost coordinate shared by at least half as many nodes as the largest such group within reach.
+    """
+    s_v = side * x_v
+    s_k = np.sort(s_v[s_v >= s_v.max() - reach])[::-1]
+    group_k = np.concatenate([[0], np.cumsum(-np.diff(s_k) > tol)])
+    count_g = np.bincount(group_k)
+    return side * float(np.median(s_k[group_k == np.flatnonzero(2 * count_g >= count_g.max())[0]]))
 
 
-def _rows(pts, node, partner, gap, h, new=None):
-    """In:  pts (V, d), node (k,), partner (k,) or -1, gap (k,), h (V,) local spacing, new (k, d) moved coordinates
-    Out: list of report rows {node, xyz, partner, gap, move_h} (+ new)"""
-    out = []
-    for k, (n, p, g) in enumerate(zip(node, partner, gap)):
-        r = dict(node=int(n), xyz=[float(v) for v in pts[n]], partner=int(p), gap=float(g),
-                 move_h=float(g / h[n]) if h[n] > 0 else float("inf"))
-        if new is not None:
-            r["new"] = [float(v) for v in new[k]]
-        out.append(r)
-    return out
+def _rows(pts_vd, node_k, partner_k, gap_k, h_v, new_kd=None):
+    """Report rows of moved or unmatched face nodes.
+
+    Parameters
+    ----------
+    pts_vd : ndarray, shape (V, d)
+        Node coordinates.
+    node_k, partner_k : ndarray of int, shape (k,)
+        Reported nodes and their partners (-1 = none).
+    gap_k : ndarray, shape (k,)
+        Distance of each node to its partner image.
+    h_v : ndarray, shape (V,)
+        Local node spacing.
+    new_kd : ndarray, shape (k, d), optional
+        Coordinates a node is moved to.
+
+    Returns
+    -------
+    rows : list of dict
+        Keys node, xyz, partner, gap, move_h, and new when new_kd is given.
+    """
+    rows = []
+    for k, (n, p, g) in enumerate(zip(node_k, partner_k, gap_k)):
+        row = dict(node=int(n), xyz=[float(v) for v in pts_vd[n]], partner=int(p), gap=float(g),
+                   move_h=float(g / h_v[n]) if h_v[n] > 0 else float("inf"))
+        if new_kd is not None:
+            row["new"] = [float(v) for v in new_kd[k]]
+        rows.append(row)
+    return rows
 
 
-def _off_plane_rows(pts, big, small, shift, cand, h, tol):
-    """In:  pts (V, d), big / small face nodes (the face with more / fewer nodes), shift (d,) maps big onto small,
-         cand (k,) nodes near the small face plane but off it, h (V,), tol
-    Out: rows, one per big-face node without a partner on the small face: the off-plane node nearest its image
-         (within that node's h, partner = the big-face node), else the big-face node (partner -1)"""
-    gap, j = cKDTree(pts[small]).query(pts[big] + shift)
-    miss = gap > np.maximum(tol, ADJUST_H * np.minimum(h[big], h[small[j]]))
-    lack, gap = big[miss], gap[miss]
-    if not len(lack):
+def _off_plane_rows(pts_vd, big_f, small_f, shift_d, cand_k, h_v, tol):
+    """Report rows of the face nodes without a partner when the two faces have different node counts.
+
+    Parameters
+    ----------
+    pts_vd : ndarray, shape (V, d)
+        Node coordinates.
+    big_f, small_f : ndarray of int
+        Nodes of the face with more and with fewer nodes.
+    shift_d : ndarray, shape (d,)
+        Shift that maps the big face onto the small face.
+    cand_k : ndarray of int, shape (k,)
+        Nodes near the small face plane but off it.
+    h_v : ndarray, shape (V,)
+        Local node spacing.
+    tol : float
+        Gap below which two nodes are partners.
+
+    Returns
+    -------
+    rows : list of dict
+        One _rows entry per big-face node without a partner: the nearest off-plane node within its spacing
+        (partner = the big-face node), else the big-face node itself (partner -1).
+    """
+    gap_f, j_f = cKDTree(pts_vd[small_f]).query(pts_vd[big_f] + shift_d)
+    miss_f = gap_f > np.maximum(tol, ADJUST_H * np.minimum(h_v[big_f], h_v[small_f[j_f]]))
+    lack_k, gap_k = big_f[miss_f], gap_f[miss_f]
+    if not len(lack_k):
         return []
     rows = []
-    ok = np.zeros(len(lack), bool)
-    if len(cand):
-        d, i = cKDTree(pts[cand]).query(pts[lack] + shift)
-        ok = d <= h[cand[i]]
-        rows = _rows(pts, cand[i[ok]], lack[ok], d[ok], h)
-    return rows + _rows(pts, lack[~ok], np.full(int((~ok).sum()), -1), gap[~ok], h)
+    ok_k = np.zeros(len(lack_k), bool)
+    if len(cand_k):
+        d_k, i_k = cKDTree(pts_vd[cand_k]).query(pts_vd[lack_k] + shift_d)
+        ok_k = d_k <= h_v[cand_k[i_k]]
+        rows = _rows(pts_vd, cand_k[i_k[ok_k]], lack_k[ok_k], d_k[ok_k], h_v)
+    return rows + _rows(pts_vd, lack_k[~ok_k], np.full(int((~ok_k).sum()), -1), gap_k[~ok_k], h_v)
 
 
-def _corner_ratio(before, after, c, p):
-    """In:  before / after (V, d) coordinates, c (E, N) elements in gmsh order, p element dimension
-    Out: (E,) smallest ratio over the corners of <corner Jacobian after, before> / |before|^2 (< 0: inverted)"""
-    nbr = np.asarray(_CORNER_NBR[(p, _N_CORNERS[(p, c.shape[1])])])
-    corner = np.arange(len(nbr))
-    out = []
-    for X in (before[c], after[c]):
-        T = X[:, nbr] - X[:, corner][:, :, None]            # (E, corners, p, d)
-        if p == X.shape[-1]:
-            out.append(np.linalg.det(T)[..., None])
+def _corner_ratio(before_vd, after_vd, cells_en, p):
+    """Smallest corner Jacobian ratio of each element after a node move.
+
+    Parameters
+    ----------
+    before_vd, after_vd : ndarray, shape (V, d)
+        Node coordinates before and after the move.
+    cells_en : ndarray of int, shape (E, N)
+        Elements in gmsh order.
+    p : int
+        Element dimension.
+
+    Returns
+    -------
+    ratio_e : ndarray, shape (E,)
+        Smallest <corner Jacobian after, before> / |before|^2 over the corners, below 0 when inverted.
+    """
+    nbr_cc = np.asarray(element(p, cells_en.shape[1])["corner_nbr"])
+    corner_c = np.arange(len(nbr_cc))
+    jac = []
+    for X_end in (before_vd[cells_en], after_vd[cells_en]):
+        T_ecpd = X_end[:, nbr_cc] - X_end[:, corner_c][:, :, None]
+        if p == X_end.shape[-1]:
+            jac.append(np.linalg.det(T_ecpd)[..., None])
         elif p == 1:
-            out.append(T[:, :, 0])
+            jac.append(T_ecpd[:, :, 0])
         else:
-            out.append(np.cross(T[:, :, 0], T[:, :, 1]))
-    return ((out[0] * out[1]).sum(-1) / (out[0] * out[0]).sum(-1)).min(1)
+            jac.append(np.cross(T_ecpd[:, :, 0], T_ecpd[:, :, 1]))
+    return ((jac[0] * jac[1]).sum(-1) / (jac[0] * jac[0]).sum(-1)).min(1)
 
 
-def _guard(pts, new_pts, cells, moved, ndof):
-    """In:  pts / new_pts (V, d) before and after the moves, cells, moved (V,) bool, ndof
-    Out: (V,) bool nodes of the elements a move inverts or collapses (corner Jacobian ratio below COLLAPSE)"""
-    bad = np.zeros(len(pts), bool)
-    for c in _batches(cells):
-        c = c[moved[c].any(1)]
-        if not len(c):
+def _guard(pts_vd, new_vd, cells, moved_v, ndof):
+    """Moved nodes of the elements a move inverts or collapses.
+
+    Parameters
+    ----------
+    pts_vd, new_vd : ndarray, shape (V, d)
+        Node coordinates before and after the moves.
+    cells : ndarray, shape (E, N), or list of them
+        Element connectivity.
+    moved_v : ndarray of bool, shape (V,)
+        Moved nodes.
+    ndof : int
+        3 solid, 6 shell.
+
+    Returns
+    -------
+    bad_v : ndarray of bool, shape (V,)
+        Moved nodes of an element whose corner Jacobian ratio falls below COLLAPSE.
+    """
+    bad_v = np.zeros(len(pts_vd), bool)
+    for cells_en in _batches(cells):
+        cells_en = cells_en[moved_v[cells_en].any(1)]
+        if not len(cells_en):
             continue
-        p = (1 if c.shape[1] == 2 else 2) if ndof == 6 else pts.shape[1]
-        hit = _corner_ratio(pts, new_pts, c, p) < COLLAPSE
-        bad[c[hit]] = True
-    return bad & moved
+        p = (1 if cells_en.shape[1] == 2 else 2) if ndof == 6 else pts_vd.shape[1]
+        hit_e = _corner_ratio(pts_vd, new_vd, cells_en, p) < COLLAPSE
+        bad_v[cells_en[hit_e]] = True
+    return bad_v & moved_v
 
 
-def _match(pts, left_hi, left_lo, shift):
-    """In:  pts (V, d), left_hi / left_lo leftover nodes of the two faces (k,), shift (d,) maps hi onto lo
-    Out: partner (k,) lo node of each left_hi node (minimum total distance, one to one), gap (k,), or None"""
-    k = min(MATCH_K, len(left_lo))
-    d, j = cKDTree(pts[left_lo]).query(pts[left_hi] - shift, k=k)
-    d, j = d.reshape(len(left_hi), k), j.reshape(len(left_hi), k)
-    rows = np.repeat(np.arange(len(left_hi)), k)
+def _match(pts_vd, left_hi_k, left_lo_k, shift_d):
+    """One-to-one pairing of the leftover face nodes at the smallest total distance.
+
+    Parameters
+    ----------
+    pts_vd : ndarray, shape (V, d)
+        Node coordinates.
+    left_hi_k, left_lo_k : ndarray of int, shape (k,)
+        Leftover nodes of the high and the low face.
+    shift_d : ndarray, shape (d,)
+        Shift that maps the high face onto the low face.
+
+    Returns
+    -------
+    match : tuple or None
+        (partner_k, gap_k): the low node of each high node and their distance, None when no pairing exists.
+    """
+    n_cand = min(MATCH_K, len(left_lo_k))
+    d_kc, j_kc = cKDTree(pts_vd[left_lo_k]).query(pts_vd[left_hi_k] - shift_d, k=n_cand)
+    d_kc, j_kc = d_kc.reshape(len(left_hi_k), n_cand), j_kc.reshape(len(left_hi_k), n_cand)
+    row_z = np.repeat(np.arange(len(left_hi_k)), n_cand)
     # every weight is shifted by the same positive amount: a stored zero would read as no edge
-    G = sp.csr_matrix((d.ravel() + 1.0 + d.max(), (rows, j.ravel())), shape=(len(left_hi), len(left_lo)))
+    G_kk = sp.csr_matrix((d_kc.ravel() + 1.0 + d_kc.max(), (row_z, j_kc.ravel())),
+                         shape=(len(left_hi_k), len(left_lo_k)))
     try:
-        r, col = min_weight_full_bipartite_matching(G)
+        row_k, col_k = min_weight_full_bipartite_matching(G_kk)
     except ValueError:
         return None
-    col = col[np.argsort(r)]
-    return left_lo[col], np.linalg.norm(pts[left_hi] - shift - pts[left_lo[col]], axis=1)
+    col_k = col_k[np.argsort(row_k)]
+    return left_lo_k[col_k], np.linalg.norm(pts_vd[left_hi_k] - shift_d - pts_vd[left_lo_k[col_k]], axis=1)
 
 
-def _movers(pts, pair_hi, pair_lo, p0, p1, axis, shift):
-    """In:  pts (V, d), pair_hi / pair_lo paired face nodes (k,), face planes p0 / p1, axis, shift (d,)
-    Out: mover (k,) the node of each pair farther from its face plane (the hi node when equal), partner (k,),
-         new (k, d) the partner's image, where the mover goes"""
-    lo_moves = np.abs(pts[pair_lo, axis] - p0) > np.abs(pts[pair_hi, axis] - p1)
-    mover = np.where(lo_moves, pair_lo, pair_hi)
-    partner = np.where(lo_moves, pair_hi, pair_lo)
-    return mover, partner, pts[partner] + np.where(lo_moves, -1.0, 1.0)[:, None] * shift
+def _movers(pts_vd, pair_hi_a, pair_lo_a, p0, p1, axis, shift_d):
+    """Node of each pair that moves (the one farther from its face plane, the high node when equal).
+
+    Parameters
+    ----------
+    pts_vd : ndarray, shape (V, d)
+        Node coordinates.
+    pair_hi_a, pair_lo_a : ndarray of int, shape (a,)
+        Paired nodes of the high and the low face.
+    p0, p1 : float
+        Low and high face planes.
+    axis : int
+        Column of the direction.
+    shift_d : ndarray, shape (d,)
+        Shift that maps the high face onto the low face.
+
+    Returns
+    -------
+    mover_a : ndarray of int, shape (a,)
+        Node that moves.
+    partner_a : ndarray of int, shape (a,)
+        Node that stays.
+    new_ad : ndarray, shape (a, d)
+        Image of the partner, where the mover goes.
+    """
+    lo_moves_a = np.abs(pts_vd[pair_lo_a, axis] - p0) > np.abs(pts_vd[pair_hi_a, axis] - p1)
+    mover_a = np.where(lo_moves_a, pair_lo_a, pair_hi_a)
+    partner_a = np.where(lo_moves_a, pair_hi_a, pair_lo_a)
+    return mover_a, partner_a, pts_vd[partner_a] + np.where(lo_moves_a, -1.0, 1.0)[:, None] * shift_d
 
 
-def _off_plane(pts, cells, x, x0, x1, tol, L):
-    """In:  pts (V, d), cells, x (V,) coordinate along the direction, x0, x1 face planes, tol, L extent
-    Out: True when a node off the face planes by more than tol lies within ADJUST_H x h of one of them"""
-    d = np.minimum(np.abs(x - x0), np.abs(x - x1))
-    near = (d > tol) & (d <= ADJUST_H * L)
-    if not near.any():
+def _off_plane(pts_vd, cells, x_v, x0, x1, tol, L):
+    """True when a node off the face planes by more than tol lies within ADJUST_H x h of one of them.
+
+    Parameters
+    ----------
+    pts_vd : ndarray, shape (V, d)
+        Node coordinates.
+    cells : ndarray, shape (E, N), or list of them
+        Element connectivity.
+    x_v : ndarray, shape (V,)
+        Node coordinates along the direction.
+    x0, x1 : float
+        Low and high face planes.
+    tol : float
+        Gap below which a node lies on a plane.
+    L : float
+        Extent along the direction.
+
+    Returns
+    -------
+    off : bool
+        A node lies near a face plane but off it.
+    """
+    d_v = np.minimum(np.abs(x_v - x0), np.abs(x_v - x1))
+    near_v = (d_v > tol) & (d_v <= ADJUST_H * L)
+    if not near_v.any():
         return False
-    return bool((d[near] <= ADJUST_H * node_edge_length(pts, cells, near)[near]).any())
+    return bool((d_v[near_v] <= ADJUST_H * node_edge_length(pts_vd, cells, near_v)[near_v]).any())
 
 
 def check_direction(points, cells, axis, ndof, name):
-    """In:  points (V, d), cells, axis, ndof, name of the direction for the messages
-    Out: report of one direction {axis, name, decision, reason, nearly, tol, extent, n_lo, n_hi, lo, hi (n,),
-         max_gap, max_move_h, adjusted rows (with new coordinates), unmatched rows, pairs (hi, lo) of the tie}"""
-    pts = np.asarray(points, float)
-    x = pts[:, axis]
-    x0, x1 = float(x.min()), float(x.max())
+    """Periodicity of one direction: tied as they are, tied after small node moves, or aperiodic.
+
+    Parameters
+    ----------
+    points : ndarray, shape (V, d)
+        SG node coordinates.
+    cells : ndarray, shape (E, N), or list of them
+        Element connectivity.
+    axis : int
+        Column of points along the direction.
+    ndof : int
+        3 solid, 6 shell.
+    name : str
+        Name of the direction in the messages.
+
+    Returns
+    -------
+    rep : dict
+        axis, name, decision ("periodic" or "aperiodic"), reason, nearly, forced, tol, extent (float), n_lo, n_hi
+        (int), lo, hi (face nodes), max_gap, max_move_h (float), adjusted and unmatched (lists of _rows dicts),
+        pairs (tuple (hi, lo) of node arrays, or None).
+    """
+    pts_vd = np.asarray(points, float)
+    x_v = pts_vd[:, axis]
+    x0, x1 = float(x_v.min()), float(x_v.max())
     L = x1 - x0
     tol = PERIODIC_RTOL * L
-    inplane = [k for k in range(pts.shape[1]) if k != axis]
-    shift = np.zeros(pts.shape[1])
-    shift[axis] = L
+    inplane = [k for k in range(pts_vd.shape[1]) if k != axis]
+    shift_d = np.zeros(pts_vd.shape[1])
+    shift_d[axis] = L
     rep = dict(axis=int(axis), name=name, tol=tol, extent=L, max_gap=0.0, max_move_h=0.0, adjusted=[], unmatched=[],
                pairs=None, decision="aperiodic", reason="", nearly=False, forced=False)
     # exact faces: the usual periodic mesh is done here without element edge lengths
-    lo = np.flatnonzero(np.abs(x - x0) <= tol)
-    hi = np.flatnonzero(np.abs(x - x1) <= tol)
-    rep.update(n_lo=int(len(lo)), n_hi=int(len(hi)), lo=lo, hi=hi)
-    if len(lo) == len(hi) and len(lo) and _box_gap(pts, lo, hi, inplane) <= tol:
-        gap, j = cKDTree(pts[lo]).query(pts[hi] - shift)
-        if gap.max() <= tol and np.bincount(j, minlength=len(lo)).max() == 1 and not _off_plane(pts, cells, x, x0,
-                                                                                                    x1, tol, L):
-            rep.update(decision="periodic", pairs=(hi, lo[j]), max_gap=float(gap.max()))
+    lo_f = np.flatnonzero(np.abs(x_v - x0) <= tol)
+    hi_f = np.flatnonzero(np.abs(x_v - x1) <= tol)
+    rep.update(n_lo=int(len(lo_f)), n_hi=int(len(hi_f)), lo=lo_f, hi=hi_f)
+    if len(lo_f) == len(hi_f) and len(lo_f) and _box_gap(pts_vd, lo_f, hi_f, inplane) <= tol:
+        gap_f, j_f = cKDTree(pts_vd[lo_f]).query(pts_vd[hi_f] - shift_d)
+        if gap_f.max() <= tol and np.bincount(j_f, minlength=len(lo_f)).max() == 1 and \
+                not _off_plane(pts_vd, cells, x_v, x0, x1, tol, L):
+            rep.update(decision="periodic", pairs=(hi_f, lo_f[j_f]), max_gap=float(gap_f.max()))
             return rep
     # face planes robust to a few off-plane nodes, face nodes within ADJUST_H x h of them
-    e = [int(np.argmin(x)), int(np.argmax(x))]
-    ends = np.zeros(len(x), bool)
-    ends[e] = True
-    h = node_edge_length(pts, cells, near=ends)
-    reach = [PLANE_REACH_H * h[k] if np.isfinite(h[k]) else tol for k in e]
-    p0, p1 = _face_plane(x, -1.0, reach[0], tol), _face_plane(x, 1.0, reach[1], tol)
+    ext_2 = [int(np.argmin(x_v)), int(np.argmax(x_v))]
+    ends_v = np.zeros(len(x_v), bool)
+    ends_v[ext_2] = True
+    h_v = node_edge_length(pts_vd, cells, near=ends_v)
+    reach_2 = [PLANE_REACH_H * h_v[k] if np.isfinite(h_v[k]) else tol for k in ext_2]
+    p0, p1 = _face_plane(x_v, -1.0, reach_2[0], tol), _face_plane(x_v, 1.0, reach_2[1], tol)
     L = p1 - p0
     tol = PERIODIC_RTOL * L
-    shift[axis] = L
-    band = (np.abs(x - p0) <= ADJUST_H * L) | (np.abs(x - p1) <= ADJUST_H * L)
-    h = node_edge_length(pts, cells, near=band)
-    h = np.where(np.isfinite(h), h, 0.0)
-    allow = np.maximum(tol, ADJUST_H * np.where(band, h, 0.0))
-    lo = np.flatnonzero(np.abs(x - p0) <= allow)
-    hi = np.flatnonzero(np.abs(x - p1) <= allow)
-    n_face = max(len(lo), len(hi))
-    rep.update(tol=tol, extent=L, n_lo=int(len(lo)), n_hi=int(len(hi)), lo=lo, hi=hi)
-    if len(lo) != len(hi) or not len(lo):
-        rep["reason"] = "face node counts %d and %d differ" % (len(lo), len(hi))
-        if len(lo) and len(hi) and abs(len(lo) - len(hi)) <= ADJUST_SHARE * n_face:
-            big, small, sgn, p, r = (lo, hi, 1.0, p1, reach[1]) if len(lo) > len(hi) else (hi, lo, -1.0, p0, reach[0])
-            off = np.abs(x - p) <= r
-            off[small] = False
-            h_off = node_edge_length(pts, cells, near=off)
-            h = np.where(off & np.isfinite(h_off), h_off, h)
-            rep["unmatched"] = _off_plane_rows(pts, big, small, sgn * shift, np.flatnonzero(off), h, tol)
+    shift_d[axis] = L
+    band_v = (np.abs(x_v - p0) <= ADJUST_H * L) | (np.abs(x_v - p1) <= ADJUST_H * L)
+    h_v = node_edge_length(pts_vd, cells, near=band_v)
+    h_v = np.where(np.isfinite(h_v), h_v, 0.0)
+    allow_v = np.maximum(tol, ADJUST_H * np.where(band_v, h_v, 0.0))
+    lo_f = np.flatnonzero(np.abs(x_v - p0) <= allow_v)
+    hi_f = np.flatnonzero(np.abs(x_v - p1) <= allow_v)
+    n_face = max(len(lo_f), len(hi_f))
+    rep.update(tol=tol, extent=L, n_lo=int(len(lo_f)), n_hi=int(len(hi_f)), lo=lo_f, hi=hi_f)
+    if len(lo_f) != len(hi_f) or not len(lo_f):
+        rep["reason"] = "face node counts %d and %d differ" % (len(lo_f), len(hi_f))
+        if len(lo_f) and len(hi_f) and abs(len(lo_f) - len(hi_f)) <= ADJUST_SHARE * n_face:
+            big_f, small_f, sgn, p, r = (lo_f, hi_f, 1.0, p1, reach_2[1]) if len(lo_f) > len(hi_f) else \
+                (hi_f, lo_f, -1.0, p0, reach_2[0])
+            off_v = np.abs(x_v - p) <= r
+            off_v[small_f] = False
+            h_off_v = node_edge_length(pts_vd, cells, near=off_v)
+            h_v = np.where(off_v & np.isfinite(h_off_v), h_off_v, h_v)
+            rep["unmatched"] = _off_plane_rows(pts_vd, big_f, small_f, sgn * shift_d, np.flatnonzero(off_v), h_v, tol)
             rep["max_gap"] = float(max([u["gap"] for u in rep["unmatched"]], default=0.0))
             rep["nearly"] = True
         return rep
     # one-to-one pairs within ADJUST_H x h, the rest are leftovers
-    gap, j = cKDTree(pts[lo]).query(pts[hi] - shift)
-    claims = np.bincount(j, minlength=len(lo))
-    h_pair = np.minimum(h[hi], h[lo[j]])
-    ok = (gap <= np.maximum(tol, ADJUST_H * h_pair)) & (claims[j] == 1)
-    taken = np.zeros(len(lo), bool)
-    taken[j[ok]] = True
-    pair_hi, pair_lo, pair_gap = hi[ok], lo[j[ok]], gap[ok]
-    left_hi, left_lo = hi[~ok], lo[~taken]
-    n_off = int((pair_gap > tol).sum()) + len(left_hi)
-    rep["max_gap"] = float(gap.max())
+    gap_f, j_f = cKDTree(pts_vd[lo_f]).query(pts_vd[hi_f] - shift_d)
+    claims_f = np.bincount(j_f, minlength=len(lo_f))
+    h_pair_f = np.minimum(h_v[hi_f], h_v[lo_f[j_f]])
+    ok_f = (gap_f <= np.maximum(tol, ADJUST_H * h_pair_f)) & (claims_f[j_f] == 1)
+    taken_f = np.zeros(len(lo_f), bool)
+    taken_f[j_f[ok_f]] = True
+    pair_hi_a, pair_lo_a, pair_gap_a = hi_f[ok_f], lo_f[j_f[ok_f]], gap_f[ok_f]
+    left_hi_k, left_lo_k = hi_f[~ok_f], lo_f[~taken_f]
+    n_off = int((pair_gap_a > tol).sum()) + len(left_hi_k)
+    rep["max_gap"] = float(gap_f.max())
     limit = ADJUST_SHARE * n_face
     # more than ADJUST_SHARE of the face off: aperiodic, no nearly-periodic warning and no node rows
     if n_off > limit:
         rep["reason"] = "%d of %d face nodes are off their partner by more than the tolerance (at most %d may move)" \
                         ", in-face bounding boxes differ by %.3g" % (n_off, n_face, int(limit),
-                                                                       _box_gap(pts, lo, hi, inplane))
+                                                                       _box_gap(pts_vd, lo_f, hi_f, inplane))
         return rep
-    if len(left_hi):
-        m = _match(pts, left_hi, left_lo, shift)
-        if m is None:
-            rep.update(reason="no one-to-one pairing of the %d leftover face nodes" % len(left_hi), nearly=True,
-                       unmatched=_rows(pts, left_hi, np.full(len(left_hi), -1), gap[~ok], h))
+    if len(left_hi_k):
+        match = _match(pts_vd, left_hi_k, left_lo_k, shift_d)
+        if match is None:
+            rep.update(reason="no one-to-one pairing of the %d leftover face nodes" % len(left_hi_k), nearly=True,
+                       unmatched=_rows(pts_vd, left_hi_k, np.full(len(left_hi_k), -1), gap_f[~ok_f], h_v))
             return rep
-        pair_hi, pair_lo = np.concatenate([pair_hi, left_hi]), np.concatenate([pair_lo, m[0]])
-        pair_gap = np.concatenate([pair_gap, m[1]])
-    far = pair_gap > tol
-    a_gap = pair_gap[far]
-    mover, partner, new = _movers(pts, pair_hi[far], pair_lo[far], p0, p1, axis, shift)
-    rep["max_gap"] = float(pair_gap.max())
-    new_pts = pts.copy()
-    new_pts[mover] = new
-    moved = np.zeros(len(pts), bool)
-    moved[mover] = True
-    bad = moved & ~(np.linalg.norm(new_pts - pts, axis=1) <= h)
-    bad |= _guard(pts, new_pts, cells, moved, ndof)
-    if bad.any():
-        k = bad[mover]
+        pair_hi_a, pair_lo_a = np.concatenate([pair_hi_a, left_hi_k]), np.concatenate([pair_lo_a, match[0]])
+        pair_gap_a = np.concatenate([pair_gap_a, match[1]])
+    far_a = pair_gap_a > tol
+    gap_k = pair_gap_a[far_a]
+    mover_k, partner_k, new_kd = _movers(pts_vd, pair_hi_a[far_a], pair_lo_a[far_a], p0, p1, axis, shift_d)
+    rep["max_gap"] = float(pair_gap_a.max())
+    new_vd = pts_vd.copy()
+    new_vd[mover_k] = new_kd
+    moved_v = np.zeros(len(pts_vd), bool)
+    moved_v[mover_k] = True
+    bad_v = moved_v & ~(np.linalg.norm(new_vd - pts_vd, axis=1) <= h_v)
+    bad_v |= _guard(pts_vd, new_vd, cells, moved_v, ndof)
+    if bad_v.any():
+        bad_k = bad_v[mover_k]
         rep.update(reason="%d moves are larger than the local spacing or invert or collapse an element"
-                          % int(k.sum()), nearly=True, unmatched=_rows(pts, mover[k], partner[k], a_gap[k], h))
+                          % int(bad_k.sum()), nearly=True,
+                   unmatched=_rows(pts_vd, mover_k[bad_k], partner_k[bad_k], gap_k[bad_k], h_v))
         return rep
-    rep["adjusted"] = _rows(pts, mover, partner, a_gap, h, new=new)
-    rep.update(decision="periodic", pairs=(pair_hi, pair_lo),
-               max_move_h=max([r["move_h"] for r in rep["adjusted"]], default=0.0))
+    rep["adjusted"] = _rows(pts_vd, mover_k, partner_k, gap_k, h_v, new_kd=new_kd)
+    rep.update(decision="periodic", pairs=(pair_hi_a, pair_lo_a),
+               max_move_h=max([row["move_h"] for row in rep["adjusted"]], default=0.0))
     return rep
 
 
 def direction_line(rep, ech=""):
-    """In: rep one direction, ech.  Out: str, the screen line of the decision."""
+    """Screen line of the periodicity decision of one direction.
+
+    Parameters
+    ----------
+    rep : dict
+        One direction of the report, from check_direction.
+    ech : str, optional
+        Name of the .ech file the line points to.
+
+    Returns
+    -------
+    line : str
+        The screen line.
+    """
     see = ", see %s" % (ech or "the .ech report")
     if rep["decision"] == "periodic":
         if not rep["adjusted"]:
             return " periodic along %s: %s face nodes tied" % (rep["name"], format(rep["n_hi"], ","))
-        big = max(rep["adjusted"], key=lambda r: r["gap"])
+        big_row = max(rep["adjusted"], key=lambda row: row["gap"])
         return " periodic along %s: %d of %s face nodes adjusted (largest move %.2g = %.2g of the local spacing)%s" \
-               % (rep["name"], len(rep["adjusted"]), format(rep["n_hi"], ","), big["gap"], big["move_h"], see)
-    s = " aperiodic along %s: %s" % (rep["name"], rep["reason"])
+               % (rep["name"], len(rep["adjusted"]), format(rep["n_hi"], ","), big_row["gap"], big_row["move_h"], see)
+    line = " aperiodic along %s: %s" % (rep["name"], rep["reason"])
     if rep["nearly"]:
-        s += ". WARNING: the faces look nearly periodic, fix the mesh to run the periodic route%s" % see
-    return s
+        line += ". WARNING: the faces look nearly periodic, fix the mesh to run the periodic route%s" % see
+    return line
 
 
 def detect_periodicity(points, cells, axes, ndof=3, aperiodic=0, mesh_axes=None, ech="", verbose=True):
-    """In:  points (V, d) float array, cells, axes, ndof, aperiodic, mesh_axes, ech, verbose
-    Out: report {axis: check_direction dict}, each direction checked on the points the previous ones moved,
-         one screen line per direction. The adjusted nodes are moved in points itself."""
-    pts = points
-    names = ["x%d" % (k + 1) for k in (range(pts.shape[1]) if mesh_axes is None else mesh_axes)]
+    """Periodicity of each macro direction, each checked on the points the previous ones moved.
+
+    The adjusted nodes are moved in points itself.
+
+    Parameters
+    ----------
+    points : ndarray of float, shape (V, d)
+        SG node coordinates, changed in place.
+    cells : ndarray, shape (E, N), or list of them
+        Element connectivity.
+    axes : sequence of int
+        Columns of points to check.
+    ndof : int, optional
+        3 solid, 6 shell.
+    aperiodic : int, optional
+        1 forces the aperiodic route along the first direction.
+    mesh_axes : sequence of int, optional
+        yaml mesh axis of each column of points, None = the same order.
+    ech : str, optional
+        Name of the .ech file the screen lines point to.
+    verbose : bool, optional
+        Print one screen line per direction.
+
+    Returns
+    -------
+    report : dict
+        {axis: check_direction dict with the extra key mesh_axes (list of int)}.
+    """
+    pts_vd = points
+    names = ["x%d" % (k + 1) for k in (range(pts_vd.shape[1]) if mesh_axes is None else mesh_axes)]
     report = {}
     for k, a in enumerate(axes):
-        rep = check_direction(pts, cells, a, ndof, names[a])
+        rep = check_direction(pts_vd, cells, a, ndof, names[a])
         if aperiodic and k == 0 and rep["decision"] == "periodic":
             rep.update(decision="aperiodic", forced=True, pairs=None, adjusted=[], reason="aperiodic: 1 in the header")
-        rep["mesh_axes"] = list(range(pts.shape[1])) if mesh_axes is None else list(mesh_axes)
+        rep["mesh_axes"] = list(range(pts_vd.shape[1])) if mesh_axes is None else list(mesh_axes)
         report[a] = rep
-        for r in rep["adjusted"]:
-            pts[r["node"]] = r["new"]
+        for row in rep["adjusted"]:
+            pts_vd[row["node"]] = row["new"]
         if verbose:
             print(direction_line(rep, ech))
     return report
 
 
 def tie_nodes(n_nodes, report):
-    """In:  n_nodes, report.  Out: node map (V,) slave -> master over the periodic directions, chains resolved"""
-    m = np.arange(n_nodes)
+    """Master node of each node over the periodic directions, chains resolved.
+
+    Parameters
+    ----------
+    n_nodes : int
+        Number of SG nodes V.
+    report : dict
+        From detect_periodicity.
+
+    Returns
+    -------
+    master_v : ndarray of int, shape (V,)
+        Master of each node (itself when not tied).
+    """
+    master_v = np.arange(n_nodes)
     for rep in report.values():
         if rep["pairs"] is not None:
-            m[rep["pairs"][0]] = rep["pairs"][1]
+            master_v[rep["pairs"][0]] = rep["pairs"][1]
     for _ in report:            # a chain has at most one link per direction
-        m = m[m]
-    return m
+        master_v = master_v[master_v]
+    return master_v
 
 
 def _numbering(n_nodes, report):
-    """In:  n_nodes, report.  Out: master (V,), reduced node of each node (V,) int32, number of reduced nodes.
-    Masters are numbered in node order, slaves through their master."""
-    master = tie_nodes(n_nodes, report)
-    is_master = master == np.arange(n_nodes)
-    return master, (np.cumsum(is_master, dtype=np.int32) - 1)[master], int(is_master.sum())
+    """Reduced numbering: masters in node order, slaves through their master.
+
+    Parameters
+    ----------
+    n_nodes : int
+        Number of SG nodes V.
+    report : dict
+        From detect_periodicity.
+
+    Returns
+    -------
+    master_v : ndarray of int, shape (V,)
+        Master of each node.
+    red_v : ndarray of int32, shape (V,)
+        Reduced node of each node.
+    n_master : int
+        Number of reduced nodes.
+    """
+    master_v = tie_nodes(n_nodes, report)
+    is_master_v = master_v == np.arange(n_nodes)
+    return master_v, (np.cumsum(is_master_v, dtype=np.int32) - 1)[master_v], int(is_master_v.sum())
 
 
 def periodic_remap(points, cells, n_model, report=None, ndof=3):
-    """In:  points (V, d), cells (E, N) or list of batches, n_model, report (None = detect on the macro axes), ndof
-    Out: periodic_cells (E, N) int32 (list for batches), dof_map (V*ndof,) int64, n_unique, report,
-         points (V, d), the adjusted nodes moved by detect_periodicity when report is None"""
-    pts = np.array(points, float) if report is None else np.asarray(points, float)
+    """Element connectivity and dof map on the periodic (reduced) nodes.
+
+    Parameters
+    ----------
+    points : ndarray, shape (V, d)
+        SG node coordinates.
+    cells : ndarray, shape (E, N), or list of batches
+        Element connectivity.
+    n_model : int
+        Macro model, 1 beam, 2 plate, 3 solid.
+    report : dict, optional
+        From detect_periodicity, None = detect on the macro axes.
+    ndof : int, optional
+        3 solid, 6 shell.
+
+    Returns
+    -------
+    periodic_cells : ndarray of int32, shape (E, N), or list of them for batches
+        Connectivity in the reduced numbering.
+    dof_map : ndarray of int64, shape (V*ndof,)
+        Full dof -> master full dof.
+    n_unique : int
+        Dofs of the solve.
+    report : dict
+        The periodicity report.
+    points : ndarray, shape (V, d)
+        Node coordinates, the adjusted nodes moved when report is None.
+    """
+    pts_vd = np.array(points, float) if report is None else np.asarray(points, float)
     if report is None:
-        report = detect_periodicity(pts, cells, macro_axes(n_model, pts.shape[1]), ndof, verbose=False)
-    master, node_to_red, n_master = _numbering(len(pts), report)
-    red = [node_to_red[c] for c in _batches(cells)]
+        report = detect_periodicity(pts_vd, cells, macro_axes(n_model, pts_vd.shape[1]), ndof, verbose=False)
+    master_v, red_v, n_master = _numbering(len(pts_vd), report)
+    red_cells = [red_v[c] for c in _batches(cells)]
     is_list = isinstance(cells, (list, tuple)) and len(cells) and np.ndim(cells[0]) == 2
-    dof_map = (master[:, None] * ndof + np.arange(ndof)).ravel()
-    return (red if is_list else red[0]), dof_map, ndof * n_master, report, pts
+    dof_map = (master_v[:, None] * ndof + np.arange(ndof)).ravel()
+    return (red_cells if is_list else red_cells[0]), dof_map, ndof * n_master, report, pts_vd
 
 
-def expand_columns(X, n_nodes, report, ndof=3):
-    """In:  X (n, m) on the reduced dofs, n_nodes, report, ndof.  Out: (n_nodes*ndof, m) on every node."""
-    red = _numbering(n_nodes, report)[1].astype(np.int64)
-    return np.asarray(X)[(red[:, None] * ndof + np.arange(ndof)).ravel()]
+def expand_columns(X_uh, n_nodes, report, ndof=3):
+    """Columns on the reduced dofs copied to every node.
+
+    Parameters
+    ----------
+    X_uh : ndarray, shape (n, m)
+        Columns on the reduced dofs.
+    n_nodes : int
+        Number of SG nodes V.
+    report : dict
+        From detect_periodicity.
+    ndof : int, optional
+        3 solid, 6 shell.
+
+    Returns
+    -------
+    X_full : ndarray, shape (V*ndof, m)
+        Columns on every node.
+    """
+    red_v = _numbering(n_nodes, report)[1].astype(np.int64)
+    return np.asarray(X_uh)[(red_v[:, None] * ndof + np.arange(ndof)).ravel()]
 
 
 def reduced_node_map(dof_map, ndof=3):
-    """In: dof_map (V*ndof,), ndof.  Out: (V,) full node -> reduced node."""
-    master = np.asarray(dof_map)[::ndof] // ndof
-    return (np.cumsum(master == np.arange(len(master))) - 1)[master]
+    """Reduced node of each full node.
+
+    Parameters
+    ----------
+    dof_map : ndarray of int, shape (V*ndof,)
+        Full dof -> master full dof.
+    ndof : int, optional
+        3 solid, 6 shell.
+
+    Returns
+    -------
+    red_v : ndarray of int, shape (V,)
+        Reduced node of each node.
+    """
+    master_v = np.asarray(dof_map)[::ndof] // ndof
+    return (np.cumsum(master_v == np.arange(len(master_v))) - 1)[master_v]
 
 
 def boundary_values(face_fields, face_nodes, ndof, node_map=None):
-    """In:  face_fields list of (M_k*ndof, m), face_nodes list of (M_k,), ndof, node_map (V,) or None
-    Out: dep_dofs (n_dep,) int64 sorted, values (n_dep, m), all dofs of every boundary node"""
-    dofs, vals = [], []
-    for F, nodes in zip(face_fields, face_nodes):
-        nodes = np.asarray(nodes, np.int64)
-        red = nodes if node_map is None else np.asarray(node_map)[nodes]
-        dofs.append((red[:, None] * ndof + np.arange(ndof)).ravel())
-        vals.append(np.asarray(F, float).reshape(len(nodes) * ndof, -1))
-    dofs, vals = np.concatenate(dofs), np.concatenate(vals)
-    dep, first, inv = np.unique(dofs, return_index=True, return_inverse=True)
-    values = vals[first]
-    jump = np.abs(vals - values[inv]).max(initial=0.0)
-    if jump > TIED_VALUES_RTOL * np.abs(vals).max(initial=0.0):
-        raise ValueError("boundary values disagree by %.3g on a node tied to another boundary node" % jump)
-    return dep, values
+    """Dirichlet values of every dof of the boundary nodes from the boundary SG fields.
+
+    Parameters
+    ----------
+    face_fields : list of ndarray, shape (M_k*ndof, m)
+        Fluctuation columns of each boundary SG, node-major.
+    face_nodes : list of ndarray of int, shape (M_k,)
+        Parent node of each boundary SG node.
+    ndof : int
+        3 solid, 6 shell.
+    node_map : ndarray of int, shape (V,), optional
+        Parent node -> reduced node, None = identity.
+
+    Returns
+    -------
+    dep_dofs : ndarray of int64, shape (n_dep,)
+        Constrained dofs, sorted.
+    values : ndarray, shape (n_dep, m)
+        Their prescribed values.
+
+    Raises
+    ------
+    MeshError
+        Two boundary nodes tied to one node carry different values.
+    """
+    dof_parts, val_parts = [], []
+    for F_uh, nodes in zip(face_fields, face_nodes):
+        nodes_f = np.asarray(nodes, np.int64)
+        red_f = nodes_f if node_map is None else np.asarray(node_map)[nodes_f]
+        dof_parts.append((red_f[:, None] * ndof + np.arange(ndof)).ravel())
+        val_parts.append(np.asarray(F_uh, float).reshape(len(nodes_f) * ndof, -1))
+    dofs_u, vals_uh = np.concatenate(dof_parts), np.concatenate(val_parts)
+    dep_u, first_u, inv_u = np.unique(dofs_u, return_index=True, return_inverse=True)
+    values_uh = vals_uh[first_u]
+    jump = np.abs(vals_uh - values_uh[inv_u]).max(initial=0.0)
+    if jump > TIED_VALUES_RTOL * np.abs(vals_uh).max(initial=0.0):
+        raise MeshError("boundary values disagree by %.3g on a node tied to another boundary node" % jump)
+    return dep_u, values_uh
 
 
 def dirichlet_lift(K_csr, B, dep_dofs, values):
-    """In:  K_csr (n, n), B (n, m), dep_dofs (n_dep,), values (n_dep, m)
-    Out: (n, m) B - K U_b on the free rows and values on the constrained rows, U_b = values on dep_dofs"""
-    B = np.array(B, float)
-    Ub = np.zeros_like(B)
-    Ub[dep_dofs] = values
-    B -= np.asarray(K_csr @ Ub)
-    B[dep_dofs] = values
-    return B
+    """Right-hand side of the free rows with the Dirichlet values moved over, the values on the constrained rows.
+
+    Parameters
+    ----------
+    K_csr : sparse matrix, shape (n, n)
+        Assembled fluctuation stiffness.
+    B : ndarray, shape (n, m)
+        Right-hand side columns.
+    dep_dofs : ndarray of int, shape (n_dep,)
+        Constrained dofs.
+    values : ndarray, shape (n_dep, m)
+        Prescribed values.
+
+    Returns
+    -------
+    B_uh : ndarray, shape (n, m)
+        B - K U_b on the free rows and values on the constrained rows, U_b = values on dep_dofs.
+    """
+    B_uh = np.array(B, float)
+    Ub_uh = np.zeros_like(B_uh)
+    Ub_uh[dep_dofs] = values
+    B_uh -= np.asarray(K_csr @ Ub_uh)
+    B_uh[dep_dofs] = values
+    return B_uh
 
 
 def restore_dirichlet(X, dep_dofs, values):
-    """In: X (n, m), dep_dofs, values.  Out: (n, m) X with X[dep_dofs] = values."""
-    X = np.array(X, float)
-    X[dep_dofs] = values
-    return X
+    """Copy of X with the prescribed values on the constrained dofs.
+
+    Parameters
+    ----------
+    X : ndarray, shape (n, m)
+        Solution columns.
+    dep_dofs : ndarray of int, shape (n_dep,)
+        Constrained dofs.
+    values : ndarray, shape (n_dep, m)
+        Prescribed values.
+
+    Returns
+    -------
+    X_uh : ndarray, shape (n, m)
+        X with X[dep_dofs] = values.
+    """
+    X_uh = np.array(X, float)
+    X_uh[dep_dofs] = values
+    return X_uh
 
 
-@partial(jax.jit, static_argnames=["N_primal"])
-def _rigid_body_ops(x_unique, x_end, dphi_dxi_qnp, phi_qn, W_q, periodic_cells, N_primal):
-    dim = x_unique.shape[1]
-    y_coords = x_unique[:, dim - 2]
-    z_coords = x_unique[:, dim - 1]
-    num_nodes = N_primal // 3
-    psi_0 = jnp.tile(jnp.array([1., 0., 0.]), num_nodes)
-    psi_1 = jnp.tile(jnp.array([0., 1., 0.]), num_nodes)
-    psi_2 = jnp.tile(jnp.array([0., 0., 1.]), num_nodes)
-    psi_3 = jnp.zeros(N_primal).at[1::3].set(-z_coords).at[2::3].set(y_coords)
-    Psi = jnp.column_stack([psi_0, psi_1, psi_2, psi_3])
-    E_elem, N_nodes = x_end.shape[0], x_end.shape[1]
+@partial(jax.jit, static_argnames=["n_unique"])
+def _rigid_body_ops(x_vd, x_end, dphi_dxi_qnp, phi_qn, W_q, periodic_cells, n_unique):
+    """Rigid modes, node weights and twist row of a solid SG on its reduced nodes.
 
-    def element_Dc(x_nd):
-        J = jnp.einsum("nd,qnp->qdp", x_nd, dphi_dxi_qnp)
-        dV = jnp.abs(jnp.linalg.det(J)) * W_q
-        dphi_dx = jnp.einsum("qpd,qnp->qnd", jnp.linalg.inv(J), dphi_dxi_qnp)
-        idx_y = dphi_dx.shape[-1] - 2       # 1-D SG (plate layup): -1, its twist column is not used
-        idx_z = dphi_dx.shape[-1] - 1
-        int_dphi_dy = jnp.einsum("qn,q->n", dphi_dx[..., idx_y], dV)
-        int_dphi_dz = jnp.einsum("qn,q->n", dphi_dx[..., idx_z], dV)
-        tw = jnp.zeros(N_nodes * 3).at[1::3].set(int_dphi_dz).at[2::3].set(-int_dphi_dy)
-        return jnp.einsum("qn,q->n", phi_qn, dV), tw
+    Parameters
+    ----------
+    x_vd : jax.Array, shape (V, d)
+        Coordinates of the reduced nodes.
+    x_end : jax.Array, shape (E, N, d)
+        Element node coordinates.
+    dphi_dxi_qnp : jax.Array, shape (Q, N, p)
+        Parametric basis gradients.
+    phi_qn : jax.Array, shape (Q, N)
+        Basis values.
+    W_q : jax.Array, shape (Q,)
+        Quadrature weights.
+    periodic_cells : jax.Array of int, shape (E, N)
+        Connectivity in the reduced numbering.
+    n_unique : int
+        Dofs of the solve, 3 V.
 
-    int_phi, tw = jax.vmap(element_Dc)(x_end)
-    dof_map = ((periodic_cells * 3).reshape(E_elem, N_nodes, 1)
-               + jnp.array([0, 1, 2])).reshape(E_elem, N_nodes * 3)
-    node_w = jnp.zeros(num_nodes).at[periodic_cells.ravel()].add(int_phi.ravel())
-    return Psi, node_w, jnp.zeros(N_primal).at[dof_map.ravel()].add(tw.ravel())
+    Returns
+    -------
+    Psi_ur : jax.Array, shape (n, 4)
+        Translations and the twist [0, -z, y].
+    w_v : jax.Array, shape (V,)
+        int N_a dV of each reduced node.
+    twist_u : jax.Array, shape (n,)
+        Lagrange row of the rigid rotation about the beam axis.
+    """
+    dim = x_vd.shape[1]
+    y_v = x_vd[:, dim - 2]
+    z_v = x_vd[:, dim - 1]
+    num_nodes = n_unique // 3
+    psi0_u = jnp.tile(jnp.array([1., 0., 0.]), num_nodes)
+    psi1_u = jnp.tile(jnp.array([0., 1., 0.]), num_nodes)
+    psi2_u = jnp.tile(jnp.array([0., 0., 1.]), num_nodes)
+    psi3_u = jnp.zeros(n_unique).at[1::3].set(-z_v).at[2::3].set(y_v)
+    Psi_ur = jnp.column_stack([psi0_u, psi1_u, psi2_u, psi3_u])
+    n_elem, n_node = x_end.shape[0], x_end.shape[1]
+
+    def element_rows(x_nd):
+        J_qdp = jnp.einsum("nd,qnp->qdp", x_nd, dphi_dxi_qnp)
+        dV_q = jnp.abs(jnp.linalg.det(J_qdp)) * W_q
+        dphi_dx_qnd = jnp.einsum("qpd,qnp->qnd", jnp.linalg.inv(J_qdp), dphi_dxi_qnp)
+        idx_y = dphi_dx_qnd.shape[-1] - 2       # 1-D SG (plate layup): -1, its twist column is not used
+        idx_z = dphi_dx_qnd.shape[-1] - 1
+        int_dphi_dy_n = jnp.einsum("qn,q->n", dphi_dx_qnd[..., idx_y], dV_q)
+        int_dphi_dz_n = jnp.einsum("qn,q->n", dphi_dx_qnd[..., idx_z], dV_q)
+        twist_u = jnp.zeros(n_node * 3).at[1::3].set(int_dphi_dz_n).at[2::3].set(-int_dphi_dy_n)
+        return jnp.einsum("qn,q->n", phi_qn, dV_q), twist_u
+
+    int_phi_en, twist_eu = jax.vmap(element_rows)(x_end)
+    dofs_eu = ((periodic_cells * 3).reshape(n_elem, n_node, 1)
+               + jnp.array([0, 1, 2])).reshape(n_elem, n_node * 3)
+    w_v = jnp.zeros(num_nodes).at[periodic_cells.ravel()].add(int_phi_en.ravel())
+    return Psi_ur, w_v, jnp.zeros(n_unique).at[dofs_eu.ravel()].add(twist_eu.ravel())
 
 
-def rigid_rows(node_w, ndof, twist=None):
-    """Rigid-body Lagrange rows of every route (solid and shell, beam, plate and solid models).
-    In:  node_w (V,) int N_a dV of each reduced node, ndof 3 solid | 6 shell,
-         twist (V*ndof,) row of the rigid rotation about the beam axis, None = no twist row
-    Out: C (V*ndof, 3 | 4) columns <w1> <w2> <w3> (and the twist row)"""
-    node_w = np.asarray(node_w, float)
-    C = np.zeros((len(node_w) * ndof, 3 if twist is None else 4))
+def rigid_rows(w_v, ndof, twist_u=None):
+    """Rigid-body Lagrange rows of every route: <w1> <w2> <w3>, and the twist for the beam model.
+
+    Parameters
+    ----------
+    w_v : ndarray, shape (V,)
+        int N_a dV of each reduced node.
+    ndof : int
+        3 solid, 6 shell.
+    twist_u : ndarray, shape (V*ndof,), optional
+        Row of the rigid rotation about the beam axis, None = no twist row.
+
+    Returns
+    -------
+    C_ur : ndarray, shape (V*ndof, 3) or (V*ndof, 4)
+        Lagrange columns <w1> <w2> <w3> (and the twist).
+    """
+    w_v = np.asarray(w_v, float)
+    C_ur = np.zeros((len(w_v) * ndof, 3 if twist_u is None else 4))
     for k in range(3):
-        C[k::ndof, k] = node_w
-    if twist is not None:
-        C[:, 3] = twist
-    return C
+        C_ur[k::ndof, k] = w_v
+    if twist_u is not None:
+        C_ur[:, 3] = twist_u
+    return C_ur
 
 
 def rigid_body_rows(points, dof_map, x_end, dphi_dxi_qnp, phi_qn, W_q, periodic_cells):
-    """In:  points (V, d) of a 1-D, 2-D or 3-D SG, dof_map (V*3,), element tables, periodic_cells (E, N)
-    Out: Psi (n, 4) translations + twist [0, -z, y], Dc (n, 4) Lagrange columns <w1> <w2> <w3> and the twist
-         (beam: all 4, plate and solid: the first 3)"""
-    uniq = np.unique(np.asarray(dof_map)[::3] // 3)
-    x_unique = jnp.asarray(np.asarray(points, float)[uniq])
-    Psi, node_w, twist = _rigid_body_ops(x_unique, jnp.asarray(x_end), dphi_dxi_qnp, phi_qn, W_q,
-                                         jnp.asarray(periodic_cells), 3 * len(uniq))
-    return np.asarray(Psi), rigid_rows(node_w, 3, np.asarray(twist))
+    """Rigid modes and their Lagrange columns of a 1-D, 2-D or 3-D solid SG (beam: all 4, plate and solid: first 3).
+
+    Parameters
+    ----------
+    points : ndarray, shape (V, d)
+        SG node coordinates.
+    dof_map : ndarray of int, shape (V*3,)
+        Full dof -> master full dof.
+    x_end : ndarray, shape (E, N, d)
+        Element node coordinates of one batch.
+    dphi_dxi_qnp : ndarray, shape (Q, N, p)
+        Parametric basis gradients.
+    phi_qn : ndarray, shape (Q, N)
+        Basis values.
+    W_q : ndarray, shape (Q,)
+        Quadrature weights.
+    periodic_cells : ndarray of int, shape (E, N)
+        Connectivity in the reduced numbering.
+
+    Returns
+    -------
+    Psi : ndarray, shape (n, 4)
+        Translations and the twist [0, -z, y].
+    Dc : ndarray, shape (n, 4)
+        Lagrange columns <w1> <w2> <w3> and the twist.
+    """
+    uniq_v = np.unique(np.asarray(dof_map)[::3] // 3)
+    x_vd = jnp.asarray(np.asarray(points, float)[uniq_v])
+    Psi_ur, w_v, twist_u = _rigid_body_ops(x_vd, jnp.asarray(x_end), dphi_dxi_qnp, phi_qn, W_q,
+                                           jnp.asarray(periodic_cells), 3 * len(uniq_v))
+    return np.asarray(Psi_ur), rigid_rows(w_v, 3, np.asarray(twist_u))
 
 
 def live_constraint_rows(G, ref):
-    """In:  G (k, n) sparse rows, ref row 2-norm
-    Out: G_scaled (k', n) csr without empty rows, kept (k',) row ids"""
-    G = sp.csr_matrix(G)
-    nrm = np.sqrt(np.asarray(G.multiply(G).sum(axis=1)).ravel())
-    keep = np.nonzero(nrm > EMPTY_ROW_RTOL * max(float(nrm.max(initial=0.0)), 1e-300))[0]
-    return sp.diags(float(ref) / nrm[keep]) @ G[keep], keep
+    """Constraint rows without the empty ones, each scaled to the 2-norm ref.
+
+    Parameters
+    ----------
+    G : sparse matrix, shape (k, n)
+        Constraint rows.
+    ref : float
+        2-norm of every kept row after scaling.
+
+    Returns
+    -------
+    G_scaled : scipy.sparse.csr_matrix, shape (k', n)
+        Kept rows, scaled.
+    kept : ndarray of int, shape (k',)
+        Ids of the kept rows.
+    """
+    G_csr = sp.csr_matrix(G)
+    nrm_k = np.sqrt(np.asarray(G_csr.multiply(G_csr).sum(axis=1)).ravel())
+    keep_k = np.nonzero(nrm_k > EMPTY_ROW_RTOL * max(float(nrm_k.max(initial=0.0)), 1e-300))[0]
+    return sp.diags(float(ref) / nrm_k[keep_k]) @ G_csr[keep_k], keep_k
 
 
 # ---- msg: shell
 
-def _drill_surface(x_nd, e3_e, phi_qn, dphi_dxi_qnp, W_q, perm):
-    """Drilling rows of one surface element, one Lagrange multiplier per node: int_e N_a DR dA = 0,
-    DR = om.n - 1/2 [(w.a2),1 - (w.a1),2] over the Gauss points.  Out: Ch (N, 6N) on the element dofs."""
-    D1, D2, dJ, xi1, xi2, yv, _, _ = _shell_points(x_nd, e3_e, phi_qn, dphi_dxi_qnp, perm)
-    Dr = jax.vmap(partial(_shell_op_rows, "h"))(phi_qn, D1, D2, xi1, xi2, yv)[1]
-    return (phi_qn * (dJ * W_q)[:, None]).T @ Dr
+def _drill_surface(x_nd, e3_d, phi_qn, dphi_dxi_qnp, W_q, perm):
+    """Drilling rows of one surface element, one Lagrange multiplier per node.
+
+    Parameters
+    ----------
+    x_nd : jax.Array, shape (N, 3)
+        Element node coordinates.
+    e3_d : jax.Array, shape (3,)
+        Wall normal of the element.
+    phi_qn : jax.Array, shape (Q, N)
+        Basis values.
+    dphi_dxi_qnp : jax.Array, shape (Q, N, 2)
+        Parametric basis gradients.
+    W_q : jax.Array, shape (Q,)
+        Quadrature weights.
+    perm : tuple of int
+        (beam axis, cross-section axis 1, cross-section axis 2).
+
+    Returns
+    -------
+    Ch : jax.Array, shape (N, 6N)
+        Drilling rows on the element dofs.
+    """
+    D1_qn, D2_qn, dJ_q, xi1_qd, xi2_qd, yv_qd, _, _ = _shell_points(x_nd, e3_d, phi_qn, dphi_dxi_qnp, perm)
+    Dr_qu = jax.vmap(partial(_shell_op_rows, "h"))(phi_qn, D1_qn, D2_qn, xi1_qd, xi2_qd, yv_qd)[1]
+    return (phi_qn * (dJ_q * W_q)[:, None]).T @ Dr_qu
 
 
 def _drill_weights(phi_qn):
-    """Multiplier shape of the drilling rows of one line element strip of nl = N / 2 nodes: the Legendre polynomials
-    P_0 .. P_{nl-2} of the contour coordinate r (nl - 1 rows, one per drilling rotation the element adds to the
-    contour).  Out: (Q, nl - 1)."""
+    """Legendre polynomials P_0 .. P_(nl-2) of the contour coordinate at the Gauss points of a line element strip.
+
+    Parameters
+    ----------
+    phi_qn : jax.Array, shape (Q, N)
+        Basis values of the strip, N = 2 nl.
+
+    Returns
+    -------
+    P_qk : jax.Array, shape (Q, nl - 1)
+        Multiplier shape of each drilling row.
+    """
     nl = phi_qn.shape[1] // 2
-    rn = np.linspace(-1.0, 1.0, nl)
-    r = phi_qn @ jnp.asarray(np.concatenate([rn, rn[::-1]]))
-    P = [jnp.ones_like(r), r]
+    r_n = np.linspace(-1.0, 1.0, nl)
+    r_q = phi_qn @ jnp.asarray(np.concatenate([r_n, r_n[::-1]]))
+    P_list = [jnp.ones_like(r_q), r_q]
     for j in range(1, nl - 2):
-        P.append(((2 * j + 1) * r * P[j] - j * P[j - 1]) / (j + 1))
-    return jnp.stack(P[:nl - 1], axis=1)
+        P_list.append(((2 * j + 1) * r_q * P_list[j] - j * P_list[j - 1]) / (j + 1))
+    return jnp.stack(P_list[:nl - 1], axis=1)
 
 
-def _drill_strip(x_nd, e3_e, phi_qn, dphi_dxi_qnp, W_q, perm):
-    """Drilling rows of one line element of the solid model (n_model 3) on its strip: int_e P_k DR dA = 0,
-    k = 0 .. nl - 2, DR = om.n - 1/2 [(w.a2),1 - (w.a1),2].  Out: Ch (nl - 1, 6N) on the element dofs."""
-    D1, D2, dJ, xi1, xi2, yv, _, _ = _shell_points(x_nd, e3_e, phi_qn, dphi_dxi_qnp, perm)
-    Wt = _drill_weights(phi_qn) * (dJ * W_q)[:, None]
-    return Wt.T @ jax.vmap(partial(_shell_op_rows, "h"))(phi_qn, D1, D2, xi1, xi2, yv)[1]
+def _drill_strip(x_nd, e3_d, phi_qn, dphi_dxi_qnp, W_q, perm):
+    """Drilling rows of one line element of the solid model (n_model 3) on its strip.
+
+    Parameters
+    ----------
+    x_nd : jax.Array, shape (N, 3)
+        Strip node coordinates.
+    e3_d : jax.Array, shape (3,)
+        Wall normal of the element.
+    phi_qn : jax.Array, shape (Q, N)
+        Basis values.
+    dphi_dxi_qnp : jax.Array, shape (Q, N, 2)
+        Parametric basis gradients.
+    W_q : jax.Array, shape (Q,)
+        Quadrature weights.
+    perm : tuple of int
+        (beam axis, cross-section axis 1, cross-section axis 2).
+
+    Returns
+    -------
+    Ch : jax.Array, shape (nl - 1, 6N)
+        Drilling rows on the element dofs.
+    """
+    D1_qn, D2_qn, dJ_q, xi1_qd, xi2_qd, yv_qd, _, _ = _shell_points(x_nd, e3_d, phi_qn, dphi_dxi_qnp, perm)
+    Wt_qk = _drill_weights(phi_qn) * (dJ_q * W_q)[:, None]
+    return Wt_qk.T @ jax.vmap(partial(_shell_op_rows, "h"))(phi_qn, D1_qn, D2_qn, xi1_qd, xi2_qd, yv_qd)[1]
 
 
-def _drill_beam(x_nd, e3_e, phi_qn, dphi_dxi_qnp, W_q, perm, line):
-    """Drilling rows of one element of the beam model (n_model 1): int_e P DR dA = 0,
-    DR = C33 om3 + C3b om_b - S/2,
-    S = k1 (x11 Rn2 - x12 Rn1) + w'_i (x11 x_i;2 - x12 x_i;1) + (w_i|1 x_i;2 - w_i|2 x_i;1).
-    P: line element strip, the Legendre polynomials P_k of the contour coordinate, k = 0 .. nl - 2 (nl x 2 Gauss),
-    surface element of a 3-D segment, the node basis N_a (one multiplier per node).
-    Out: Ch (k, 6N) on w, Cl (k, 6N) on w', Ce (k, 4) on the macro strain [g11 k1 k2 k3]."""
-    D1, D2, dJ, xi1, xi2, yv, x, _ = _shell_points(x_nd, e3_e, phi_qn, dphi_dxi_qnp, perm)
-    dA = (_drill_weights(phi_qn) if line else phi_qn).T * (dJ * W_q)[None, :]
+def _drill_beam(x_nd, e3_d, phi_qn, dphi_dxi_qnp, W_q, perm, line):
+    """Drilling rows of one element of the beam model (n_model 1), split on w, w' and the macro strain.
+
+    Parameters
+    ----------
+    x_nd : jax.Array, shape (N, 3)
+        Element (or strip) node coordinates.
+    e3_d : jax.Array, shape (3,)
+        Wall normal of the element.
+    phi_qn : jax.Array, shape (Q, N)
+        Basis values.
+    dphi_dxi_qnp : jax.Array, shape (Q, N, 2)
+        Parametric basis gradients.
+    W_q : jax.Array, shape (Q,)
+        Quadrature weights.
+    perm : tuple of int
+        (beam axis, cross-section axis 1, cross-section axis 2).
+    line : bool
+        True: line element strip (Legendre multipliers), False: surface element (one multiplier per node).
+
+    Returns
+    -------
+    Ch : jax.Array, shape (k, 6N)
+        Part on w.
+    Cl : jax.Array, shape (k, 6N)
+        Part on w'.
+    Ce : jax.Array, shape (k, 4)
+        Part on the macro strain [g11 k1 k2 k3].
+    """
+    D1_qn, D2_qn, dJ_q, xi1_qd, xi2_qd, yv_qd, x_qd, _ = _shell_points(x_nd, e3_d, phi_qn, dphi_dxi_qnp, perm)
+    dA_kq = (_drill_weights(phi_qn) if line else phi_qn).T * (dJ_q * W_q)[None, :]
 
     def dr(op):
-        return dA @ jax.vmap(partial(_shell_op_rows, op))(phi_qn, D1, D2, xi1, xi2, yv)[1]
-    Rn1 = x[:, 1] * xi1[:, 2] - x[:, 2] * xi1[:, 1]
-    Rn2 = x[:, 1] * xi2[:, 2] - x[:, 2] * xi2[:, 1]
-    z = jnp.zeros_like(dJ)
-    return dr("h"), dr("1"), dA @ jnp.stack([z, -0.5 * (xi1[:, 0] * Rn2 - xi2[:, 0] * Rn1), z, z], axis=1)
+        return dA_kq @ jax.vmap(partial(_shell_op_rows, op))(phi_qn, D1_qn, D2_qn, xi1_qd, xi2_qd, yv_qd)[1]
+    Rn1_q = x_qd[:, 1] * xi1_qd[:, 2] - x_qd[:, 2] * xi1_qd[:, 1]
+    Rn2_q = x_qd[:, 1] * xi2_qd[:, 2] - x_qd[:, 2] * xi2_qd[:, 1]
+    z_q = jnp.zeros_like(dJ_q)
+    return dr("h"), dr("1"), dA_kq @ jnp.stack([z_q, -0.5 * (xi1_qd[:, 0] * Rn2_q - xi2_qd[:, 0] * Rn1_q), z_q, z_q],
+                                               axis=1)
 
 
 @partial(jax.jit, static_argnames=("n_model", "perm", "line"))
 def _shell_constraint_elem(x_end, dphi_dxi_qnp, phi_qn, W_q, e3, n_model, perm, line):
-    """Out: Ch (E, k, 6N) drilling rows (k = N surface element, nl - 1 line element), wn (E, N) node weights
-    int N_a dA (Gauss rule), n_model 1 also: Cl (E, k, 6N) its w' part, Ce (E, k, 4) its macro part."""
-    def one(x_nd, e3_e):
-        dJ = _shell_points(x_nd, e3_e, phi_qn, dphi_dxi_qnp, perm)[2]
-        wn = (dJ * W_q) @ phi_qn
+    """Drilling rows and node weights of every element of one batch.
+
+    Parameters
+    ----------
+    x_end : jax.Array, shape (E, N, 3)
+        Element node coordinates.
+    dphi_dxi_qnp : jax.Array, shape (Q, N, 2)
+        Parametric basis gradients.
+    phi_qn : jax.Array, shape (Q, N)
+        Basis values.
+    W_q : jax.Array, shape (Q,)
+        Quadrature weights.
+    e3 : jax.Array, shape (E, 3)
+        Wall normal of each element.
+    n_model : int
+        1 beam, 3 solid.
+    perm : tuple of int
+        (beam axis, cross-section axis 1, cross-section axis 2).
+    line : bool
+        True for line element strips, False for surface elements.
+
+    Returns
+    -------
+    rows : tuple of jax.Array
+        Ch (E, k, 6N) drilling rows (k = N surface element, nl - 1 line element), w_en (E, N) node weights
+        int N_a dA, and for n_model 1 also Cl (E, k, 6N) the w' part and Ce (E, k, 4) the macro part.
+    """
+    def one(x_nd, e3_d):
+        dJ_q = _shell_points(x_nd, e3_d, phi_qn, dphi_dxi_qnp, perm)[2]
+        w_n = (dJ_q * W_q) @ phi_qn
         if n_model != 1 and line:
-            return _drill_strip(x_nd, e3_e, phi_qn, dphi_dxi_qnp, W_q, perm), wn
+            return _drill_strip(x_nd, e3_d, phi_qn, dphi_dxi_qnp, W_q, perm), w_n
         if n_model != 1:
-            return _drill_surface(x_nd, e3_e, phi_qn, dphi_dxi_qnp, W_q, perm), wn
-        Ch, Cl, Ce = _drill_beam(x_nd, e3_e, phi_qn, dphi_dxi_qnp, W_q, perm, line)
-        return Ch, wn, Cl, Ce
+            return _drill_surface(x_nd, e3_d, phi_qn, dphi_dxi_qnp, W_q, perm), w_n
+        Ch_ku, Cl_ku, Ce_kh = _drill_beam(x_nd, e3_d, phi_qn, dphi_dxi_qnp, W_q, perm, line)
+        return Ch_ku, w_n, Cl_ku, Ce_kh
     return jax.vmap(one)(x_end, e3)
 
 
 def shell_constraint_rows(x_end, dphi_dxi_qnp, phi_qn, W_q, e3, periodic_cells, n_unique, n_model, perm=(0, 1, 2),
                           h=1.0, points=None, line=False, links=None):
-    """In:  x_end (E, N, 3), basis tables at the Gauss points, e3 (E, 3), periodic_cells (E, N), or lists of them per
-         element batch, n_unique, n_model 1 | 3, perm, h strip depth (line elements), points (n/6, 3) reduced nodes
-         (n_model 1, any node of each reduced node), line True for line element strips (nl - 1 drilling rows per element), False for surface
-         elements (one drilling row per node), links (n, 6 j) csc rigid link rows of the wall junctions
-         (rigid_link_rows) or None, placed after the drilling rows and counted in n_drill, their w' and macro parts zero
-    Out: {C (n, k + a) csc: the drilling rows (one column per reduced node, or per element row in batch order), then
-          the rigid rows of rigid_rows, <w1> <w2> <w3> (and <om1> for n_model 1), n_drill k,
-          n_model 1 also: Cl (n, k) csc drilling part paired with w', Ce (k, 4) paired with the macro strain,
-          Psi (n, 4) rigid modes [translations, twist]}."""
-    lst = isinstance(x_end, (list, tuple))
-    parts = list(zip(*(a if lst else [a] for a in (x_end, dphi_dxi_qnp, phi_qn, W_q, e3, periodic_cells))))
+    """Lagrange columns of a shell SG: drilling rows, rigid link rows, then the rigid-body rows.
+
+    Parameters
+    ----------
+    x_end : jax.Array, shape (E, N, 3), or list of them per batch
+        Element node coordinates.
+    dphi_dxi_qnp : jax.Array, shape (Q, N, 2), or list
+        Parametric basis gradients.
+    phi_qn : jax.Array, shape (Q, N), or list
+        Basis values.
+    W_q : jax.Array, shape (Q,), or list
+        Quadrature weights.
+    e3 : jax.Array, shape (E, 3), or list
+        Wall normal of each element.
+    periodic_cells : ndarray of int, shape (E, N), or list
+        Connectivity in the reduced numbering.
+    n_unique : int
+        Dofs of the solve, 6 per reduced node.
+    n_model : int
+        1 beam, 3 solid.
+    perm : tuple of int, optional
+        (beam axis, cross-section axis 1, cross-section axis 2).
+    h : float, optional
+        Strip depth of line elements, 1 for surface elements.
+    points : ndarray, shape (n/6, 3), optional
+        One point of each reduced node (n_model 1).
+    line : bool, optional
+        True for line element strips (nl - 1 rows per element), False for surface elements (one row per node).
+    links : scipy.sparse matrix, shape (n, 6 j), optional
+        Rigid link rows of the wall junctions, from rigid_link_rows.
+
+    Returns
+    -------
+    rows : dict
+        C (scipy.sparse.csc_matrix, (n, k + a)) the drilling and link columns, then <w1> <w2> <w3> (and the twist
+        for n_model 1), n_drill (int) k the drilling and link columns, and for n_model 1 also Cl (csc, (n, k)) the
+        part on w', Ce (ndarray, (k, 4)) the part on the macro strain, Psi (ndarray, (n, 4)) translations and twist.
+    """
+    is_list = isinstance(x_end, (list, tuple))
+    parts = list(zip(*(a if is_list else [a] for a in (x_end, dphi_dxi_qnp, phi_qn, W_q, e3, periodic_cells))))
     perm = tuple(int(a) for a in perm)
-    w_node = np.zeros(n_unique // 6)
-    ce_node = np.zeros((n_unique // 6, 4))                # surface elements: macro part of each node row
-    rows, cols, ch, cl, ce = [], [], [], [], []
+    w_v = np.zeros(n_unique // 6)
+    ce_vh = np.zeros((n_unique // 6, 4))                # surface elements: macro part of each node row
+    row_parts, col_parts, ch_parts, cl_parts, ce_parts = [], [], [], [], []
     off = 0
-    for x_b, dph_b, ph_b, W_b, e3_b, pc_b in parts:
-        out = [np.asarray(o) for o in _shell_constraint_elem(jnp.asarray(x_b), dph_b, ph_b, W_b, jnp.asarray(e3_b),
-                                                             int(n_model), perm, bool(line))]
-        pc_b = np.asarray(pc_b, np.int64)
-        E_b, kk, nd = out[0].shape                         # kk drilling rows per element
-        dofs = (6 * pc_b[:, :, None] + np.arange(6)).reshape(E_b, 1, nd)
-        rows.append(np.broadcast_to(dofs, (E_b, kk, nd)).ravel())
-        cid = (off + np.arange(E_b * kk)).reshape(E_b, kk, 1) if line else pc_b[:, :, None]
-        cols.append(np.broadcast_to(cid, (E_b, kk, nd)).ravel())
-        ch.append(out[0].ravel() / h)
-        np.add.at(w_node, pc_b.ravel(), out[1].ravel() / h)
+    for x_end_b, dphi_b, phi_b, W_b, e3_b, cells_b in parts:
+        out = [np.asarray(o) for o in _shell_constraint_elem(jnp.asarray(x_end_b), dphi_b, phi_b, W_b,
+                                                             jnp.asarray(e3_b), int(n_model), perm, bool(line))]
+        cells_en = np.asarray(cells_b, np.int64)
+        n_elem, n_row, n_edof = out[0].shape                # n_row drilling rows per element
+        dofs_e1u = (6 * cells_en[:, :, None] + np.arange(6)).reshape(n_elem, 1, n_edof)
+        row_parts.append(np.broadcast_to(dofs_e1u, (n_elem, n_row, n_edof)).ravel())
+        col_ek1 = (off + np.arange(n_elem * n_row)).reshape(n_elem, n_row, 1) if line else cells_en[:, :, None]
+        col_parts.append(np.broadcast_to(col_ek1, (n_elem, n_row, n_edof)).ravel())
+        ch_parts.append(out[0].ravel() / h)
+        np.add.at(w_v, cells_en.ravel(), out[1].ravel() / h)
         if n_model == 1:
-            cl.append(out[2].ravel() / h)
+            cl_parts.append(out[2].ravel() / h)
             if line:
-                ce.append(out[3].reshape(-1, 4) / h)
+                ce_parts.append(out[3].reshape(-1, 4) / h)
             else:
-                np.add.at(ce_node, pc_b.ravel(), out[3].reshape(-1, 4))
-        off += E_b * kk
-    rows, cols = np.concatenate(rows), np.concatenate(cols)
+                np.add.at(ce_vh, cells_en.ravel(), out[3].reshape(-1, 4))
+        off += n_elem * n_row
+    row_z, col_z = np.concatenate(row_parts), np.concatenate(col_parts)
     n_drill = off if line else n_unique // 6
-    twist = None
+    twist_u = None
     if n_model == 1:
-        twist = np.zeros(n_unique)
-        twist[3::6] = w_node
-    Cd = sp.csc_matrix((np.concatenate(ch), (rows, cols)), shape=(n_unique, n_drill))
-    Cd.sum_duplicates()
+        twist_u = np.zeros(n_unique)
+        twist_u[3::6] = w_v
+    Cd_uk = sp.csc_matrix((np.concatenate(ch_parts), (row_z, col_z)), shape=(n_unique, n_drill))
+    Cd_uk.sum_duplicates()
     n_link = 0 if links is None else links.shape[1]
-    C = sp.hstack([Cd] + ([sp.csc_matrix(links)] if n_link else []) + [sp.csc_matrix(rigid_rows(w_node, 6, twist))],
-                  format="csc")
-    res = {"C": C, "n_drill": n_drill + n_link}
+    C_rigid = sp.csc_matrix(rigid_rows(w_v, 6, twist_u))
+    C_uk = sp.hstack([Cd_uk] + ([sp.csc_matrix(links)] if n_link else []) + [C_rigid], format="csc")
+    res = {"C": C_uk, "n_drill": n_drill + n_link}
     if n_model == 1:
-        xy = np.asarray(points, float)[:, list(perm[1:])]
-        Psi = np.zeros((n_unique, 4))
+        xy_vd = np.asarray(points, float)[:, list(perm[1:])]
+        Psi_ur = np.zeros((n_unique, 4))
         for k in range(3):
-            Psi[k::6, k] = 1.0
-        Psi[1::6, 3], Psi[2::6, 3], Psi[3::6, 3] = -xy[:, 1], xy[:, 0], 1.0
-        res.update(Cl=sp.csc_matrix((np.concatenate(cl), (rows, cols)), shape=(n_unique, n_drill + n_link)),
-                   Ce=np.vstack([np.concatenate(ce) if line else ce_node, np.zeros((n_link, 4))]), Psi=Psi)
+            Psi_ur[k::6, k] = 1.0
+        Psi_ur[1::6, 3], Psi_ur[2::6, 3], Psi_ur[3::6, 3] = -xy_vd[:, 1], xy_vd[:, 0], 1.0
+        res.update(Cl=sp.csc_matrix((np.concatenate(cl_parts), (row_z, col_z)), shape=(n_unique, n_drill + n_link)),
+                   Ce=np.vstack([np.concatenate(ce_parts) if line else ce_vh, np.zeros((n_link, 4))]), Psi=Psi_ur)
     return res
 
 
 def rigid_link_rows(links, r, n_unique, perm=(0, 1, 2)):
-    """Rigid links of wall end nodes to a shared node: w_end = w_shared + om_shared x r, om_end = om_shared.
-    In:  links (j, 2) [wall end node, shared node] (reduced numbering), r (j, 3) wall end minus shared node in mesh
-         coordinates, n_unique, perm.  Out: (n_unique, 6 j) csc, 6 columns per link."""
-    links, r = np.asarray(links, np.int64).reshape(-1, 2), np.asarray(r, float).reshape(-1, 3)[:, list(perm)]
-    eps = np.zeros((3, 3, 3))
-    eps[0, 1, 2] = eps[1, 2, 0] = eps[2, 0, 1] = 1.0
-    eps[0, 2, 1] = eps[2, 1, 0] = eps[1, 0, 2] = -1.0
-    rows, cols, vals = [], [], []
-    for k, ((a, b), rk) in enumerate(zip(links, r)):
+    """Rigid link rows of wall end nodes to a shared node: w_end = w_shared + om_shared x r, om_end = om_shared.
+
+    Parameters
+    ----------
+    links : ndarray of int, shape (j, 2)
+        [wall end node, shared node] of each link, reduced numbering.
+    r : ndarray, shape (j, 3)
+        Wall end node minus shared node, mesh coordinates.
+    n_unique : int
+        Dofs of the solve.
+    perm : tuple of int, optional
+        (beam axis, cross-section axis 1, cross-section axis 2).
+
+    Returns
+    -------
+    C_link : scipy.sparse.csc_matrix, shape (n_unique, 6 j)
+        Six Lagrange columns per link.
+    """
+    links_j2, r_jd = np.asarray(links, np.int64).reshape(-1, 2), np.asarray(r, float).reshape(-1, 3)[:, list(perm)]
+    eps_ddd = np.zeros((3, 3, 3))
+    eps_ddd[0, 1, 2] = eps_ddd[1, 2, 0] = eps_ddd[2, 0, 1] = 1.0
+    eps_ddd[0, 2, 1] = eps_ddd[2, 1, 0] = eps_ddd[1, 0, 2] = -1.0
+    row_z, col_z, val_z = [], [], []
+    for k, ((a, b), r_d) in enumerate(zip(links_j2, r_jd)):
         for j in range(6):
-            rows += [6 * a + j, 6 * b + j]
-            cols += [6 * k + j] * 2
-            vals += [1.0, -1.0]
+            row_z += [6 * a + j, 6 * b + j]
+            col_z += [6 * k + j] * 2
+            val_z += [1.0, -1.0]
         for j in range(3):                       # - (om x r)_j = - eps_jml om_m r_l
             for m in range(3):
-                c = float(eps[j, m] @ rk)
+                c = float(eps_ddd[j, m] @ r_d)
                 if c != 0.0:
-                    rows.append(6 * b + 3 + m)
-                    cols.append(6 * k + j)
-                    vals.append(-c)
-    return sp.csc_matrix((vals, (rows, cols)), shape=(n_unique, 6 * len(links)))
+                    row_z.append(6 * b + 3 + m)
+                    col_z.append(6 * k + j)
+                    val_z.append(-c)
+    return sp.csc_matrix((val_z, (row_z, col_z)), shape=(n_unique, 6 * len(links_j2)))
 
 
 def lagrange_parts(C):
-    """In:  C (n, k) Lagrange columns of full column rank
-    Out: mult(R) -> (k, m) the multipliers lam of K X + C lam = B from R = B - K X, (C^T C)^-1 C^T R,
-         lift(g) -> (n, m) a field X with C^T X = g, C (C^T C)^-1 g"""
-    from scipy.sparse.linalg import splu
-    C = sp.csc_matrix(C)
-    s = 1.0 / np.sqrt(np.asarray(C.multiply(C).sum(axis=0)).ravel())
-    Cs = C @ sp.diags(s)
-    lu = splu(sp.csc_matrix(Cs.T @ Cs))
+    """Multiplier and lift maps of a set of Lagrange columns.
+
+    Parameters
+    ----------
+    C : sparse matrix, shape (n, k)
+        Lagrange columns of full column rank.
+
+    Returns
+    -------
+    mult : callable
+        mult(R) -> ndarray (k, m), the multipliers lam of K X + C lam = B from R = B - K X.
+    lift : callable
+        lift(g) -> ndarray (n, m), a field X with C^T X = g.
+    """
+    C_csc = sp.csc_matrix(C)
+    s_k = 1.0 / np.sqrt(np.asarray(C_csc.multiply(C_csc).sum(axis=0)).ravel())
+    Cs_uk = C_csc @ sp.diags(s_k)
+    lu = splu(sp.csc_matrix(Cs_uk.T @ Cs_uk))
 
     def mult(R):
-        return s[:, None] * lu.solve(np.asarray(Cs.T @ np.asarray(R)))
+        return s_k[:, None] * lu.solve(np.asarray(Cs_uk.T @ np.asarray(R)))
 
     def lift(g):
-        return np.asarray(Cs @ lu.solve(s[:, None] * np.asarray(g, float)))
+        return np.asarray(Cs_uk @ lu.solve(s_k[:, None] * np.asarray(g, float)))
     return mult, lift

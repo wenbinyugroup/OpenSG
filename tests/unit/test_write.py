@@ -27,6 +27,27 @@ def _without_mass(text):
     return "\n".join(lines[:i] + lines[j + 1:])
 
 
+NEW_TITLES = (" The Effective Thermal Resistivity (inverse of the conductivity)",
+              " The Euler-Bernoulli Beam Stiffness Matrix, condensed from the Timoshenko law",
+              " The Euler-Bernoulli Beam Compliance Matrix, condensed from the Timoshenko law",
+              " Tension Centre and Principal Bending Stiffness", " Shear Centre and Principal Shear Stiffness")
+
+
+def _without_new(text):
+    """The .out text without the blocks added after the old writer: each from its title up to the next blank line,
+    with the blank line before it."""
+    lines, keep, skip = text.split("\n"), [], False
+    for line in lines:
+        if line in NEW_TITLES:
+            keep.pop()
+            skip = True
+        elif skip and not line.strip():
+            skip = False
+        if not skip:
+            keep.append(line)
+    return "\n".join(keep)
+
+
 def test_writers(tmp_path):
     inputs = pickle.load(open(os.path.join(DATA, "writer_inputs.pkl"), "rb"))
     assert len(inputs) == 8
@@ -37,7 +58,7 @@ def test_writers(tmp_path):
         else:
             kw = {k: v for k, v in kw.items() if k != "mass"}
             W.write_sc_K(str(p), C, **kw)
-        assert p.read_text() == _without_mass(open(os.path.join(DATA, name)).read()), name
+        assert _without_new(p.read_text()) == _without_mass(open(os.path.join(DATA, name)).read()), name
 
 
 def test_knum():
@@ -193,7 +214,8 @@ def _two_hex_sg():
     R = np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     o = R.T[:, [1, 2, 0]].ravel()                                      # yaml components (y2, y3, axial)
     mats = {1: {"type": 1, "engineering": [140e9, 10e9, 9e9, 5e9, 4.5e9, 3e9, 0.3, 0.28, 0.4], "angle": 30.0}}
-    return dict(dim=3, nodes=x, cells=cells, mat_id=np.array([1, 1]), materials=mats, orientation=np.tile(o, (2, 1)))
+    from opensg.sg_types import SG
+    return SG(dim=3, nodes=x, cells=cells, mat_id=np.array([1, 1]), materials=mats, orientation=np.tile(o, (2, 1)))
 
 
 def test_write_vtu(tmp_path):
@@ -242,3 +264,66 @@ def test_gauss_to_nodes_line5():
     f = lambda x: 1.0 - 2.0 * x + 3.0 * x ** 2 - 4.0 * x ** 3           # noqa: E731
     out = W._gauss_to_nodes(phi, f(x_eq), x_eq, x_en)
     assert phi.shape == (4, 5) and np.abs(out[0, order, 0] - f(x_en[0, order, 0])).max() < 1e-13
+
+
+def test_beam_section_blocks(tmp_path):
+    """Centres and principal stiffnesses of a Timoshenko law with a known tension and shear centre: a diagonal law
+    moved to (a, b) by the strain transformation, read back from the .out."""
+    import numpy as np
+    from opensg.sg_constitutive import beam_section_properties
+    a, b = 0.03, -0.02
+    D_hh = np.diag([5.0e9, 1.8e9, 1.6e9, 4.0e8, 1.7e9, 4.5e8])
+    T_hh = np.eye(6)                                   # strains at the origin from strains at (a, b)
+    T_hh[0, 4], T_hh[0, 5] = -b, a                     # eps11 + x3 kappa2 - x2 kappa3 at the origin
+    T_hh[1, 3], T_hh[2, 3] = b, -a                     # gam12 - x3 kappa1, gam13 + x2 kappa1
+    Ti_hh = np.linalg.inv(T_hh)
+    C_hh = Ti_hh.T @ D_hh @ Ti_hh
+    p = beam_section_properties(C_hh)
+    assert np.allclose(p["tension_center"], [a, b], rtol=0, atol=1e-14)
+    assert np.allclose(p["shear_center"], [a, b], rtol=0, atol=1e-14)
+    assert np.allclose([p["EA"], p["GJ"], p["EI22"], p["EI33"], p["GA22"], p["GA33"]],
+                       [5.0e9, 4.0e8, 1.7e9, 4.5e8, 1.8e9, 1.6e9], rtol=1e-12, atol=0)
+    assert p["bending_angle"] == 0.0 and p["shear_angle"] == 0.0
+    W.write_sc_K(str(tmp_path / "t.out"), C_hh, constants=False, name="Timoshenko Beam")
+    text = (tmp_path / "t.out").read_text()
+    assert "  EA     =     5.0000000E+009\n" in text and "  x2     =     3.0000000E-002\n" in text
+    assert text.count("  The user axes x2, x3 are the principal") == 2
+    R_aa = np.array([[np.cos(0.3), np.sin(0.3)], [-np.sin(0.3), np.cos(0.3)]])
+    E4_hh = np.diag([5.0e9, 4.0e8, 1.7e9, 4.5e8])
+    E4_hh[2:, 2:] = R_aa.T @ E4_hh[2:, 2:] @ R_aa       # bending law turned by 0.3 rad about x1
+    q = beam_section_properties(E4_hh)
+    assert abs(q["bending_angle"] - np.degrees(0.3)) < 1e-10 and abs(q["EI22"] / 1.7e9 - 1) < 1e-12
+
+
+def test_plate_and_conduction_blocks(tmp_path):
+    """Plate engineering constants of one isotropic layer (E, nu, h) and the resistivity and density of a conduction
+    run."""
+    import numpy as np
+    E, nu, h = 7.0e10, 0.3, 0.002
+    Q_ss = E / (1 - nu * nu) * np.array([[1, nu, 0], [nu, 1, 0], [0, 0, (1 - nu) / 2]])
+    C_hh = np.zeros((6, 6))
+    C_hh[:3, :3], C_hh[3:, 3:] = h * Q_ss, h ** 3 / 12 * Q_ss
+    W.write_sc_K(str(tmp_path / "p.out"), C_hh, constants=False, name="Classical Plate", thickness=h)
+    text = (tmp_path / "p.out").read_text()
+    for title in (" Plate In-Plane Engineering Constants\n", " Plate Flexural Engineering Constants\n"):
+        blk = text.split(title)[1].split("\n\n")[0].splitlines()[1:]
+        got = {ln.split("=")[0].strip(): float(ln.split("=")[1]) for ln in blk}
+        assert np.allclose([got["E1"], got["E2"], got["G12"], got["nu12"]], [E, E, E / 2.6, nu], rtol=1e-7)
+        assert got["eta121"] == 0.0 and got["eta122"] == 0.0
+    W.write_conductivity_out(str(tmp_path / "c.out"), np.diag([2.0, 4.0, 5.0]), mass={"density": 1500.0})
+    text = (tmp_path / "c.out").read_text()
+    assert "     5.0000000E-001     0.0000000E+000     0.0000000E+000\n" in text
+    assert " Effective Density =     1.5000000E+003\n" in text
+
+
+def test_mass_axes_lines(tmp_path):
+    """The axes line of the beam mass block: equal inertias, principal user axes, a turn."""
+    import numpy as np
+    base = dict(mass=np.eye(6), mass_center=np.zeros(2), mass_per_length=1.0, i11=1.0, i22=0.5, i33=0.5,
+                gyration_radius=1.0)
+    for extra, line in ((dict(angle=0.0, principal_equal=True), " The two principal inertias are equal"),
+                        (dict(angle=1e-12, principal_equal=False), " The user axes x2, x3 are the principal inertial"),
+                        (dict(angle=30.0, principal_equal=False), " The principal inertial axes rotated")):
+        W.write_sc_K(str(tmp_path / "m.out"), np.eye(4), constants=False, name="Euler-Bernoulli Beam",
+                     mass=dict(base, **extra))
+        assert line in (tmp_path / "m.out").read_text()
