@@ -10,8 +10,6 @@ $ pip install opensg
 $ opensg case.yaml
 ```
 
-![A tapered wind turbine blade segment modeled with solid elements (left) and shell elements (right), each with its end cross-section](_static/opensg_tapered_segment.png)
-
 - **Beam, plate and solid properties**: Timoshenko and Euler-Bernoulli beams, classical and Reissner-Mindlin plates,
   3D solids.
 - **Solid or shell models**: 1D, 2D and 3D solid elements, and MITC shell elements.
