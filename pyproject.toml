@@ -22,6 +22,7 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 dependencies = [
+    # femx bff5be4 (fe_jax), the same list, its jetsci not used by OpenSG (SPEC UPDATE 17)
     "fenics-basix",
     "flax",
     "jax",
@@ -33,33 +34,27 @@ dependencies = [
     "numba",
     "numpy",
     "psutil",
-    "pyamg",
-    "pypardiso",
-    "pyyaml",
     "scipy",
+    # OpenSG on top: the yaml reader, the direct solver (PARDISO), cg_amg and the "auto" route
+    "pyyaml",                                      # OpenSG
+    "pypardiso",                                   # OpenSG
+    "pyamg",                                       # OpenSG
 ]
+
+[project.scripts]
+opensg = "opensg.sg_main:main"
 
 [project.urls]
 Homepage = "https://github.com/wenbinyugroup/OpenSG"
 Documentation = "https://github.com/wenbinyugroup/OpenSG/tree/main/docs"
 Issues = "https://github.com/wenbinyugroup/OpenSG/issues"
 
-[project.scripts]
-opensg = "opensg.cli:main"
-opensg_solid = "opensg_solid.cli:main"
-opensg_shell = "opensg_shell.cli:main"
-
 [project.optional-dependencies]
 cuda12 = [
-    "cupy-cuda12x",
     "jax[cuda12]",
 ]
 cuda13 = [
-    "cupy-cuda13x",
     "jax[cuda13]",
-]
-gamg = [
-    "petsc4py",
 ]
 dev = [
     "pytest",
@@ -75,9 +70,7 @@ docs = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-opensg_solid = ["io/*.yaml"]
+include = ["opensg", "opensg.*", "fe_jax", "fe_jax.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -88,4 +81,6 @@ addopts = [
 ]
 markers = [
     "slow: tests that are too expensive for the default fast suite",
+    "swiftcomp: tests that compare OpenSG with SwiftComp results (.sc.k laws, .sc.sg local fields)",
+    "ci: the continuous-integration set run by .github/workflows/tests.yml",
 ]

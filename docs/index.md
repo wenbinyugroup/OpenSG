@@ -1,87 +1,110 @@
 # OpenSG
 
-OpenSG is a multiscale structural-analysis code based on the Mechanics of Structure Genome (MSG), developed by the
-Multiscale Structural Mechanics Group led by Prof. Wenbin Yu at Purdue University. From a Structure Gene (SG), the
-smallest building block of a structure, it computes the constitutive relations of solid, plate/shell and beam models
-(homogenization), and it recovers the local stress, strain and displacement fields from the structural response
-(dehomogenization).
+OpenSG computes the constitutive law of a beam, plate or 3-D solid model from a Structure Genome (SG), the smallest
+mathematical building block of a structure, by the Mechanics of Structure Genome (MSG) ({ref}`Yu 2016 <ref-yu2016>`). This is
+homogenization. From the macro strains or forces of the structural analysis it recovers the local strain and stress
+in the SG (dehomogenization). It is developed by the Multiscale Structural Mechanics Group of Prof. Wenbin Yu at
+Purdue University and is written in JAX.
 
-```{figure} images/opensg_overview.png
-:width: 70%
-:name: fig-overview
+An SG is a finite-element mesh in one yaml file. One command runs it:
 
-Structure Genes homogenized into solid, plate/shell and beam models.
+```console
+$ opensg case.yaml
 ```
 
-An SG is a 1-D, 2-D or 3-D finite-element mesh. OpenSG has two engines that share one theory and one command,
-`opensg <sg.yaml>`:
+The yaml names the engine of the SG (`msg: solid` for solid elements, `msg: shell` for Reissner-Mindlin wall
+elements) and the macro model (`n_model`, `refined`):
 
-| engine | SG | produces |
-|---|---|---|
-| `opensg_solid` | 1-D, 2-D or 3-D SG of solid elements | plate ABD (6x6) or Reissner-Mindlin ABDG (8x8), Timoshenko beam 6x6, equivalent 3-D solid 6x6 |
-| `opensg_shell` | 1-D shell SG (cross-section contour), 3-D shell SG (surface) | Timoshenko beam 6x6, equivalent 3-D solid 6x6 |
+| `n_model` | `refined: 0` | `refined: 1` | SG meshes |
+|---|---|---|---|
+| 1 beam | Euler-Bernoulli 4x4 `[eps11 kappa1 kappa2 kappa3]` | Timoshenko 6x6 `[eps11 gam12 gam13 kappa1 kappa2 kappa3]` | 2-D cross-section (solid), 3-D segment (solid, periodic or aperiodic), line-element cross-section (shell), surface-element segment (shell) |
+| 2 plate | Classical plate 6x6 `[N11 N22 N12 M11 M22 M12]` | Reissner-Mindlin 8x8 `[... Q1 Q2]` | 1-D layup, 2-D or 3-D solid SG |
+| 3 solid | Cauchy continuum 6x6 `[11 22 33 23 13 12]` | (not used) | 1-D, 2-D or 3-D solid SG, line-element or surface-element shell SG |
+
+The model names and strain orders are the ones the command prints (`_LAWS` in `sg_main.py`). The SG meshes per row
+are the routes of `homo_solid` and `homo_shell` in `sg_homo.py`.
 
 ::::{grid} 2
 :gutter: 3
 
+:::{grid-item-card} Installation
+:link: installation
+:link-type: doc
+
+The package, the conda environment, CPU and GPU, the dependency list.
+:::
+
 :::{grid-item-card} Getting started
-:link: getting_started/index
+:link: getting_started
 :link-type: doc
 
-Install OpenSG, run the first case, and follow the tutorial on a blade cross-section.
+Run the first SG and read the files the run writes.
 :::
 
-:::{grid-item-card} User guide
-:link: user_guide/index
+:::{grid-item-card} Input and output reference
+:link: reference/input
 :link-type: doc
 
-How to prepare the yaml input: the analysis header, the mesh, materials and layups, recovery, converters and output files.
+Every yaml key, the load file of dehomogenization, every output file.
 :::
 
-:::{grid-item-card} Examples
-:link: examples/index
-:link-type: doc
-
-Worked examples for every capability, each with its input, command, result and the reference it is compared with.
-:::
-
-:::{grid-item-card} Theory and reference
+:::{grid-item-card} Theory
 :link: theory/index
 :link-type: doc
 
-The constitutive relations, the architecture of the two engines, the formulation rules and the benchmarks.
+Models, constraints, periodic and aperiodic SGs, shell walls, units, solvers.
+:::
+
+:::{grid-item-card} Verification
+:link: verification
+:link-type: doc
+
+The tutorials made from the test cases and the comparison with SwiftComp.
+:::
+
+:::{grid-item-card} API and developer guide
+:link: api
+:link-type: doc
+
+Every public function, the code map, the test tiers and the release steps.
 :::
 ::::
-
-## What each capability answers
-
-| you have | you want | where to look |
-|---|---|---|
-| a laminate stacking sequence | plate ABD or Reissner-Mindlin 8x8, and stress through the thickness | {doc}`examples/solid_plate_1d_layup`, {doc}`examples/solid_plate_1d_recovery` |
-| a 2-D unit cell (honeycomb, lattice) | plate ABD, beam 6x6, or an equivalent 3-D solid | {doc}`examples/solid_plate_2d_honeycomb`, {doc}`examples/solid_beam_2d`, {doc}`examples/solid_equivalent_2d` |
-| a composite blade cross-section | Timoshenko 6x6 and 3-D wall stress from beam loads | {doc}`getting_started/tutorial`, {doc}`examples/shell_beam_cross_section`, {doc}`examples/shell_beam_recovery` |
-| a tapered blade segment (two different ends) | the segment's Timoshenko 6x6 without periodicity | {doc}`examples/shell_taper_segment` |
-| a TPMS or lattice unit cell | the equivalent 3-D solid law | {doc}`examples/solid_equivalent_3d_tpms`, {doc}`examples/shell_solid_3d_tpms`, {doc}`examples/shell_solid_cellular` |
-| a windIO blade file | a full spanwise beam model for BeamDyn, plus recovery | {doc}`examples/blade_windio_pipeline`, {doc}`examples/blade_iea_beam` |
-
-## Validation status
-
-| case | reference | result |
-|---|---|---|
-| TPMS 3-D solid SG (192k + 546k tets) | SwiftComp `.K` | digit-for-digit, all 9 entries |
-| Cellular lattice $\pm15^\circ$ | Deo & Yu 2023 / SwiftComp | $C_{44}$ error +3.1 / +8.4 % → **+0.18 / +0.17 %** |
-| Hierarchical square | Deo & Yu 2023 / SwiftComp | matches the paper's thin-walled column to ≤1 % |
-| Periodic cross cell, $C_{44}$ | closed form $\tfrac12 E'(t/L)^3$ | +0.01 % at $t/L = 0.0125$ |
-| Schwarz-P shell SG vs its own solid | SwiftComp-exact msg-solid | −3 % normals, −6 % shears, +0.3 % $\nu$ |
-| Aperiodic segment, prismatic tube (iso + ±45) | its own boundary ring $6\times6$ | identity to $\le 5\times10^{-5}$ rel |
 
 ```{toctree}
 :hidden:
 :maxdepth: 2
+:caption: Introduction
 
-getting_started/index
-user_guide/index
-examples/index
+installation
+getting_started
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 2
+:caption: Tutorials
+:glob:
+
+tutorials/inde[x]
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 2
+:caption: Usage
+
+reference/input
+reference/output
 theory/index
+api
+```
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+:caption: Backmatter
+
+verification
+developer
 references
 ```

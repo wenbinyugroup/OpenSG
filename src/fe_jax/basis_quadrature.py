@@ -1,3 +1,8 @@
+"""basis_quadrature.py -- element bases and quadrature rules from basix.
+
+fe_type:  cell type, family, basis degree, Lagrange variant, quadrature type and degree (FiniteElementType)
+xi_qp:    parametric points (Q, P)
+"""
 import numpy as np
 
 from basix import (
@@ -5,7 +10,6 @@ from basix import (
     ElementFamily,
     LagrangeVariant,
     QuadratureType,
-    PolysetType,
     create_element,
     make_quadrature,
 )

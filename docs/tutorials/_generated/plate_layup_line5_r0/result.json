@@ -1,0 +1,329 @@
+{
+ "id": "04_plate_classical_layup",
+ "case": "plate_layup_line5_r0",
+ "tree": "solid",
+ "point": "1-D layup plate, refined 0 (ABD 6x6), line5, orthotropic plies",
+ "test_yaml": "tests/solid/yaml/get_plate_props_from_solid/plate_layup_line5_r0/1dsg.yaml",
+ "loads": "plate_layup_line5_r0_loads.txt",
+ "yaml_added": "\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: plate_layup_line5_r0_loads.txt\n  vtu: true\n",
+ "yaml_head": "n_model: 2\nrefined: 0\nmsg: solid\nsg: {type: plate_1d, elem_order: 4, n_per_layer: 1, reference_fraction: 0.5, thickness: 0.15239999999999998,\n  n_ply: 9}\nnodes:\n- [-0.07619999999999999]\n- [-0.07596187499999998]\n- [-0.07572374999999999]\n- [-0.07548562499999999]\n- [-0.0752475]\n- [-0.07500937499999999]\n- [-0.07477124999999998]\n- [-0.07453312499999999]\n- [-0.07429499999999999]\n- [-0.074056875]\n- [-0.07381874999999999]\n- [-0.073580625]\n- [-0.07334249999999999]\n- [-0.07310437499999999]\n- [-0.07286625]\n- [-0.07262812499999999]\n- [-0.07239]\n- [-0.03619499999999999]\n- [0.0]\n- [0.03619499999999999]\n- [0.07239000000000001]\n- [0.07262812500000002]\n- [0.07286625000000002]\n- [0.073104375]\n- [0.0733425]\n- [0.07358062500000001]\n- [0.07381874999999999]\n- [0.074056875]\n- [0.074295]\n- [0.074533125]\n- [0.07477125000000001]\n- [0.07500937499999999]\n- [0.0752475]\n- [0.075485625]\n... (51 lines not shown) ...\n- {elementSet: ply_3, material: ge, angle: 0.0, thickness: 0.0009525}\n- {elementSet: ply_4, material: ge, angle: 90.0, thickness: 0.0009525}\n- {elementSet: ply_5, material: herex, angle: 0.0, thickness: 0.14478}\n- {elementSet: ply_6, material: ge, angle: 90.0, thickness: 0.0009525}\n- {elementSet: ply_7, material: ge, angle: 0.0, thickness: 0.0009525}\n- {elementSet: ply_8, material: ge, angle: 90.0, thickness: 0.0009525}\n- {elementSet: ply_9, material: ge, angle: 0.0, thickness: 0.0009525}\n\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: plate_layup_line5_r0_loads.txt\n  vtu: true\n",
+ "yaml_lines": 103,
+ "command_wall_s": 2.7421381417661905,
+ "command": "opensg plate_layup_line5_r0.yaml",
+ "screen": "Classical Plate Stiffness Matrix  [N11 N22 N12 M11 M22 M12]:\n[[ 5.49165024e+08  2.64170187e+07  1.55246112e-10 -5.50007489e-06\n  -7.35962073e-06 -2.61912208e-24]\n [ 2.64170187e+07  5.49165024e+08  2.72876927e-08 -7.35408327e-06\n  -5.48899999e-06  9.72534814e-23]\n [ 1.55246112e-10  2.72876927e-08  4.13766000e+07 -4.95907127e-25\n   9.93432256e-23  1.24419640e-07]\n [-5.49592180e-06 -7.35101172e-06 -4.91567680e-25  3.00054580e+06\n   1.25659625e+05  8.46120918e-13]\n [-7.35897181e-06 -5.48571212e-06  9.94840128e-23  1.25659625e+05\n   2.93711440e+06  1.48723129e-10]\n [-2.60531353e-24  9.73860135e-23  1.24376379e-07  8.46120918e-13\n   1.48723129e-10  2.01117085e+05]]\nHomogenization stored in plate_layup_line5_r0.out (solver direct)\nTime taken: 1.15 sec\nHomogenization saved in plate_layup_line5_r0.npz (read again by dehomogenization while the SG is unchanged)\nDehomogenization of 7 load cases stored in plate_layup_line5_r0_dehom.txt\nParaView files of 7 load cases: plate_layup_line5_r0_lc01.vtu ... plate_layup_line5_r0_lc07_gauss.vtu\nRun time: 1.32 sec\n",
+ "returncode": 0,
+ "out_text": " OpenSG msg-solid plate model\n Date:   2026-12-13T18:06:30\n Solver: direct\n\n The Effective Classical Plate Stiffness Matrix\n --------------------------------------------\n     5.4916502E+008     2.6417019E+007     1.5524611E-010    -5.5000749E-006    -7.3596207E-006    -2.6191221E-024\n     2.6417019E+007     5.4916502E+008     2.7287693E-008    -7.3540833E-006    -5.4890000E-006     9.7253481E-023\n     1.5524611E-010     2.7287693E-008     4.1376600E+007    -4.9590713E-025     9.9343226E-023     1.2441964E-007\n    -5.4959218E-006    -7.3510117E-006    -4.9156768E-025     3.0005458E+006     1.2565963E+005     8.4612092E-013\n    -7.3589718E-006    -5.4857121E-006     9.9484013E-023     1.2565963E+005     2.9371144E+006     1.4872313E-010\n    -2.6053135E-024     9.7386013E-023     1.2437638E-007     8.4612092E-013     1.4872313E-010     2.0111708E+005\n\n The Effective Classical Plate Compliance Matrix\n --------------------------------------------\n     1.8251697E-009    -8.7797911E-011     5.1054265E-026     2.9510266E-021     4.2830504E-021    -3.1450274E-036\n    -8.7797911E-011     1.8251697E-009    -1.2033623E-024     4.1862673E-021     3.0118515E-021    -2.3841148E-036\n     5.1054265E-026    -1.2033623E-024     2.4168250E-008    -2.7611398E-036    -2.0632045E-036    -1.4951514E-020\n     2.9485986E-021     4.1846022E-021    -2.7600095E-036     3.3387090E-007    -1.4284119E-008     9.1582661E-024\n     4.2828493E-021     3.0098990E-021    -2.0633388E-036    -1.4284119E-008     3.4108135E-007    -2.5216455E-022\n    -3.1449250E-036    -2.3841196E-036    -1.4946315E-020     9.1582661E-024    -2.5216455E-022     4.9722280E-006\n\n Effective Mass Matrix =\n --------------------------------------------\n     3.0251400E+001     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.4414498E-014     0.0000000E+000\n     0.0000000E+000     3.0251400E+001     0.0000000E+000    -2.4414498E-014     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     3.0251400E+001     0.0000000E+000     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -2.4414498E-014     0.0000000E+000     9.5981205E-002     0.0000000E+000     0.0000000E+000\n     2.4414498E-014     0.0000000E+000     0.0000000E+000     0.0000000E+000     9.5981205E-002     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000\n\n Mass Center Location     8.0705350E-016\n Mass per unit area     3.0251400E+001\n Mass moments of inertia i11=i22     9.5981205E-002\n\n Time taken: 1.15 sec\n",
+ "model": "classical plate",
+ "element": "line5",
+ "n_elements": 9,
+ "n_nodes": 37,
+ "dofs": 111,
+ "n_sg": 1,
+ "sg_png": "sg.png",
+ "frames_drawn": false,
+ "result_keys": [
+  "V0",
+  "const_law",
+  "mass",
+  "periodicity"
+ ],
+ "const_law": [
+  [
+   549165024.4943589,
+   26417018.736566424,
+   1.552461120072862e-10,
+   -5.500074892044066e-06,
+   -7.35962072610855e-06,
+   -2.6191220843552935e-24
+  ],
+  [
+   26417018.7365665,
+   549165024.4943613,
+   2.7287692667749878e-08,
+   -7.354083273410795e-06,
+   -5.488999986648558e-06,
+   9.725348138501057e-23
+  ],
+  [
+   1.5524611200728571e-10,
+   2.7287692667749878e-08,
+   41376599.99999965,
+   -4.959071270320854e-25,
+   9.934322561311823e-23,
+   1.2441964030265804e-07
+  ],
+  [
+   -5.495921802520751e-06,
+   -7.35101171761751e-06,
+   -4.915676796058368e-25,
+   3000545.8007803243,
+   125659.62527075729,
+   8.46120917813821e-13
+  ],
+  [
+   -7.358971805870532e-06,
+   -5.485712124109267e-06,
+   9.948401280596208e-23,
+   125659.62527075745,
+   2937114.3962642374,
+   1.4872312914332478e-10
+  ],
+  [
+   -2.6053135323919303e-24,
+   9.738601346526763e-23,
+   1.2437637895345686e-07,
+   8.461209178138228e-13,
+   1.4872312914332475e-10,
+   201117.0845392181
+  ]
+ ],
+ "comparison": [
+  {
+   "rows": [
+    [
+     "C11",
+     549165024.4943589,
+     549165020.0,
+     8.183986112606312e-07
+    ],
+    [
+     "C12",
+     26417018.736566424,
+     26417019.0,
+     9.972115916265494e-07
+    ],
+    [
+     "C21",
+     26417018.7365665,
+     26417019.0,
+     9.972113095894053e-07
+    ],
+    [
+     "C22",
+     549165024.4943613,
+     549165020.0,
+     8.183990454080558e-07
+    ],
+    [
+     "C33",
+     41376599.99999965,
+     41376600.0,
+     8.463172132447323e-13
+    ],
+    [
+     "C44",
+     3000545.8007803243,
+     3000545.8,
+     2.6006083680687265e-08
+    ],
+    [
+     "C45",
+     125659.62527075729,
+     125659.63,
+     3.76353385641432e-06
+    ],
+    [
+     "C54",
+     125659.62527075745,
+     125659.63,
+     3.76353372902968e-06
+    ],
+    [
+     "C55",
+     2937114.3962642374,
+     2937114.4,
+     1.2719159169122517e-07
+    ],
+    [
+     "C66",
+     201117.0845392181,
+     201117.08,
+     2.2570027966019085e-06
+    ]
+   ],
+   "max_pct": 3.76353385641432e-06,
+   "n_small": 26,
+   "small_scaled": 2.3074927325321175e-14,
+   "label": "plate_layup_line5_r0.sc.k",
+   "key": "const_law",
+   "kind": "swiftcomp",
+   "scaled": 2.2570027966019085e-08,
+   "tol": 1e-06,
+   "swiftcomp_s": 0.26900000000023283,
+   "swiftcomp_log": "swiftcomp_benchmark/get_plate_props_from_solid/plate_layup_line5_r0/plate_layup_line5_r0.sc.log"
+  }
+ ],
+ "solvers": [
+  {
+   "solver": "direct",
+   "first_s": 0.01338909287005663,
+   "second_s": 0.010871058329939842,
+   "law_diff": 0.0
+  },
+  {
+   "solver": "superlu",
+   "first_s": 0.012011419981718063,
+   "second_s": 0.01110762357711792,
+   "law_diff": 4.209059246840987e-13
+  },
+  {
+   "solver": "cg_cheb",
+   "first_s": 0.23417991399765015,
+   "second_s": 0.015366456471383572,
+   "law_diff": 4.452181802615196e-13
+  },
+  {
+   "solver": "cg_amg",
+   "first_s": 0.06904016435146332,
+   "second_s": 0.023574132472276688,
+   "law_diff": 3.6155661551923957e-13
+  }
+ ],
+ "vtu_from_command": true,
+ "n_load_cases": 7,
+ "load_ids": [
+  "lc01",
+  "lc02",
+  "lc03",
+  "lc04",
+  "lc05",
+  "lc06",
+  "lc07"
+ ],
+ "contours": [
+  {
+   "png": "stress_lc07.png",
+   "field": "all six stresses",
+   "case": "lc07"
+  }
+ ],
+ "local_swiftcomp": {
+  "lc01": {
+   "strain": 4.729118138757649e-09,
+   "stress": 1.9950880449888883e-08,
+   "match": "point"
+  },
+  "lc02": {
+   "strain": 4.729157170035858e-09,
+   "stress": 1.9950881491999302e-08,
+   "match": "point"
+  },
+  "lc03": {
+   "strain": 1.161900404338088e-22,
+   "stress": 5.2803521635245997e-20,
+   "match": "point"
+  },
+  "lc04": {
+   "strain": 4.523414816851132e-09,
+   "stress": 3.05361698039061e-08,
+   "match": "point"
+  },
+  "lc05": {
+   "strain": 4.5994270197216625e-09,
+   "stress": 3.057337788318712e-08,
+   "match": "point"
+  },
+  "lc06": {
+   "strain": 4.523414816851132e-09,
+   "stress": 9.973976313926618e-09,
+   "match": "point"
+  },
+  "lc07": {
+   "strain": 2.3493702815199523e-08,
+   "stress": 2.15960329570245e-08,
+   "match": "point"
+  }
+ },
+ "files": [
+  {
+   "name": "plate_layup_line5_r0.ech",
+   "bytes": 671,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0.npz",
+   "bytes": 8918,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0.out",
+   "bytes": 2564,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_dehom.txt",
+   "bytes": 101270,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc01.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc01_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc02.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc02_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc03.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc03_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc04.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc04_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc05.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc05_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc06.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc06_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc07.vtu",
+   "bytes": 9227,
+   "by_command": true
+  },
+  {
+   "name": "plate_layup_line5_r0_lc07_gauss.vtu",
+   "bytes": 14340,
+   "by_command": true
+  }
+ ]
+}

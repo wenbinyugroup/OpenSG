@@ -1,0 +1,10 @@
+{
+ "classical_part_of_refined.dat": {
+  "reference": "classical 4x4 part of the old line-element Reissner-Mindlin beam route, Dee + V0^T Dhe taken before the shear refinement, symmetrized, old code at the MITC setting (line elements: MITC4 tying of the g23 strain, surface elements: MITC4 quads, MITC3 triangles)",
+  "wall_s": [
+   0.93,
+   0.98,
+   0.9
+  ]
+ }
+}

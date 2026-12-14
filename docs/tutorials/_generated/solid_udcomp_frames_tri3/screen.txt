@@ -1,0 +1,21 @@
+ periodic along x1: 17 face nodes tied
+ periodic along x2: 17 face nodes tied
+Cauchy Continuum Stiffness Matrix  [11 22 33 23 13 12]:
+[[ 1.72654423e+05  8.65848751e+03  8.65848751e+03 -5.55862815e-06
+   0.00000000e+00  0.00000000e+00]
+ [ 8.65848751e+03  1.75072478e+04  1.02638997e+04 -3.30098243e-02
+   0.00000000e+00  0.00000000e+00]
+ [ 8.65848751e+03  1.02638997e+04  1.75072478e+04  3.29882610e-02
+   0.00000000e+00  0.00000000e+00]
+ [-5.55862806e-06 -3.30098243e-02  3.29882610e-02  3.09555490e+03
+   0.00000000e+00  0.00000000e+00]
+ [ 0.00000000e+00  0.00000000e+00  0.00000000e+00  0.00000000e+00
+   6.80176267e+03 -1.96801131e-08]
+ [ 0.00000000e+00  0.00000000e+00  0.00000000e+00  0.00000000e+00
+  -1.96821390e-08  6.80176267e+03]]
+Homogenization stored in solid_udcomp_frames_tri3.out (solver direct)
+Time taken: 0.98 sec
+Homogenization saved in solid_udcomp_frames_tri3.npz (read again by dehomogenization while the SG is unchanged)
+Dehomogenization of 7 load cases stored in solid_udcomp_frames_tri3_dehom.txt
+ParaView files of 7 load cases: solid_udcomp_frames_tri3_lc01.vtu ... solid_udcomp_frames_tri3_lc07_gauss.vtu
+Run time: 2.06 sec

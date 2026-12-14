@@ -1,0 +1,323 @@
+{
+ "id": "03_beam_timoshenko_quad9",
+ "case": "beam_isorect_quad9_r1",
+ "tree": "solid",
+ "point": "2-D beam cross-section, refined 1 (Timoshenko 6x6), quad9",
+ "test_yaml": "tests/solid/yaml/get_beam_props_from_solid/beam_isorect_quad9_r1/isorect.yaml",
+ "loads": "beam_isorect_quad9_r1_loads.txt",
+ "yaml_added": "\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: beam_isorect_quad9_r1_loads.txt\n  vtu: true\n",
+ "yaml_head": "# VABS's example isorect as an OpenSG beam SG: the isotropic 1 x 2\n# rectangle centred at the origin, 2 quad9 elements.  The mesh of the VABS\n# 4.1 file isorect_q9.sg (the shipped isorect.sg with the centre node of\n# each element added): the same nodes, the same cells in the same order,\n# 0-based.  Nodes are [y2, y3, 0]; the frame of both elements is the beam\n# frame.  Consistent units (N, m, Pa).\nmsg: solid\nn_model: 1\nrefined: 1\nnodes:\n- [-0.5, -1.0, 0.0]\n- [0.5, -1.0, 0.0]\n- [0.0, -1.0, 0.0]\n- [0.5, 1.0, 0.0]\n- [0.5, -0.5, 0.0]\n- [0.5, 0.0, 0.0]\n- [0.5, 0.5, 0.0]\n- [-0.5, 1.0, 0.0]\n- [0.0, 1.0, 0.0]\n- [-0.5, 0.5, 0.0]\n- [-0.5, 0.0, 0.0]\n- [-0.5, -0.5, 0.0]\n- [0.0, 0.0, 0.0]\n- [0.0, -0.5, 0.0]\n- [0.0, 0.5, 0.0]\ncells:\n- [0, 1, 5, 10, 2, 4, 12, 11, 13]\n- [10, 5, 3, 7, 12, 6, 8, 9, 14]\nmat_id: [1, 1]\nmaterials:\n  1: {type: 0, E: 2600000000.0, nu: 0.3, density: 1.0}\norientation:\n- [0, 0, 1, 1, 0, 0, 0, 1, 0]\n- [0, 0, 1, 1, 0, 0, 0, 1, 0]\n\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: beam_isorect_quad9_r1_loads.txt\n  vtu: true\n",
+ "yaml_lines": 39,
+ "command_wall_s": 2.784967375919223,
+ "command": "opensg beam_isorect_quad9_r1.yaml",
+ "screen": "Timoshenko Beam Stiffness Matrix  [eps11 gam12 gam13 kappa1 kappa2 kappa3]:\n[[ 5.20000000e+09  0.00000000e+00  0.00000000e+00  0.00000000e+00\n   7.45058060e-08  1.95869855e-07]\n [ 0.00000000e+00  1.83247493e+09 -4.75723603e-07 -8.27056859e-08\n   0.00000000e+00  0.00000000e+00]\n [ 0.00000000e+00 -4.75723603e-07  1.68312287e+09  4.66473850e-08\n   0.00000000e+00  0.00000000e+00]\n [ 0.00000000e+00 -8.27056859e-08  4.66473850e-08  4.83333333e+08\n   0.00000000e+00  0.00000000e+00]\n [ 6.33299351e-08  0.00000000e+00  0.00000000e+00  0.00000000e+00\n   1.73333333e+09  1.48691664e-08]\n [ 1.72147142e-07  0.00000000e+00  0.00000000e+00  0.00000000e+00\n   3.26877467e-08  4.33333333e+08]]\nHomogenization stored in beam_isorect_quad9_r1.out (solver direct)\nTime taken: 1.29 sec\nHomogenization saved in beam_isorect_quad9_r1.npz (read again by dehomogenization while the SG is unchanged)\nDehomogenization of 7 load cases stored in beam_isorect_quad9_r1_dehom.txt\nParaView files of 7 load cases: beam_isorect_quad9_r1_lc01.vtu ... beam_isorect_quad9_r1_lc07_gauss.vtu\nRun time: 1.46 sec\n",
+ "returncode": 0,
+ "out_text": " OpenSG msg-solid beam model\n Date:   2026-12-13T17:51:00\n Solver: direct\n\n The Effective Timoshenko Beam Stiffness Matrix\n --------------------------------------------\n     5.2000000E+009     0.0000000E+000     0.0000000E+000     0.0000000E+000     7.4505806E-008     1.9586986E-007\n     0.0000000E+000     1.8324749E+009    -4.7572360E-007    -8.2705686E-008     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -4.7572360E-007     1.6831229E+009     4.6647385E-008     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -8.2705686E-008     4.6647385E-008     4.8333333E+008     0.0000000E+000     0.0000000E+000\n     6.3329935E-008     0.0000000E+000     0.0000000E+000     0.0000000E+000     1.7333333E+009     1.4869166E-008\n     1.7214714E-007     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.2687747E-008     4.3333333E+008\n\n The Effective Timoshenko Beam Compliance Matrix\n --------------------------------------------\n     1.9230769E-010     0.0000000E+000     0.0000000E+000     0.0000000E+000    -8.2661767E-027    -8.6924492E-026\n     0.0000000E+000     5.4571006E-010     1.5424136E-025     9.3379293E-026     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     1.5424136E-025     5.9413369E-010    -5.7340930E-026     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     9.3379293E-026    -5.7340930E-026     2.0689655E-009     0.0000000E+000     0.0000000E+000\n    -7.0262502E-027     0.0000000E+000     0.0000000E+000     0.0000000E+000     5.7692308E-010    -1.9796227E-026\n    -7.6396661E-026     0.0000000E+000     0.0000000E+000     0.0000000E+000    -4.3519189E-026     2.3076923E-009\n\n Effective Mass Matrix =\n --------------------------------------------\n     2.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.4286129E-017     7.2858386E-017\n     0.0000000E+000     2.0000000E+000     0.0000000E+000    -2.4286129E-017     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     2.0000000E+000    -7.2858386E-017     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -2.4286129E-017    -7.2858386E-017     8.3333333E-001     0.0000000E+000     0.0000000E+000\n     2.4286129E-017     0.0000000E+000     0.0000000E+000     0.0000000E+000     6.6666667E-001    -1.0408341E-017\n     7.2858386E-017     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.0408341E-017     1.6666667E-001\n\n Mass Center Location\n --------------------------------------------\n    -3.6429193E-017     1.2143064E-017\n\n Mass per unit span     2.0000000E+000\n Mass moment of inertia i11     8.3333333E-001\n Mass moments of inertia  i22     6.6666667E-001\n Mass moments of inertia  i33     1.6666667E-001\n The principal inertial axes rotated from the user coordinate system by     1.1927080E-015 degrees\n Mass-Weighted Radius of Gyration     6.4549722E-001\n\n Time taken: 1.29 sec\n",
+ "model": "Timoshenko beam",
+ "element": "quad9",
+ "n_elements": 2,
+ "n_nodes": 15,
+ "dofs": 45,
+ "n_sg": 2,
+ "sg_png": "sg.png",
+ "result_keys": [
+  "V0",
+  "V1",
+  "const_law",
+  "mass",
+  "periodicity"
+ ],
+ "const_law": [
+  [
+   5199999999.999996,
+   0.0,
+   0.0,
+   0.0,
+   7.450580596923828e-08,
+   1.9586985526998812e-07
+  ],
+  [
+   0.0,
+   1832474925.4540532,
+   -4.7572360298642865e-07,
+   -8.270568594308239e-08,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   -4.7572360298642865e-07,
+   1683122865.1681025,
+   4.66473850042849e-08,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   -8.270568594308239e-08,
+   4.66473850042849e-08,
+   483333333.3333329,
+   0.0,
+   0.0
+  ],
+  [
+   6.332993507385254e-08,
+   0.0,
+   0.0,
+   0.0,
+   1733333333.3333333,
+   1.4869166388537516e-08
+  ],
+  [
+   1.7214714196448547e-07,
+   0.0,
+   0.0,
+   0.0,
+   3.268774673295253e-08,
+   433333333.33333325
+  ]
+ ],
+ "comparison": [
+  {
+   "rows": [
+    [
+     "C11",
+     5199999999.999996,
+     5200000000.0,
+     7.335956280048077e-14
+    ],
+    [
+     "C22",
+     1832474925.4540532,
+     1832474900.0,
+     1.3890533050973e-06
+    ],
+    [
+     "C33",
+     1683122865.1681025,
+     1683122900.0,
+     2.0694803390279536e-06
+    ],
+    [
+     "C44",
+     483333333.3333329,
+     483333330.0,
+     6.896550867354016e-07
+    ],
+    [
+     "C55",
+     1733333333.3333333,
+     1733333300.0,
+     1.9230769554741998e-06
+    ],
+    [
+     "C66",
+     433333333.33333325,
+     433333330.0,
+     7.692307568080381e-07
+    ]
+   ],
+   "max_pct": 2.0694803390279536e-06,
+   "n_small": 30,
+   "small_scaled": 5.00072255743132e-17,
+   "label": "beam_isorect_quad9_r1.sc.k",
+   "key": "const_law",
+   "kind": "swiftcomp",
+   "scaled": 2.0694803390279534e-08,
+   "tol": 1e-06,
+   "swiftcomp_s": 0.2400000000052387,
+   "swiftcomp_log": "swiftcomp_benchmark/get_beam_props_from_solid/beam_isorect_quad9_r1/beam_isorect_quad9_r1.sc.log"
+  }
+ ],
+ "solvers": [
+  {
+   "solver": "direct",
+   "first_s": 0.017549758777022362,
+   "second_s": 0.015171394683420658,
+   "law_diff": 0.0
+  },
+  {
+   "solver": "superlu",
+   "first_s": 0.014282899908721447,
+   "second_s": 0.014434696175158024,
+   "law_diff": 2.2924863375150256e-16
+  },
+  {
+   "solver": "cg_cheb",
+   "first_s": 0.18545717746019363,
+   "second_s": 0.014821414835751057,
+   "law_diff": 3.825164441515198e-16
+  },
+  {
+   "solver": "cg_amg",
+   "first_s": 0.027719298377633095,
+   "second_s": 0.02648058906197548,
+   "law_diff": 1.8339890700120205e-16
+  }
+ ],
+ "vtu_from_command": true,
+ "n_load_cases": 7,
+ "load_ids": [
+  "lc01",
+  "lc02",
+  "lc03",
+  "lc04",
+  "lc05",
+  "lc06",
+  "lc07"
+ ],
+ "contours": [
+  {
+   "png": "s11_lc07.png",
+   "field": "s11",
+   "case": "lc07",
+   "log": null
+  },
+  {
+   "png": "s12_lc07.png",
+   "field": "s12",
+   "case": "lc07",
+   "log": null
+  },
+  {
+   "png": "s13_lc07.png",
+   "field": "s13",
+   "case": "lc07",
+   "log": null
+  }
+ ],
+ "local_swiftcomp": {
+  "lc01": {
+   "strain": 1.734723475976807e-15,
+   "stress": 1.7910049511836124e-15,
+   "match": "fit"
+  },
+  "lc02": {
+   "strain": 1.5941602903141224e-08,
+   "stress": 1.5941603247944643e-08,
+   "match": "fit"
+  },
+  "lc03": {
+   "strain": 2.9306056318616835e-08,
+   "stress": 2.9306055883349798e-08,
+   "match": "fit"
+  },
+  "lc04": {
+   "strain": 2.1445703493935312e-08,
+   "stress": 2.144570354386152e-08,
+   "match": "fit"
+  },
+  "lc05": {
+   "strain": 1.1270168384454448e-09,
+   "stress": 1.820565315610211e-08,
+   "match": "fit"
+  },
+  "lc06": {
+   "strain": 2.58199003771864e-09,
+   "stress": 4.170905054121808e-08,
+   "match": "fit"
+  },
+  "lc07": {
+   "strain": 3.3423114034330494e-08,
+   "stress": 1.306062063839099e-08,
+   "match": "fit"
+  }
+ },
+ "files": [
+  {
+   "name": "beam_isorect_quad9_r1.ech",
+   "bytes": 672,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1.npz",
+   "bytes": 8046,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1.out",
+   "bytes": 2875,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_dehom.txt",
+   "bytes": 96251,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc01.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc01_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc02.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc02_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc03.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc03_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc04.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc04_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc05.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc05_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc06.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc06_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc07.vtu",
+   "bytes": 4607,
+   "by_command": true
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc07_exploded.vtu",
+   "bytes": 1441,
+   "by_command": false
+  },
+  {
+   "name": "beam_isorect_quad9_r1_lc07_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  }
+ ]
+}

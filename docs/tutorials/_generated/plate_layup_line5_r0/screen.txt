@@ -1,0 +1,19 @@
+Classical Plate Stiffness Matrix  [N11 N22 N12 M11 M22 M12]:
+[[ 5.49165024e+08  2.64170187e+07  1.55246112e-10 -5.50007489e-06
+  -7.35962073e-06 -2.61912208e-24]
+ [ 2.64170187e+07  5.49165024e+08  2.72876927e-08 -7.35408327e-06
+  -5.48899999e-06  9.72534814e-23]
+ [ 1.55246112e-10  2.72876927e-08  4.13766000e+07 -4.95907127e-25
+   9.93432256e-23  1.24419640e-07]
+ [-5.49592180e-06 -7.35101172e-06 -4.91567680e-25  3.00054580e+06
+   1.25659625e+05  8.46120918e-13]
+ [-7.35897181e-06 -5.48571212e-06  9.94840128e-23  1.25659625e+05
+   2.93711440e+06  1.48723129e-10]
+ [-2.60531353e-24  9.73860135e-23  1.24376379e-07  8.46120918e-13
+   1.48723129e-10  2.01117085e+05]]
+Homogenization stored in plate_layup_line5_r0.out (solver direct)
+Time taken: 1.15 sec
+Homogenization saved in plate_layup_line5_r0.npz (read again by dehomogenization while the SG is unchanged)
+Dehomogenization of 7 load cases stored in plate_layup_line5_r0_dehom.txt
+ParaView files of 7 load cases: plate_layup_line5_r0_lc01.vtu ... plate_layup_line5_r0_lc07_gauss.vtu
+Run time: 1.32 sec

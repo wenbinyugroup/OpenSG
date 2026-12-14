@@ -1,0 +1,7 @@
+# thermal_plate_bimetal_line2: load cases of the thermal dehomogenization test
+# dT: uniform temperature change, g1 g2 g3: macro temperature gradient
+case  kind  v1 v2 v3 v4 v5 v6  dT
+free     force   0 0 0 0 0 0  100   # free thermal bending
+clamped  strain  0 0 0 0 0 0  100
+mixed    strain  1e-3 -5e-4 2e-4 1.0 -0.5 0.3  -40
+loaded   force   1e4 -5e3 2e3 1.0 -3.0 0.5  60

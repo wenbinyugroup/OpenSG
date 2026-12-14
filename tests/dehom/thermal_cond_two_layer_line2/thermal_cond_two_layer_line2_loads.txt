@@ -1,0 +1,6 @@
+# thermal_cond_two_layer_line2: load cases of the thermal dehomogenization test
+# dT: uniform temperature change, g1 g2 g3: macro temperature gradient
+case  kind  g1 g2 g3
+across   strain  0 0 1      # gradient across the layers (series)
+along    strain  1 0 0      # gradient along the layers (parallel)
+mixed    strain  0.3 -0.7 2

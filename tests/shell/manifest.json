@@ -1,0 +1,226 @@
+{
+ "cases": [
+  {
+   "case": "line_iea22_r020_refined",
+   "category": "get_beam_props_from_shell",
+   "yaml": "yaml/get_beam_props_from_shell/line_iea22_r020_refined/iea_s10_shell.yaml",
+   "point": "beam Timoshenko 6x6 from a line-element cross-section, six laminate layups with frames per element",
+   "source": "examples/OpenSG_shell/1_get_beam_props_from_shell_cross_section/iea_s10_shell.yaml",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_beam_props_from_shell/line_iea22_r020_refined/reference/three_node.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "line_iea22_r020_classical",
+   "category": "get_beam_props_from_shell",
+   "yaml": "yaml/get_beam_props_from_shell/line_iea22_r020_classical/iea_s10_shell.yaml",
+   "point": "classical beam EB 4x4 from the same line-element section through the Reissner-Mindlin MITC blocks",
+   "source": "examples/OpenSG_shell/IEA_blade_beam/iea_s10_shell.yaml (header n_model 1, refined 0 written in)",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_beam_props_from_shell/line_iea22_r020_classical/reference/three_node.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "surface_tube_pm45_aperiodic",
+   "category": "get_beam_props_from_shell",
+   "yaml": "yaml/get_beam_props_from_shell/surface_tube_pm45_aperiodic/f4_seg_tube_pm45.yaml",
+   "point": "beam Timoshenko 6x6 from a quad4 surface segment on the aperiodic route (the two end cross-sections solved first, their V0 and V1 as Dirichlet values), +-45 laminate wall",
+   "source": "tests/unit/fixtures/f4_seg_tube_pm45.yaml",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_beam_props_from_shell/surface_tube_pm45_aperiodic/reference/old.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "surface_bar_urc_segment12_aperiodic",
+   "category": "get_beam_props_from_shell",
+   "yaml": "yaml/get_beam_props_from_shell/surface_bar_urc_segment12_aperiodic/BAR_URC_numEl_52_segment_12.yaml",
+   "point": "large tapered blade segment (quad4, webs, many layups) on the aperiodic route, for timing",
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/BAR_URC_numEl_52_segment_12.yaml",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_beam_props_from_shell/surface_bar_urc_segment12_aperiodic/reference/old.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": true
+  },
+  {
+   "case": "line_laminate_square",
+   "category": "get_solid_props_from_shell",
+   "yaml": "yaml/get_solid_props_from_shell/line_laminate_square/deo_composite_square_1Dshell.yaml",
+   "point": "3-D solid 6x6 from a periodic line-element SG, laminate walls with 15-degree plies, SG area measured from the nodes",
+   "source": "examples/OpenSG_shell/3_get_solid_props_from_shell_cross_section/deo_composite_square/deo_composite_square_1Dshell.yaml",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_solid_props_from_shell/line_laminate_square/reference/three_node.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "line_honeycomb_p15_omega",
+   "category": "get_solid_props_from_shell",
+   "yaml": "yaml/get_solid_props_from_shell/line_honeycomb_p15_omega/honeycomb_p15_1Dshell.yaml",
+   "point": "3-D solid 6x6 from a periodic line-element SG with a user SG measure (omega: key), isotropic wall honeycomb at +15 degrees",
+   "source": "examples/OpenSG_shell/3_get_solid_props_from_shell_cross_section, the Deo honeycomb solid example, its +15 degree line-element shell yaml (copied here as honeycomb_p15_1Dshell.yaml)",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_solid_props_from_shell/line_honeycomb_p15_omega/reference/three_node.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "surface_schwarz_p",
+   "category": "get_solid_props_from_shell",
+   "yaml": "yaml/get_solid_props_from_shell/surface_schwarz_p/schwarz_p_3Dshell.yaml",
+   "point": "3-D solid 6x6 from a 3-D surface SG (tri3 input raised to 6-node triangles, MITC6) periodic along the three axes, Schwarz P, for timing",
+   "source": "examples/OpenSG_shell/4_get_solid_props_from_shell_3D_SG/schwarz_p_3Dshell.yaml",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_solid_props_from_shell/surface_schwarz_p/reference/input_order.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": true
+  },
+  {
+   "case": "surface_cross_mixed",
+   "category": "get_solid_props_from_shell",
+   "yaml": "yaml/get_solid_props_from_shell/surface_cross_mixed/cross_mixed_3Dshell.yaml",
+   "point": "3-D solid 6x6 from a small periodic surface SG of mixed tri3 and quad4 input elements, raised to 6-node triangles and 8-node quads",
+   "source": "work/G/inputs/cross_mixed_3Dshell.yaml (built by agent G)",
+   "benchmark": [
+    {
+     "kind": "dat",
+     "file": "yaml/get_solid_props_from_shell/surface_cross_mixed/reference/input_order.dat",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": false
+  }
+ ],
+ "skipped": [
+  {
+   "source": "examples/OpenSG_shell/2_get_beam_dehom_from_shell_cross_section/iea_s10_shell.yaml",
+   "reason": "duplicate of line_iea22_r020_refined (byte-identical), dehom example"
+  },
+  {
+   "source": "examples/OpenSG_shell/1_get_beam_props_from_shell_cross_section/abd/iea_s10_shell_abd.yaml",
+   "reason": "wall ABDG record written by the old line-element route (an output, not an SG input)"
+  },
+  {
+   "source": "examples/OpenSG_shell/2_get_beam_dehom_from_shell_cross_section/abd/iea_s10_shell_abd.yaml",
+   "reason": "duplicate (byte-identical) of the wall ABDG record of example 1, an output"
+  },
+  {
+   "source": "examples/OpenSG_shell/IEA_blade_beam/abd/iea_s10_shell_abd.yaml",
+   "reason": "duplicate (byte-identical) of the wall ABDG record of example 1, an output"
+  },
+  {
+   "source": "examples/OpenSG_shell/IEA_blade_beam/ff51_rmc_reform.yaml",
+   "reason": "beam section forces of the 51 IEA-22 stations, dehom only"
+  },
+  {
+   "source": "examples/OpenSG_shell/3_get_solid_props_from_shell_cross_section, the Deo honeycomb solid example, its -15 degree line-element shell yaml",
+   "reason": "same point as line_honeycomb_p15_omega (mirror geometry at -15 degrees, line2, n_model 3, isotropic wall, omega: key)"
+  },
+  {
+   "source": "examples/OpenSG_shell/3_get_solid_props_from_shell_cross_section/deo_hierarchical_square/deo_square_1Dshell.yaml",
+   "reason": "same point as line_laminate_square (line2, n_model 3, SG area measured from the nodes), its isotropic wall is covered by line_honeycomb_p15_omega"
+  },
+  {
+   "source": "examples/OpenSG_shell/3_get_solid_props_from_shell_cross_section/deo_hierarchical_square/abd/deo_square_1Dshell_abd.yaml",
+   "reason": "wall ABDG record written by the old line-element route (an output, not an SG input)"
+  },
+  {
+   "source": "examples/OpenSG_shell/3_get_solid_props_from_shell_cross_section/square_section_isotropic/square_tube_1Dshell.yaml",
+   "reason": "same point as line_honeycomb_p15_omega (line2, n_model 3, isotropic wall, omega: key), larger (160 elements)"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/boundary_BAR_URC_numEl_52_segment_12_boundaries_L.yaml",
+   "reason": "end cross-section written by the old segment route (line2, n_model 1, refined 1): same point as line_iea22_r020_refined, solved inside surface_bar_urc_segment12_aperiodic"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/boundary_BAR_URC_numEl_52_segment_12_boundaries_R.yaml",
+   "reason": "end cross-section written by the old segment route (line2, n_model 1, refined 1): same point as line_iea22_r020_refined, solved inside surface_bar_urc_segment12_aperiodic"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/boundary_seg_aniso_hR0.1_boundaries_L.yaml",
+   "reason": "end cross-section written by the old segment route (line2, n_model 1, refined 1): same point as line_iea22_r020_refined"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/boundary_seg_aniso_hR0.1_boundaries_R.yaml",
+   "reason": "end cross-section written by the old segment route (line2, n_model 1, refined 1): same point as line_iea22_r020_refined"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/boundary_seg_iso_hR0.1_boundaries_L.yaml",
+   "reason": "end cross-section written by the old segment route (line2, n_model 1, refined 1): same point as line_iea22_r020_refined"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/boundary_seg_iso_hR0.1_boundaries_R.yaml",
+   "reason": "end cross-section written by the old segment route (line2, n_model 1, refined 1): same point as line_iea22_r020_refined"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/seg_aniso_hR0.05.yaml",
+   "reason": "same point as surface_tube_pm45_aperiodic (quad4 segment on the aperiodic route): one 480-element tube at wall thickness h/R 0.05, 0.1 or 0.2 with an isotropic or +-45 laminate wall, larger than the kept 48-element tube"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/seg_aniso_hR0.1.yaml",
+   "reason": "same point as surface_tube_pm45_aperiodic (quad4 segment on the aperiodic route): one 480-element tube at wall thickness h/R 0.05, 0.1 or 0.2 with an isotropic or +-45 laminate wall, larger than the kept 48-element tube"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/seg_aniso_hR0.2.yaml",
+   "reason": "same point as surface_tube_pm45_aperiodic (quad4 segment on the aperiodic route): one 480-element tube at wall thickness h/R 0.05, 0.1 or 0.2 with an isotropic or +-45 laminate wall, larger than the kept 48-element tube"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/seg_iso_hR0.05.yaml",
+   "reason": "same point as surface_tube_pm45_aperiodic (quad4 segment on the aperiodic route): one 480-element tube at wall thickness h/R 0.05, 0.1 or 0.2 with an isotropic or +-45 laminate wall, larger than the kept 48-element tube"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/seg_iso_hR0.1.yaml",
+   "reason": "same point as surface_tube_pm45_aperiodic (quad4 segment on the aperiodic route): one 480-element tube at wall thickness h/R 0.05, 0.1 or 0.2 with an isotropic or +-45 laminate wall, larger than the kept 48-element tube"
+  },
+  {
+   "source": "examples/OpenSG_shell/5_taper_segment_aperiodic_boundaries/meshes/seg_iso_hR0.2.yaml",
+   "reason": "same point as surface_tube_pm45_aperiodic (quad4 segment on the aperiodic route): one 480-element tube at wall thickness h/R 0.05, 0.1 or 0.2 with an isotropic or +-45 laminate wall, larger than the kept 48-element tube"
+  },
+  {
+   "source": "examples/OpenSG_shell/windio/IEA-22-280-RWT.yaml",
+   "reason": "windIO blade definition, input of the cross-section generator (not an SG yaml)"
+  },
+  {
+   "source": "examples/pynumad/IEA-15-240-RWT.yaml",
+   "reason": "windIO blade definition of the pynumad route (not an SG yaml)"
+  }
+ ]
+}

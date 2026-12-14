@@ -1,0 +1,29 @@
+name: Feature request
+description: A new capability, model, element type or output, or a change of behavior.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The analysis you want to run and what OpenSG does not do for it today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: The yaml keys, the command and the outputs you have in mind.
+  - type: textarea
+    id: verification
+    attributes:
+      label: How to verify it
+      description: >-
+        A reference that a test can compare with: a SwiftComp or VABS run, a closed-form result, a published
+        table or a 3-D finite-element model, with its source.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to open the pull request myself (see CONTRIBUTING.md).

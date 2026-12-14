@@ -1,0 +1,6 @@
+{
+ "old.dat": {
+  "reference": "old line-element beam route (Reissner-Mindlin wall, hinged junction twist), oml reference, old code at the MITC setting (line elements: MITC4 tying of the g23 strain, surface elements: MITC4 quads, MITC3 triangles)",
+  "wall_median_s": 1.1522100185975432
+ }
+}

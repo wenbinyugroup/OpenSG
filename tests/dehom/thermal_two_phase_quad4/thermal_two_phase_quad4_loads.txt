@@ -1,0 +1,7 @@
+# thermal_two_phase_quad4: load cases of the thermal dehomogenization test
+# dT: uniform temperature change, g1 g2 g3: macro temperature gradient
+case  kind  v1 v2 v3 v4 v5 v6  dT
+free     force   0 0 0 0 0 0  100   # free thermal expansion, no macro stress
+clamped  strain  0 0 0 0 0 0  100   # macro strain held at zero
+mixed    strain  1e-3 -5e-4 2e-4 3e-4 -1e-4 5e-4  -40
+loaded   force   1e7 -5e6 2e6 1e6 -3e6 4e6  60

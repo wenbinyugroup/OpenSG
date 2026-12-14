@@ -1,15 +1,32 @@
-"""Sphinx configuration for the OpenSG documentation.
+"""Sphinx configuration of the OpenSG documentation (the rebuild, opensg.sg_* package).
 
-MyST Markdown sources, the pydata-sphinx-theme, no autodoc: the site builds from a clean
-checkout without the JAX or basix runtime (pip install -r docs/requirements.txt).
+The template of the OpenSG (JAX) documentation: MyST Markdown pages, the pydata-sphinx-theme, sphinx-design cards and
+copy buttons. Added from the OpenSG FEniCSx documentation: the API reference by sphinx.ext.autodoc with
+sphinx.ext.napoleon (NumPy docstrings). autodoc imports the package, so the build runs in the OpenSG environment:
+    pip install -e ".[docs]"
+    sphinx-build -W -b html docs docs/_build/html
 """
+import os
+import sys
+from importlib.metadata import PackageNotFoundError, version as _pkg_version
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "src"))
+
+try:
+    release = _pkg_version("opensg")
+except PackageNotFoundError:
+    release = "unknown"
+version = release
+
 project = "OpenSG"
-author = "Akshat Bagla"
-copyright = "2026, Akshat Bagla"
-release = "2.2.1"
+author = "Akshat Bagla, Wenbin Yu, Ernesto Camarena"
+copyright = "2026, the OpenSG developers"
 
 extensions = [
     "myst_parser",
+    "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
     "sphinxcontrib.mermaid",
     "sphinx_design",
     "sphinx_copybutton",
@@ -21,11 +38,26 @@ numfig_format = {"figure": "Figure %s", "table": "Table %s", "code-block": "List
 
 source_suffix = {".md": "markdown", ".rst": "restructuredtext"}
 master_doc = "index"
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "latex"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
+# ---- API reference (autodoc + napoleon, NumPy docstrings)
+napoleon_google_docstring = False
+napoleon_numpy_docstring = True
+napoleon_use_rtype = False
+autodoc_member_order = "bysource"
+autodoc_default_options = {"members": True, "undoc-members": False, "show-inheritance": False}
+autodoc_typehints = "none"
+
+# The tutorials folder is written by the tutorial generator (docs/tutorials/). Until it exists the toctree entries
+# that point there match no page, and that is not an error of the build.
+if not os.path.exists(os.path.join(HERE, "tutorials", "index.md")):
+    suppress_warnings = ["toc.empty_glob"]
+
+# ---- HTML (the OpenSG JAX documentation theme)
 html_theme = "pydata_sphinx_theme"
-html_title = "OpenSG"
+html_title = "OpenSG %s" % release
 html_static_path = ["_static"]
+html_css_files = ["custom.css"]
 html_show_sourcelink = False
 html_theme_options = {
     "icon_links": [
@@ -51,3 +83,22 @@ html_context = {
 
 copybutton_prompt_text = r">>> |\$ "
 copybutton_prompt_is_regexp = True
+
+
+def _numpy_sections(lines):
+    """In:  docstring lines.  Out: True when the docstring has a NumPy section (a title over a line of dashes)."""
+    return any(a.strip() in ("Parameters", "Returns", "Yields", "Raises", "Attributes", "Notes", "Examples")
+               and b.strip() and set(b.strip()) == {"-"} for a, b in zip(lines, lines[1:]))
+
+
+def _verbatim_until_numpy(app, what, name, obj, options, lines):
+    """A docstring not yet in the NumPy form (before the renaming pass) is shown as written, in a literal block, so
+    its symbols (*, `, |) are not read as markup. A NumPy docstring goes on to napoleon unchanged."""
+    if not lines or _numpy_sections(lines):
+        return
+    body = list(lines)
+    lines[:] = ["::", ""] + ["    " + ln for ln in body] + [""]
+
+
+def setup(app):
+    app.connect("autodoc-process-docstring", _verbatim_until_numpy, priority=400)    # before napoleon (500)

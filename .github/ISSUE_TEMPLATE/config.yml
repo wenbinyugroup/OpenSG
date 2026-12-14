@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question on using OpenSG
+    url: https://github.com/wenbinyugroup/OpenSG/discussions
+    about: Ask in GitHub Discussions (Q&A). Issues are for bugs and feature requests.
+  - name: Documentation
+    url: https://github.com/wenbinyugroup/OpenSG/tree/main/docs
+    about: Installation, the yaml input, the API reference and the tutorials.

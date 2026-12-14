@@ -1,30 +1,18 @@
-# Theory and reference
+# Theory
 
-The constitutive relations OpenSG recovers and how they are written, the architecture of the two engines over the
-finite-element core, the formulation rules that every route follows, the timings, and the construction notes of the
-Reissner-Mindlin plate chain.
+These pages give the formulation OpenSG implements, in the symbols of W. Yu, *Mechanics of Structure Genome*
+(the MSG textbook, cited as "Yu, MSG" with chapter, section, equation and book page), and next to each formula the
+function that computes it (`file:function` in `src/opensg`). Where the code goes beyond the book (the drilling rows
+and the MITC tying of the shell walls, the wall junction links, the units of the solve) the source is the paper or
+the dated design record (SPEC UPDATE n, {ref}`rebuild records <ref-rebuild-records>`).
 
 ```{toctree}
-:maxdepth: 1
+:maxdepth: 2
 
-constitutive
+formulation
+refined
+constraints
 thermal
-architecture
-theory
-benchmarks
-rm_plate_1d_user_guide
-rm_plate_1d_notes
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: Rules
-
-rules/output_format_and_timing
-rules/orientation_e1_out_of_plane
-rules/periodicity_in_solid_props
-rules/benchmarking_solid_props
-rules/gamma_e_gamma_h_consistency
-rules/junction_corrections
-rules/tri3_in_the_segment_route
+shell
+units_solvers
 ```

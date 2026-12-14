@@ -1,11 +1,10 @@
-# The test suite on a CPU-only environment (environment-cpu.yml).  The two TPMS
-# SwiftComp-parity cases are marked slow (about two minutes on a workstation) and
-# are left to local runs: pytest tests -m slow.
+# OpenSG continuous integration: every push and pull request runs the unit tests and the ci set
+# (homogenization against SwiftComp .sc.k, dehomogenization against SwiftComp .sc.sg) on a CPU runner.
+# The whole SwiftComp set is run by hand before a release:  pytest -m swiftcomp
 name: tests
 
 on:
   push:
-    branches: [main, akshat/opensg]
   pull_request:
   workflow_dispatch:
 
@@ -15,45 +14,41 @@ concurrency:
 
 jobs:
   cpu:
-    name: pytest on the CPU environment
+    name: pytest, CPU
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash -l {0}
+    timeout-minutes: 60
     env:
       JAX_PLATFORMS: cpu
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
       OPENBLAS_NUM_THREADS: "2"
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out the sources
         uses: actions/checkout@v4
 
-      - name: Create the CPU environment
-        uses: mamba-org/setup-micromamba@v2
+      - name: Python of the OpenSG environment
+        uses: actions/setup-python@v5
         with:
-          environment-file: environment-cpu.yml
-          environment-name: opensg
-          cache-environment: true
+          python-version: "3.13"
+          cache: pip
 
-      - name: Import check
+      - name: MPI library for mpi4py
+        run: sudo apt-get update && sudo apt-get install -y libopenmpi-dev openmpi-bin
+
+      - name: Install OpenSG with the test extras
         run: |
-          python -c "import struct; assert struct.calcsize('P') == 8; import opensg, opensg_shell, opensg_solid, fe_jax; print('imports ok')"
-          opensg --help > /dev/null
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
 
-      - name: Smoke run (plate ABD from a 2-D SG)
-        run: |
-          cd examples/OpenSG-solid/3_get_plate_props_from_2D_SG
-          opensg RHC_SW_2UC_45.yaml
-          test -s RHC_SW_2UC_45.out
+      - name: 64-bit interpreter and import check
+        run: python -c "import struct; assert struct.calcsize('P') == 8; import opensg, fe_jax; print('imports ok')"
 
-      - name: Test suite
-        run: python -m pytest tests -q -p no:cacheprovider -m "not slow" --ignore=tests/test_gamg.py --durations=15
+      - name: Unit tests
+        run: python -m pytest tests/unit -m "not slow" -q -p no:cacheprovider --durations=10
 
-      # The optional PETSc GAMG solver (--solver iter 4) is exercised apart from the suite: on the
-      # hosted runner its process has ended with exit code 15 inside PETSc on one run and passed on
-      # another with the same tree, so its result is reported without failing the job.
-      - name: Optional GAMG solver (PETSc)
-        continue-on-error: true
-        run: python -m pytest tests/test_gamg.py -q -p no:cacheprovider
+      - name: CI set against SwiftComp
+        run: python -m pytest -m ci tests/solid tests/swiftcomp -q -p no:cacheprovider --durations=20
+
+      - name: Shell line case
+        run: python -m pytest "tests/shell/test_solid_from_shell.py::test_const_law[line_laminate_square]" -q -p no:cacheprovider

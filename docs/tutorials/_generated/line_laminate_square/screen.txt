@@ -1,0 +1,19 @@
+ periodic along x1: 2 face nodes tied
+ periodic along x2: 1 face nodes tied
+Cauchy Continuum Stiffness Matrix  [11 22 33 23 13 12]:
+[[ 1.52638332e+10  9.36744479e+08  4.68372240e+08 -4.02003650e-08
+   1.19185076e+09  2.38370153e+09]
+ [ 9.36744479e+08  9.06114965e+08  1.72676556e-21 -2.20445304e-08
+  -5.50388774e-09  2.92251679e+08]
+ [ 4.68372240e+08  1.72676556e-21  4.53057482e+08 -2.30179949e-09
+   1.46125840e+08  6.28593302e-09]
+ [-4.02003650e-08 -2.20445304e-08 -2.30179949e-09  9.42408381e+05
+   1.81025825e-07  9.12114047e-08]
+ [ 1.19185076e+09 -5.50388774e-09  1.46125840e+08  1.81025825e-07
+   5.47314783e+08 -1.71169155e-08]
+ [ 2.38370153e+09  2.92251679e+08  6.28593302e-09  9.12114047e-08
+  -1.71169155e-08  1.09462957e+09]]
+Homogenization stored in line_laminate_square.out (solver direct)
+Time taken: 1.53 sec
+Homogenization saved in line_laminate_square.npz and the wall layups in line_laminate_square_layups.npz (read again by dehomogenization while the SG is unchanged)
+Run time: 1.75 sec

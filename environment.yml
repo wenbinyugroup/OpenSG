@@ -1,47 +1,36 @@
+# GPU environment of OpenSG (NVIDIA, CUDA 12): Python and the dependencies of pyproject.toml ([project] dependencies)
+# with the CUDA 12 build of JAX, then the package itself in editable mode with the dev extra (pytest).
+# JAX falls back to the CPU where it finds no GPU. For a CPU-only machine use environment-cpu.yml.
+#   conda env create -f environment.yml
+#   conda activate opensg
+# fenics-basix is pinned to 0.8.0 from conda-forge: the newer basix that pip takes from PyPI has no
+# QuadratureType.Default, which sg_mesh.py uses. The other versions are those of the environment in which every
+# test passes (newer jax, numpy or scipy change the last digits that some unit tests compare bit for bit).
 name: opensg
 channels:
   - conda-forge
 dependencies:
-  - python=3.13
-  - numpy
-  - scipy
-  - mpi4py
-  - meshio
-  # petsc = --solver iter 4 (gamg), CUDA-12 by default like the jax
-  # stack below (a CUDA petsc still runs on CPU-only machines; it just
-  # cannot offer the aijcusparse Mat type, and sg_gamg probes for that
-  # and falls back to aij).  The VERSION PIN is load-bearing: unpinned,
-  # conda resolves a petsc4py with no python-3.13 build and drags the
-  # whole env down to python 3.10.  Lean CPU-only alternative:
-  #   - petsc4py
-  - petsc=3.23.7=cuda12_real_*
-  - petsc4py=3.23.7
-  - pyyaml
-  # basix supplies the reference bases/quadrature fe_jax evaluates
-  # (fe_jax.basis_quadrature).  The DOLFINx stack (fenics-dolfinx, -ufl,
-  # -ffcx) is NOT imported anywhere in src and is deliberately absent:
-  # dolfinx 0.8.0 hard-pins petsc <3.22, which blocks the CUDA petsc
-  # above.
-  - fenics-basix=0.8.0
-  - mpich
-  - matplotlib
-  - pyvista
-  - numba
-  - psutil
+  - python=3.13.15
   - pip
+  # the femx (fe_jax) list
+  - fenics-basix=0.8.0
+  - matplotlib=3.11.2
+  - meshio=5.3.5
+  - mpi4py=4.1.2
+  - numba=0.67.0
+  - numpy=2.5.2
+  - psutil=7.2.2
+  - scipy=1.18.0
+  # OpenBLAS with OpenMP threads, as in the environment the test references were checked in
+  - libblas=*=*openblas
+  - libopenblas=*=*openmp*
+  # OpenSG on top of femx
+  - pyyaml=6.0   # OpenSG
   - pip:
-    # JAX stack -- GPU (CUDA 12) by DEFAULT: the env works on any
-    # machine (jax falls back to CPU where no GPU exists; the nvidia
-    # wheels ~2.5 GB are the only cost there).  For a lean CPU-only
-    # env replace jax[cuda12] + cupy-cuda12x with:
-    #   - jax==0.10.2
-    #   - jaxlib==0.10.2
-    - jax[cuda12]
-    - cupy-cuda12x
-    - jaxopt
-    - flax
-    - libigl
-    - pyamg
-    - pypardiso
-    - windio
-    - -e .
+    - flax==0.12.9
+    - jax[cuda12]==0.11.1
+    - jaxopt==0.8.5
+    - libigl==2.6.3
+    - pyamg==5.3.0      # OpenSG
+    - pypardiso==0.4.7  # OpenSG
+    - -e .[dev,cuda12]

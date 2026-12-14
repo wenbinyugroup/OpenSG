@@ -1,0 +1,358 @@
+{
+ "id": "08_solid_3d",
+ "case": "solid_cube_bilayer_tet10",
+ "tree": "solid",
+ "point": "3-D solid SG (n_model 3), tet10, two materials",
+ "test_yaml": "tests/solid/yaml/get_solid_props_from_solid/solid_cube_bilayer_tet10/cube_bilayer.yaml",
+ "loads": "solid_cube_bilayer_tet10_loads.txt",
+ "yaml_added": "\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: solid_cube_bilayer_tet10_loads.txt\n  vtu: true\n",
+ "yaml_head": "n_model: 3\nrefined: 0\nmsg: solid\nnodes:\n- [0.0, 0.0, 0.0]\n- [0.0, 0.0, 0.25]\n- [0.0, 0.0, 0.5]\n- [0.0, 0.0, 0.75]\n- [0.0, 0.0, 1.0]\n- [0.0, 0.25, 0.0]\n- [0.0, 0.25, 0.25]\n- [0.0, 0.25, 0.5]\n- [0.0, 0.25, 0.75]\n- [0.0, 0.25, 1.0]\n- [0.0, 0.5, 0.0]\n- [0.0, 0.5, 0.25]\n- [0.0, 0.5, 0.5]\n- [0.0, 0.5, 0.75]\n- [0.0, 0.5, 1.0]\n- [0.0, 0.75, 0.0]\n- [0.0, 0.75, 0.25]\n- [0.0, 0.75, 0.5]\n- [0.0, 0.75, 0.75]\n- [0.0, 0.75, 1.0]\n- [0.0, 1.0, 0.0]\n- [0.0, 1.0, 0.25]\n- [0.0, 1.0, 0.5]\n- [0.0, 1.0, 0.75]\n- [0.0, 1.0, 1.0]\n- [0.25, 0.0, 0.0]\n- [0.25, 0.0, 0.25]\n- [0.25, 0.0, 0.5]\n- [0.25, 0.0, 0.75]\n- [0.25, 0.0, 1.0]\n- [0.25, 0.25, 0.0]\n- [0.25, 0.25, 0.25]\n- [0.25, 0.25, 0.5]\n- [0.25, 0.25, 0.75]\n- [0.25, 0.25, 1.0]\n- [0.25, 0.5, 0.0]\n... (144 lines not shown) ...\n    engineering: [70000.0, 70000.0, 70000.0, 26923.076923076922, 26923.076923076922,\n      26923.076923076922, 0.3, 0.3, 0.3]\n  2:\n    type: 1\n    density: 1200.0\n    engineering: [7000.0, 7000.0, 7000.0, 2592.5925925925926, 2592.5925925925926,\n      2592.5925925925926, 0.35, 0.35, 0.35]\n\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: solid_cube_bilayer_tet10_loads.txt\n  vtu: true\n",
+ "yaml_lines": 196,
+ "command_wall_s": 2.7864924715831876,
+ "command": "opensg solid_cube_bilayer_tet10.yaml",
+ "screen": " periodic along x1: 25 face nodes tied\n periodic along x2: 25 face nodes tied\n periodic along x3: 25 face nodes tied\nCauchy Continuum Stiffness Matrix  [11 22 33 23 13 12]:\n[[ 4.71435896e+04  1.76279200e+04  9.70690199e+03 -8.21423884e-13\n  -3.24921034e-12  2.41587407e-26]\n [ 1.76279200e+04  4.71435896e+04  9.70690199e+03 -3.74897825e-12\n  -5.93553154e-13  1.60437209e-26]\n [ 9.70690199e+03  9.70690199e+03  2.00756382e+04  1.46302305e-14\n   3.96212520e-13  9.28747982e-27]\n [-8.25776766e-13 -3.86673249e-12 -4.93542571e-14  4.72972973e+03\n  -1.23359513e-12 -1.07117550e-12]\n [-3.56900210e-12 -7.70921867e-13 -2.74100888e-13 -1.36465080e-12\n   4.72972973e+03 -1.44252708e-12]\n [ 2.46518113e-26  1.62529465e-26  9.75321185e-27 -1.07117550e-12\n  -1.44252708e-12  1.47578348e+04]]\nHomogenization stored in solid_cube_bilayer_tet10.out (solver direct)\nTime taken: 0.97 sec\nHomogenization saved in solid_cube_bilayer_tet10.npz (read again by dehomogenization while the SG is unchanged)\nDehomogenization of 7 load cases stored in solid_cube_bilayer_tet10_dehom.txt\nParaView files of 7 load cases: solid_cube_bilayer_tet10_lc01.vtu ... solid_cube_bilayer_tet10_lc07_gauss.vtu\nRun time: 1.39 sec\n",
+ "returncode": 0,
+ "out_text": " OpenSG msg-solid 3D solid model\n Date:   2026-12-13T17:53:41\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     4.7143590E+004     1.7627920E+004     9.7069020E+003    -8.2142388E-013    -3.2492103E-012     2.4158741E-026\n     1.7627920E+004     4.7143590E+004     9.7069020E+003    -3.7489782E-012    -5.9355315E-013     1.6043721E-026\n     9.7069020E+003     9.7069020E+003     2.0075638E+004     1.4630231E-014     3.9621252E-013     9.2874798E-027\n    -8.2577677E-013    -3.8667325E-012    -4.9354257E-014     4.7297297E+003    -1.2335951E-012    -1.0711755E-012\n    -3.5690021E-012    -7.7092187E-013    -2.7410089E-013    -1.3646508E-012     4.7297297E+003    -1.4425271E-012\n     2.4651811E-026     1.6252947E-026     9.7532118E-027    -1.0711755E-012    -1.4425271E-012     1.4757835E+004\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     2.5967932E-005    -7.9123767E-006    -8.7301587E-006    -1.7347554E-021     1.7577718E-020    -2.6821638E-035\n    -7.9123767E-006     2.5967932E-005    -8.7301587E-006     1.9236093E-020    -1.4454589E-021    -8.5288872E-036\n    -8.7301587E-006    -8.7301587E-006     5.8253968E-005    -8.6162651E-021    -1.1972965E-020    -1.4674208E-035\n    -2.0259507E-021     1.9757222E-020    -8.0535827E-021     2.1142857E-004     5.5144220E-020     1.5346229E-020\n     1.7799502E-020    -2.2438885E-021    -4.6346751E-021     6.1002676E-020     2.1142857E-004     2.0666408E-020\n    -2.7301019E-035    -8.3973923E-036    -1.5339019E-035     1.5346229E-020     2.0666408E-020     6.7760618E-005\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     3.8509035E+004\n  E2  =     3.8509035E+004\n  E3  =     1.7166213E+004\n  G12 =     1.4757835E+004\n  G13 =     4.7297297E+003\n  G23 =     4.7297297E+003\n  nu12=     3.0469799E-001\n  nu13=     3.3618998E-001\n  nu23=     3.3618998E-001\n\n Effective Density =     1.9500000E+003\n\n Time taken: 0.97 sec\n",
+ "model": "3-D solid",
+ "element": "tet10",
+ "n_elements": 48,
+ "n_nodes": 125,
+ "dofs": 375,
+ "n_sg": 3,
+ "sg_png": "sg.png",
+ "result_keys": [
+  "V0",
+  "const_law",
+  "mass",
+  "periodicity"
+ ],
+ "const_law": [
+  [
+   47143.58956401186,
+   17627.92004834235,
+   9706.901985502667,
+   -8.214238840169869e-13,
+   -3.2492103403941832e-12,
+   2.4158740698187068e-26
+  ],
+  [
+   17627.92004834235,
+   47143.589564011854,
+   9706.901985502667,
+   -3.748978245357523e-12,
+   -5.935531543682385e-13,
+   1.604372086016278e-26
+  ],
+  [
+   9706.901985502665,
+   9706.901985502665,
+   20075.638197289616,
+   1.4630230502392144e-14,
+   3.962125203679006e-13,
+   9.287479822746991e-27
+  ],
+  [
+   -8.257767657023295e-13,
+   -3.866732488487603e-12,
+   -4.935425713013635e-14,
+   4729.729729729737,
+   -1.2335951299755042e-12,
+   -1.0711755024408948e-12
+  ],
+  [
+   -3.5690020963201887e-12,
+   -7.709218667657048e-13,
+   -2.741008882457271e-13,
+   -1.3646508004049612e-12,
+   4729.729729729737,
+   -1.4425270774268413e-12
+  ],
+  [
+   2.465181126165646e-26,
+   1.625294654346624e-26,
+   9.753211846348274e-27,
+   -1.0711755024408962e-12,
+   -1.44252707742684e-12,
+   14757.834757834757
+  ]
+ ],
+ "comparison": [
+  {
+   "rows": [
+    [
+     "C11",
+     47143.58956401186,
+     47143.59,
+     9.248089400819254e-07
+    ],
+    [
+     "C12",
+     17627.92004834235,
+     17627.92,
+     2.742374032527015e-07
+    ],
+    [
+     "C13",
+     9706.901985502667,
+     9706.902,
+     1.4935076931171914e-07
+    ],
+    [
+     "C21",
+     17627.92004834235,
+     17627.92,
+     2.742374032527015e-07
+    ],
+    [
+     "C22",
+     47143.589564011854,
+     47143.59,
+     9.24808955515535e-07
+    ],
+    [
+     "C23",
+     9706.901985502667,
+     9706.902,
+     1.4935076931171914e-07
+    ],
+    [
+     "C31",
+     9706.901985502665,
+     9706.902,
+     1.4935078805085345e-07
+    ],
+    [
+     "C32",
+     9706.901985502665,
+     9706.902,
+     1.4935078805085345e-07
+    ],
+    [
+     "C33",
+     20075.638197289616,
+     20075.638,
+     9.827314930802156e-07
+    ],
+    [
+     "C44",
+     4729.729729729737,
+     4729.7297,
+     6.28571595424073e-07
+    ],
+    [
+     "C55",
+     4729.729729729737,
+     4729.7297,
+     6.28571595424073e-07
+    ],
+    [
+     "C66",
+     14757.834757834757,
+     14757.835,
+     1.6409266164414774e-06
+    ]
+   ],
+   "max_pct": 1.6409266164414774e-06,
+   "n_small": 24,
+   "small_scaled": 6.544796903433962e-17,
+   "label": "cube_bilayer_A.sc.k",
+   "key": "const_law",
+   "kind": "swiftcomp",
+   "scaled": 1.6409266164414773e-08,
+   "tol": 1e-06,
+   "swiftcomp_s": null,
+   "swiftcomp_log": null
+  }
+ ],
+ "solvers": [
+  {
+   "solver": "direct",
+   "first_s": 0.03479579836130142,
+   "second_s": 0.03016296774148941,
+   "law_diff": 0.0
+  },
+  {
+   "solver": "superlu",
+   "first_s": 0.03154217265546322,
+   "second_s": 0.027789109386503696,
+   "law_diff": 1.1575207278665243e-16
+  },
+  {
+   "solver": "cg_cheb",
+   "first_s": 0.2570166811347008,
+   "second_s": 0.039630317129194736,
+   "law_diff": 1.6211468949715e-13
+  },
+  {
+   "solver": "cg_amg",
+   "first_s": 0.04852183535695076,
+   "second_s": 0.038778819143772125,
+   "law_diff": 7.716804852443496e-17
+  }
+ ],
+ "vtu_from_command": true,
+ "n_load_cases": 7,
+ "load_ids": [
+  "lc01",
+  "lc02",
+  "lc03",
+  "lc04",
+  "lc05",
+  "lc06",
+  "lc07"
+ ],
+ "contours": [
+  {
+   "png": "s11_lc07.png",
+   "field": "s11",
+   "case": "lc07",
+   "log": null
+  },
+  {
+   "png": "s12_lc07.png",
+   "field": "s12",
+   "case": "lc07",
+   "log": null
+  },
+  {
+   "png": "s13_lc07.png",
+   "field": "s13",
+   "case": "lc07",
+   "log": null
+  }
+ ],
+ "local_swiftcomp": {
+  "lc01": {
+   "strain": 2.499215081847722e-09,
+   "stress": 4.366098598371532e-09,
+   "match": "fit"
+  },
+  "lc02": {
+   "strain": 2.4992148650072876e-09,
+   "stress": 4.3660984669245256e-09,
+   "match": "fit"
+  },
+  "lc03": {
+   "strain": 6.137571095782349e-09,
+   "stress": 9.82732265220076e-09,
+   "match": "fit"
+  },
+  "lc04": {
+   "strain": 1.3333337505521906e-08,
+   "stress": 6.28572879732106e-09,
+   "match": "fit"
+  },
+  "lc05": {
+   "strain": 1.3333336911218486e-08,
+   "stress": 6.285728233962173e-09,
+   "match": "fit"
+  },
+  "lc06": {
+   "strain": 2.522666229544046e-15,
+   "stress": 2.8571445267673397e-09,
+   "match": "fit"
+  },
+  "lc07": {
+   "strain": 3.406349700910744e-08,
+   "stress": 6.754413460633133e-09,
+   "match": "fit"
+  }
+ },
+ "files": [
+  {
+   "name": "solid_cube_bilayer_tet10.ech",
+   "bytes": 1002,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10.npz",
+   "bytes": 21212,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10.out",
+   "bytes": 2076,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_dehom.txt",
+   "bytes": 3505136,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc01.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc01_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc02.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc02_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc03.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc03_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc04.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc04_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc05.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc05_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc06.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc06_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc07.vtu",
+   "bytes": 32369,
+   "by_command": true
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc07_exploded.vtu",
+   "bytes": 3656,
+   "by_command": false
+  },
+  {
+   "name": "solid_cube_bilayer_tet10_lc07_gauss.vtu",
+   "bytes": 390808,
+   "by_command": true
+  }
+ ]
+}

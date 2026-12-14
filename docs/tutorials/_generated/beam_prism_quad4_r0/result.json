@@ -1,0 +1,254 @@
+{
+ "id": "02_beam_classical",
+ "case": "beam_prism_quad4_r0",
+ "tree": "solid",
+ "point": "2-D beam cross-section, refined 0 (Euler-Bernoulli 4x4), quad4, isotropic",
+ "test_yaml": "tests/solid/yaml/get_beam_props_from_solid/beam_prism_quad4_r0/f1c_prism_sec_n1_r0_v211.yaml",
+ "loads": "beam_prism_quad4_r0_loads.txt",
+ "yaml_added": "\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: beam_prism_quad4_r0_loads.txt\n  vtu: true\n",
+ "yaml_head": "n_model: 1      # 1 = beam, 2 = plate, 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical (plate ABD / beam EB); 1 = shear-refined (plate ABDG / beam Timoshenko)\nmsg: solid      # the ENGINE this SG belongs to (opensg_solid); `opensg <yaml>` dispatches on it\nnodes:\n- [-0.05, -0.02, 0.0]\n- [-0.025, -0.02, 0.0]\n- [0.0, -0.02, 0.0]\n- [0.02500000000000001, -0.02, 0.0]\n- [0.05, -0.02, 0.0]\n- [-0.05, 0.0, 0.0]\n- [-0.025, 0.0, 0.0]\n- [0.0, 0.0, 0.0]\n- [0.02500000000000001, 0.0, 0.0]\n- [0.05, 0.0, 0.0]\n- [-0.05, 0.02, 0.0]\n- [-0.025, 0.02, 0.0]\n- [0.0, 0.02, 0.0]\n- [0.02500000000000001, 0.02, 0.0]\n- [0.05, 0.02, 0.0]\ncells:\n- [0, 1, 6, 5]\n- [1, 2, 7, 6]\n- [2, 3, 8, 7]\n- [3, 4, 9, 8]\n- [5, 6, 11, 10]\n- [6, 7, 12, 11]\n- [7, 8, 13, 12]\n- [8, 9, 14, 13]\nmat_id: [1, 1, 1, 1, 1, 1, 1, 1]\nmaterials:\n  1:\n    type: 0\n    E: 70000000000.0\n    nu: 0.3\n    density: 2700.0\n\n# load table of the dehomogenization and the ParaView files (added for the tutorial)\ndehom:\n  table: beam_prism_quad4_r0_loads.txt\n  vtu: true\n",
+ "yaml_lines": 40,
+ "command_wall_s": 2.8452964359894395,
+ "command": "opensg beam_prism_quad4_r0.yaml",
+ "screen": "Euler-Bernoulli Beam Stiffness Matrix  [eps11 kappa1 kappa2 kappa3]:\n[[ 2.80000000e+08  0.00000000e+00 -1.11758709e-11 -7.30156898e-10]\n [ 0.00000000e+00  4.61879092e+04  0.00000000e+00  0.00000000e+00]\n [-1.93715096e-10  0.00000000e+00  3.89688177e+04  1.63912773e-11]\n [-7.74860382e-10  0.00000000e+00  1.32247806e-11  2.35408630e+05]]\nHomogenization stored in beam_prism_quad4_r0.out (solver direct)\nTime taken: 1.32 sec\nHomogenization saved in beam_prism_quad4_r0.npz (read again by dehomogenization while the SG is unchanged)\nDehomogenization of 5 load cases stored in beam_prism_quad4_r0_dehom.txt\nParaView files of 5 load cases: beam_prism_quad4_r0_lc01.vtu ... beam_prism_quad4_r0_lc05_gauss.vtu\nRun time: 1.48 sec\n",
+ "returncode": 0,
+ "out_text": " OpenSG msg-solid beam model\n Date:   2026-12-13T17:50:42\n Solver: direct\n\n The Effective Euler-Bernoulli Beam Stiffness Matrix\n --------------------------------------------\n     2.8000000E+008     0.0000000E+000    -1.1175871E-011    -7.3015690E-010\n     0.0000000E+000     4.6187909E+004     0.0000000E+000     0.0000000E+000\n    -1.9371510E-010     0.0000000E+000     3.8968818E+004     1.6391277E-011\n    -7.7486038E-010     0.0000000E+000     1.3224781E-011     2.3540863E+005\n\n The Effective Euler-Bernoulli Beam Compliance Matrix\n --------------------------------------------\n     3.5714286E-009     0.0000000E+000     1.0242503E-024     1.1077348E-023\n     0.0000000E+000     2.1650688E-005     0.0000000E+000     0.0000000E+000\n     1.7753672E-023     0.0000000E+000     2.5661543E-005    -1.7867887E-021\n     1.1755553E-023     0.0000000E+000    -1.4416136E-021     4.2479326E-006\n\n Effective Mass Matrix =\n --------------------------------------------\n     1.0800000E+001     0.0000000E+000     0.0000000E+000     0.0000000E+000     8.6736174E-018    -4.4235449E-017\n     0.0000000E+000     1.0800000E+001     0.0000000E+000    -8.6736174E-018     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     1.0800000E+001     4.4235449E-017     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -8.6736174E-018     4.4235449E-017     1.0440000E-002     0.0000000E+000     0.0000000E+000\n     8.6736174E-018     0.0000000E+000     0.0000000E+000     0.0000000E+000     1.4400000E-003     3.2526065E-019\n    -4.4235449E-017     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.2526065E-019     9.0000000E-003\n\n Mass Center Location\n --------------------------------------------\n     4.0958749E-018     8.0311272E-019\n\n Mass per unit span     1.0800000E+001\n Mass moment of inertia i11     1.0440000E-002\n Mass moments of inertia  i22     1.4400000E-003\n Mass moments of inertia  i33     9.0000000E-003\n The principal inertial axes rotated from the user coordinate system by     2.4650876E-015 degrees\n Mass-Weighted Radius of Gyration     3.1091264E-002\n\n Time taken: 1.32 sec\n",
+ "model": "Euler-Bernoulli beam",
+ "element": "quad4",
+ "n_elements": 8,
+ "n_nodes": 15,
+ "dofs": 45,
+ "n_sg": 2,
+ "sg_png": "sg.png",
+ "result_keys": [
+  "V0",
+  "const_law",
+  "mass",
+  "periodicity"
+ ],
+ "const_law": [
+  [
+   279999999.99999994,
+   0.0,
+   -1.1175870895385746e-11,
+   -7.301568984985353e-10
+  ],
+  [
+   0.0,
+   46187.90916275803,
+   0.0,
+   0.0
+  ],
+  [
+   -1.9371509552001957e-10,
+   0.0,
+   38968.817691803924,
+   1.6391277313232426e-11
+  ],
+  [
+   -7.748603820800783e-10,
+   0.0,
+   1.3224780559539797e-11,
+   235408.62974360728
+  ]
+ ],
+ "comparison": [
+  {
+   "rows": [
+    [
+     "C11",
+     279999999.99999994,
+     280000000.0,
+     2.128737313406808e-14
+    ],
+    [
+     "C22",
+     46187.90916275803,
+     46187.909,
+     3.523823252688274e-07
+    ],
+    [
+     "C33",
+     38968.817691803924,
+     38968.818,
+     7.908786838528006e-07
+    ],
+    [
+     "C44",
+     235408.62974360728,
+     235408.63,
+     1.0891390279185826e-07
+    ]
+   ],
+   "max_pct": 7.908786838528006e-07,
+   "n_small": 12,
+   "small_scaled": 6.183498900285994e-18,
+   "label": "beam_prism_quad4_r0.sc.k",
+   "key": "const_law",
+   "kind": "swiftcomp",
+   "scaled": 7.908786838528005e-09,
+   "tol": 1e-06,
+   "swiftcomp_s": 0.2470000000030268,
+   "swiftcomp_log": "swiftcomp_benchmark/get_beam_props_from_solid/beam_prism_quad4_r0/beam_prism_quad4_r0.sc.log"
+  }
+ ],
+ "solvers": [
+  {
+   "solver": "direct",
+   "first_s": 0.013393833301961422,
+   "second_s": 0.012528970837593079,
+   "law_diff": 0.0
+  },
+  {
+   "solver": "superlu",
+   "first_s": 0.011253280565142632,
+   "second_s": 0.010740650817751884,
+   "law_diff": 2.1287373134068086e-16
+  },
+  {
+   "solver": "cg_cheb",
+   "first_s": 0.22230140585452318,
+   "second_s": 0.01152023021131754,
+   "law_diff": 2.945640257426672e-17
+  },
+  {
+   "solver": "cg_amg",
+   "first_s": 0.07931418716907501,
+   "second_s": 0.01813997235149145,
+   "law_diff": 4.124428544725692e-19
+  }
+ ],
+ "vtu_from_command": true,
+ "n_load_cases": 5,
+ "load_ids": [
+  "lc01",
+  "lc02",
+  "lc03",
+  "lc04",
+  "lc05"
+ ],
+ "contours": [
+  {
+   "png": "s11_lc05.png",
+   "field": "s11",
+   "case": "lc05",
+   "log": null
+  },
+  {
+   "png": "s12_lc05.png",
+   "field": "s12",
+   "case": "lc05",
+   "log": null
+  },
+  {
+   "png": "s13_lc05.png",
+   "field": "s13",
+   "case": "lc05",
+   "log": null
+  }
+ ],
+ "local_swiftcomp": {
+  "lc01": {
+   "strain": 5.771776347686054e-16,
+   "stress": 6.918396255824498e-16,
+   "match": "point"
+  },
+  "lc02": {
+   "strain": 7.099953649668336e-09,
+   "stress": 2.4397533353792544e-08,
+   "match": "point"
+  },
+  "lc03": {
+   "strain": 1.216573555346108e-08,
+   "stress": 9.951026473137817e-09,
+   "match": "point"
+  },
+  "lc04": {
+   "strain": 4.574035773910776e-09,
+   "stress": 6.184786022329333e-09,
+   "match": "point"
+  },
+  "lc05": {
+   "strain": 2.1032311106022925e-08,
+   "stress": 5.2172185637852816e-09,
+   "match": "point"
+  }
+ },
+ "files": [
+  {
+   "name": "beam_prism_quad4_r0.ech",
+   "bytes": 670,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0.npz",
+   "bytes": 6178,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0.out",
+   "bytes": 2121,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_dehom.txt",
+   "bytes": 68562,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc01.vtu",
+   "bytes": 5435,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc01_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc02.vtu",
+   "bytes": 5435,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc02_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc03.vtu",
+   "bytes": 5435,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc03_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc04.vtu",
+   "bytes": 5435,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc04_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc05.vtu",
+   "bytes": 5435,
+   "by_command": true
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc05_exploded.vtu",
+   "bytes": 2098,
+   "by_command": false
+  },
+  {
+   "name": "beam_prism_quad4_r0_lc05_gauss.vtu",
+   "bytes": 12968,
+   "by_command": true
+  }
+ ]
+}

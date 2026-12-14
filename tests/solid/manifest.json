@@ -1,0 +1,1165 @@
+{
+ "cases": [
+  {
+   "case": "beam_prism_quad4_r0",
+   "category": "get_beam_props_from_solid",
+   "yaml": "yaml/get_beam_props_from_solid/beam_prism_quad4_r0/f1c_prism_sec_n1_r0_v211.yaml",
+   "point": "2-D beam cross-section, refined 0 (Euler-Bernoulli 4x4), quad4, isotropic",
+   "source": "tests/unit/fixtures/f1c_prism_sec_n1_r0_v211.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_beam_props_from_solid/beam_prism_quad4_r0/swiftcomp/beam_prism_quad4_r0.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "beam_isorect_quad9_r1",
+   "category": "get_beam_props_from_solid",
+   "yaml": "yaml/get_beam_props_from_solid/beam_isorect_quad9_r1/isorect.yaml",
+   "point": "2-D beam cross-section, refined 1 (Timoshenko 6x6), quad9",
+   "source": "tests/msg_k_reference/fixtures/vabs_isorect/isorect.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_beam_props_from_solid/beam_isorect_quad9_r1/swiftcomp/beam_isorect_quad9_r1.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Timoshenko Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "beam_rhc_tri3_r1",
+   "category": "get_beam_props_from_solid",
+   "yaml": "yaml/get_beam_props_from_solid/beam_rhc_tri3_r1/RHC_SW_2UC_45.yaml",
+   "point": "2-D beam cross-section, refined 1, tri3, sandwich with orthotropic face plies, element frames",
+   "source": "examples/OpenSG-solid/7_get_beam_props_from_SG/RHC_SW_2UC_45.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_beam_props_from_solid/beam_rhc_tri3_r1/swiftcomp/beam_rhc_tri3_r1.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Timoshenko Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "beam_prism_hex8_periodic",
+   "category": "get_beam_props_from_solid",
+   "yaml": "yaml/get_beam_props_from_solid/beam_prism_hex8_periodic/f1_prism_periodic.yaml",
+   "point": "periodic 3-D beam SG, refined 1, hex8, element frames",
+   "source": "tests/unit/fixtures/f1_prism_periodic.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_beam_props_from_solid/beam_prism_hex8_periodic/swiftcomp/beam_prism_hex8_periodic.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Timoshenko Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "seg_taper_bar_urc_segment12",
+   "category": "get_beam_props_from_solid",
+   "yaml": "yaml/get_beam_props_from_solid/seg_taper_bar_urc_segment12/bar_urc_npl_1_ar_5-segment_12.yaml",
+   "point": "tapered (aperiodic) 3-D solid blade segment, refined 1, against the FEniCSx OpenSG Taper result",
+   "source": "GitHub bagla0/OpenSG-1.0 (ef452e9) examples/data/Solid_3DSG/bar_urc_npl_1_ar_5-segment_12.yaml, reference = FEniCSx OpenSG-1.0 ef452e9 with the end-dof mapping by coordinates and per-element frames (agent BU, work/BU), the stored segment_timo_12.txt was stale",
+   "benchmark": [
+    {
+     "kind": "text",
+     "file": "yaml/get_beam_props_from_solid/seg_taper_bar_urc_segment12/reference/segment_timo_12_fixed.txt",
+     "key": "const_law",
+     "tol": 1e-10
+    }
+   ],
+   "slow": true
+  },
+  {
+   "case": "plate_layup_line5_r0",
+   "category": "get_plate_props_from_solid",
+   "yaml": "yaml/get_plate_props_from_solid/plate_layup_line5_r0/1dsg.yaml",
+   "point": "1-D layup plate, refined 0 (ABD 6x6), line5, orthotropic plies",
+   "source": "examples/OpenSG-solid/1_get_plate_props_from_1DSG/1dsg.yaml (header n_model 2, refined 0 written in)",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_plate_props_from_solid/plate_layup_line5_r0/swiftcomp/plate_layup_line5_r0.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "plate_layup_line5_r1",
+   "category": "get_plate_props_from_solid",
+   "yaml": "yaml/get_plate_props_from_solid/plate_layup_line5_r1/1dsg.yaml",
+   "point": "1-D layup plate, refined 1 (Reissner-Mindlin 8x8), line5, orthotropic plies",
+   "source": "examples/OpenSG-solid/1_get_plate_props_from_1DSG/1dsg.yaml (header n_model 2, refined 1 written in)",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_plate_props_from_solid/plate_layup_line5_r1/swiftcomp/plate_layup_line5_r1.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": [
+        0,
+        6,
+        0,
+        6
+       ],
+       "index": null
+      }
+     ],
+     "covers": "SwiftComp prints for a Reissner-Mindlin plate (submodel 1) only the classical 6x6, the V0 law, and no transverse shear block (Problem.f03, HomogenizationOutput). It is compared with const_law[0:6, 0:6], the A B D part of the 8x8. The shear block G is not compared."
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "plate_rhc_tri3_r1",
+   "category": "get_plate_props_from_solid",
+   "yaml": "yaml/get_plate_props_from_solid/plate_rhc_tri3_r1/RHC_SW_2UC_45.yaml",
+   "point": "2-D plate SG, refined 1, tri3, element frames",
+   "source": "examples/OpenSG-solid/4_get_plate_dehom_from_2DSG/RHC_SW_2UC_45.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_plate_props_from_solid/plate_rhc_tri3_r1/swiftcomp/plate_rhc_tri3_r1.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": [
+        0,
+        6,
+        0,
+        6
+       ],
+       "index": null
+      }
+     ],
+     "covers": "SwiftComp prints for a Reissner-Mindlin plate (submodel 1) only the classical 6x6, the V0 law, and no transverse shear block (Problem.f03, HomogenizationOutput). It is compared with const_law[0:6, 0:6], the A B D part of the 8x8. The shear block G is not compared."
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "plate_rhc_tri3_r0",
+   "category": "get_plate_props_from_solid",
+   "yaml": "yaml/get_plate_props_from_solid/plate_rhc_tri3_r0/RHC_SW_2UC_45.yaml",
+   "point": "2-D plate SG, refined 0 (ABD 6x6), tri3, element frames",
+   "source": "examples/OpenSG-solid/4_get_plate_dehom_from_2DSG/RHC_SW_2UC_45.yaml (header refined 0 written in)",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_plate_props_from_solid/plate_rhc_tri3_r0/swiftcomp/plate_rhc_tri3_r0.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "plate_cube_tet10_r1",
+   "category": "get_plate_props_from_solid",
+   "yaml": "yaml/get_plate_props_from_solid/plate_cube_tet10_r1/f1c_cube_plate_n2_r1_v211.yaml",
+   "point": "3-D plate SG, refined 1, tet10, two materials",
+   "source": "tests/unit/fixtures/f1c_cube_plate_n2_r1_v211.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_plate_props_from_solid/plate_cube_tet10_r1/swiftcomp/plate_cube_tet10_r1.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": [
+        0,
+        6,
+        0,
+        6
+       ],
+       "index": null
+      }
+     ],
+     "covers": "SwiftComp prints for a Reissner-Mindlin plate (submodel 1) only the classical 6x6, the V0 law, and no transverse shear block (Problem.f03, HomogenizationOutput). It is compared with const_law[0:6, 0:6], the A B D part of the 8x8. The shear block G is not compared."
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "solid_udcomp_frames_tri3",
+   "category": "get_solid_props_from_solid",
+   "yaml": "yaml/get_solid_props_from_solid/solid_udcomp_frames_tri3/UDcomp_2D.yaml",
+   "point": "2-D solid SG (n_model 3), tri3, element frames",
+   "source": "examples/OpenSG-solid/5_get_solid_props_from_SG/UDcomp_2D.yaml (header n_model 3, refined 0 written in)",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_solid_props_from_solid/solid_udcomp_frames_tri3/swiftcomp/solid_udcomp_frames_tri3.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "solid_cube_bilayer_tet10",
+   "category": "get_solid_props_from_solid",
+   "yaml": "yaml/get_solid_props_from_solid/solid_cube_bilayer_tet10/cube_bilayer.yaml",
+   "point": "3-D solid SG (n_model 3), tet10, two materials",
+   "source": "tests/msg_k_reference/SwiftComp_examples/tet10_gate/cube_bilayer.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_solid_props_from_solid/solid_cube_bilayer_tet10/swiftcomp/cube_bilayer_A.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "solid_cube_bilayer_tet10_large",
+   "category": "get_solid_props_from_solid",
+   "yaml": "yaml/get_solid_props_from_solid/solid_cube_bilayer_tet10_large/cube_bilayer16.yaml",
+   "point": "large timing case: the tet10 bilayer cube at 16 divisions",
+   "source": "E/inputs/L1_solid_tet10_cube16/cube_bilayer16.yaml (generated by agent E)",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_solid_props_from_solid/solid_cube_bilayer_tet10_large/swiftcomp/solid_cube_bilayer_tet10_large.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": true
+  },
+  {
+   "case": "thermal_solid_qi_laminate_line2",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_solid_qi_laminate_line2/R03_QI_laminate_solid.yaml",
+   "point": "solid CTE (n_model 3) from a 1-D layup, line2",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R03_QI_laminate_solid/R03_QI_laminate_solid.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_solid_qi_laminate_line2/swiftcomp/R03_QI_laminate_solid.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "cte_eff",
+       "title": "Thermal Coefficients",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_solid_two_phase_quad4",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_solid_two_phase_quad4/S1_two_phase_2d.yaml",
+   "point": "solid CTE (n_model 3) from a 2-D SG, quad4",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/S1_two_phase_2d/S1_two_phase_2d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_solid_two_phase_quad4/swiftcomp/S1_two_phase_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "cte_eff",
+       "title": "Thermal Coefficients",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_solid_two_phase_hex8",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_solid_two_phase_hex8/S2_two_phase_3d.yaml",
+   "point": "solid CTE (n_model 3) from a 3-D SG, hex8",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/S2_two_phase_3d/S2_two_phase_3d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_solid_two_phase_hex8/swiftcomp/S2_two_phase_3d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "cte_eff",
+       "title": "Thermal Coefficients",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_plate_bimetal_kl",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_plate_bimetal_kl/P2_bimetal_KL.yaml",
+   "point": "plate thermal law, refined 0, 1-D unsymmetric layup, line2",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/P2_bimetal_KL/P2_bimetal_KL.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_plate_bimetal_kl/swiftcomp/P2_bimetal_KL.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "thermal.resultants",
+       "title": "Thermal Stress Resultants",
+       "sign": -1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_plate_sandwich_rm",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_plate_sandwich_rm/R06_sandwich_RM.yaml",
+   "point": "plate thermal law, refined 1 (Reissner-Mindlin), 1-D sandwich, line5, A B D part and thermal stress resultants",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R06_sandwich_RM/R06_sandwich_RM.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_plate_sandwich_rm/swiftcomp/R06_sandwich_RM.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": [
+        0,
+        6,
+        0,
+        6
+       ],
+       "index": null
+      },
+      {
+       "key": "thermal.resultants",
+       "title": "Thermal Stress Resultants",
+       "sign": -1,
+       "part": null,
+       "index": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+       ]
+      }
+     ],
+     "covers": "SwiftComp prints for a Reissner-Mindlin plate (submodel 1) only the classical 6x6, the V0 law, and no transverse shear block (Problem.f03, HomogenizationOutput). It is compared with const_law[0:6, 0:6], the A B D part of the 8x8. The shear block G is not compared. The six Thermal Stress Resultants N11T N22T N12T M11T M22T M12T are compared with -thermal.resultants[0:6] (SwiftComp prints the opposite sign, and no Q1T Q2T)."
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_beam_two_material_eb",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_beam_two_material_eb/B1_two_material_EB.yaml",
+   "point": "beam thermal law, refined 0 (Euler-Bernoulli), 2-D SG, quad4",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/B1_two_material_EB/B1_two_material_EB.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_beam_two_material_eb/swiftcomp/B1_two_material_EB.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "thermal.resultants",
+       "title": "Thermal Stress Resultants",
+       "sign": -1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_beam_box_spar_timo",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_beam_box_spar_timo/R08_box_spar_Timo.yaml",
+   "point": "beam thermal law, refined 1 (Timoshenko), 2-D box section, quad4, Timoshenko 6x6 and thermal stress resultants",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R08_box_spar_Timo/R08_box_spar_Timo.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_beam_box_spar_timo/swiftcomp/R08_box_spar_Timo.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Timoshenko Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "thermal.resultants",
+       "title": "Thermal Stress Resultants",
+       "sign": -1,
+       "part": null,
+       "index": [
+        0,
+        3,
+        4,
+        5
+       ]
+      }
+     ],
+     "covers": "The Timoshenko 6x6 is compared with const_law. The four Thermal Stress Resultants F1T M1T M2T M3T are compared with -thermal.resultants[0, 3, 4, 5] (OpenSG order F1T F2T F3T M1T M2T M3T, SwiftComp prints the opposite sign and no F2T F3T)."
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_plate_crossply_unsym_kl",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_plate_crossply_unsym_kl/R05_crossply_unsym_KL.yaml",
+   "point": "orthotropic laminate plate thermal law, refined 0, [0/0/90/90], line5",
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R05_crossply_unsym_KL/R05_crossply_unsym_KL.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_plate_crossply_unsym_kl/swiftcomp/R05_crossply_unsym_KL.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "thermal.resultants",
+       "title": "Thermal Stress Resultants",
+       "sign": -1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_solid_ud_frames_tri3",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_solid_ud_frames_tri3/ud_glass_epoxy_cte.yaml",
+   "point": "solid CTE (n_model 3), 2-D SG, tri3, element frames, isotropic phases",
+   "source": "examples/OpenSG-solid/9_get_solid_cte_from_SG/ud_glass_epoxy_cte.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_solid_ud_frames_tri3/swiftcomp/thermal_solid_ud_frames_tri3.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "cte_eff",
+       "title": "Thermal Coefficients",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_two_layer_line2",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_two_layer_line2/L0_two_layer_1d.yaml",
+   "point": "effective conductivity, 1-D SG, line2",
+   "source": "tests/msg_k_reference/SwiftComp_conduction/L0_two_layer_1d/L0_two_layer_1d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_two_layer_line2/swiftcomp/L0_two_layer_1d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_square_pack_quad4",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_square_pack_quad4/R01_square_pack_2d.yaml",
+   "point": "effective conductivity, 2-D SG, quad4",
+   "source": "tests/msg_k_reference/SwiftComp_conduction/R01_square_pack_2d/R01_square_pack_2d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_square_pack_quad4/swiftcomp/R01_square_pack_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_two_phase_tri6",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_two_phase_tri6/Q1_two_phase_tri6_2d.yaml",
+   "point": "effective conductivity, 2-D SG, tri6",
+   "source": "tests/msg_k_reference/SwiftComp_conduction/Q1_two_phase_tri6_2d/Q1_two_phase_tri6_2d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_two_phase_tri6/swiftcomp/Q1_two_phase_tri6_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_two_phase_tet10",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_two_phase_tet10/Q2_two_phase_tet10_3d.yaml",
+   "point": "effective conductivity, 3-D SG, tet10",
+   "source": "tests/msg_k_reference/SwiftComp_conduction/Q2_two_phase_tet10_3d/Q2_two_phase_tet10_3d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_two_phase_tet10/swiftcomp/Q2_two_phase_tet10_3d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_yarn_frames_tri3",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_yarn_frames_tri3/yarn_vf060_a20.yaml",
+   "point": "effective conductivity, 2-D yarn SG, tri3, element frames",
+   "source": "tests/msg_k_reference/SwiftComp_conduction/yarn_vf060_a20/yarn_vf060_a20.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_yarn_frames_tri3/swiftcomp/yarn_vf060_a20.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_two_phase_tet4",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_two_phase_tet4/Q2_twin_tet4_3d.yaml",
+   "point": "effective conductivity, periodic 3-D SG, tet4",
+   "source": "tests/msg_k_reference/SwiftComp_conduction/Q2_twin_tet4_3d/Q2_twin_tet4_3d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_two_phase_tet4/swiftcomp/Q2_twin_tet4_3d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_frames_hex8_k_only",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_frames_hex8_k_only/S5_frames_3d_k_only.yaml",
+   "point": "effective conductivity only (no elastic data), 3-D SG, hex8, element frames",
+   "source": "tests/unit/fixtures/conduction_only/S5_frames_3d_k_only.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_frames_hex8_k_only/swiftcomp/S5_frames_3d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_elastic_frames_hex8",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_elastic_frames_hex8/S5_frames_3d.yaml",
+   "point": "elastic and conductivity data in one SG: constitutive law and conductivity in one run, hex8, element frames",
+   "source": "tests/unit/fixtures/conduction_only/S5_frames_3d.yaml",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_elastic_frames_hex8/swiftcomp/S5_frames_3d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    },
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_elastic_frames_hex8/swiftcomp/cond_elastic_frames_hex8.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "beam_void_quad4_2d",
+   "category": "get_beam_props_from_solid",
+   "yaml": "yaml/get_beam_props_from_solid/beam_void_quad4_2d/beam_void_quad4_2d.yaml",
+   "point": "2-D beam cross-section with a void (hollow square, the central 6 x 6 quad4 left out), refined 0, quad4",
+   "source": "work/TC/cases/beam_void_quad4_2d/beam_void_quad4_2d.yaml, SwiftComp swiftcomp_benchmark/round2/beam_void_quad4_2d",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_beam_props_from_solid/beam_void_quad4_2d/swiftcomp/beam_void_quad4_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "plate_void_quad4_2d",
+   "category": "get_plate_props_from_solid",
+   "yaml": "yaml/get_plate_props_from_solid/plate_void_quad4_2d/plate_void_quad4_2d.yaml",
+   "point": "2-D plate SG with a void (hole inside), refined 0, quad4, two materials",
+   "source": "work/TC/cases/plate_void_quad4_2d/plate_void_quad4_2d.yaml, SwiftComp swiftcomp_benchmark/round2/plate_void_quad4_2d",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_plate_props_from_solid/plate_void_quad4_2d/swiftcomp/plate_void_quad4_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "thermal_void_quad4_2d",
+   "category": "get_thermal_props_from_solid",
+   "yaml": "yaml/get_thermal_props_from_solid/thermal_void_quad4_2d/thermal_void_quad4_2d.yaml",
+   "point": "solid law and CTE (n_model 3) from a 2-D SG with a square hole, quad4, the law over the square area",
+   "source": "work/TC/cases/thermal_void_quad4_2d/thermal_void_quad4_2d.yaml, SwiftComp swiftcomp_benchmark/round2/thermal_void_quad4_2d",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_thermal_props_from_solid/thermal_void_quad4_2d/swiftcomp/thermal_void_quad4_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "const_law",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      },
+      {
+       "key": "cte_eff",
+       "title": "Thermal Coefficients",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_void_line2_1d",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_void_line2_1d/cond_void_line2_1d.yaml",
+   "point": "effective conductivity, 1-D SG with a gap (no elements), line2, the law over the SG length",
+   "source": "work/TC/cases/cond_void_line2_1d/cond_void_line2_1d.yaml, SwiftComp swiftcomp_benchmark/round2/cond_void_line2_1d",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_void_line2_1d/swiftcomp/cond_void_line2_1d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_void_quad4_2d",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_void_quad4_2d/cond_void_quad4_2d.yaml",
+   "point": "effective conductivity, 2-D SG with a square hole, quad4, the law over the square area",
+   "source": "work/TC/cases/cond_void_quad4_2d/cond_void_quad4_2d.yaml, SwiftComp swiftcomp_benchmark/round2/cond_void_quad4_2d",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_void_quad4_2d/swiftcomp/cond_void_quad4_2d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  },
+  {
+   "case": "cond_void_hex8_3d",
+   "category": "get_conductivity_from_solid",
+   "yaml": "yaml/get_conductivity_from_solid/cond_void_hex8_3d/cond_void_hex8_3d.yaml",
+   "point": "effective conductivity, 3-D SG with a cubic void, hex8, the law over the cube volume",
+   "source": "work/TC/cases/cond_void_hex8_3d/cond_void_hex8_3d.yaml, SwiftComp swiftcomp_benchmark/round2/cond_void_hex8_3d",
+   "benchmark": [
+    {
+     "kind": "swiftcomp",
+     "k": "yaml/get_conductivity_from_solid/cond_void_hex8_3d/swiftcomp/cond_void_hex8_3d.sc.k",
+     "tol": 1e-06,
+     "blocks": [
+      {
+       "key": "k_eff",
+       "title": "The Effective Stiffness Matrix",
+       "sign": 1,
+       "part": null
+      }
+     ]
+    }
+   ],
+   "slow": false
+  }
+ ],
+ "skipped": [
+  {
+   "source": "examples/OpenSG-solid/1_get_plate_props_from_1DSG/layup_db.yaml",
+   "reason": "not an SG input (layup database)"
+  },
+  {
+   "source": "examples/OpenSG-solid/2_get_plate_stress_from_1DSG/1dsg.yaml",
+   "reason": "duplicate of plate_layup_line5_r0 (same SG, only a comment differs), dehom example"
+  },
+  {
+   "source": "examples/OpenSG-solid/2_get_plate_stress_from_1DSG/layup_db.yaml",
+   "reason": "not an SG input (layup database)"
+  },
+  {
+   "source": "examples/OpenSG-solid/3_get_plate_props_from_2D_SG/Plate_1D_SG_2UC_45.yaml",
+   "reason": "covered by plate_layup_line5_r0 (1-D layup plate, refined 0) and thermal_plate_bimetal_kl (line2 1-D plate)"
+  },
+  {
+   "source": "examples/OpenSG-solid/3_get_plate_props_from_2D_SG/RHC_SW_2UC_45.yaml",
+   "reason": "duplicate of plate_rhc_tri3_r1 (same SG)"
+  },
+  {
+   "source": "examples/OpenSG-solid/3_get_plate_props_from_2D_SG/mat_override.yaml",
+   "reason": "not an SG input (material override file)"
+  },
+  {
+   "source": "examples/OpenSG-solid/4_get_plate_dehom_from_2DSG/mat_override.yaml",
+   "reason": "not an SG input (material override file, byte-identical copy)"
+  },
+  {
+   "source": "examples/OpenSG-solid/5_get_solid_props_from_SG/square_section/square_tube_2Dsolid.yaml",
+   "reason": "covered by solid_udcomp_frames_tri3 (2-D tri3 SG with element frames, n_model 3)"
+  },
+  {
+   "source": "examples/OpenSG-solid/7_get_beam_props_from_SG/mat_override.yaml",
+   "reason": "not an SG input (material override file, byte-identical copy)"
+  },
+  {
+   "source": "examples/OpenSG-solid/8_get_beam_dehom_from_SG/RHC_SW_2UC_45.yaml",
+   "reason": "duplicate of beam_rhc_tri3_r1 (only an epsilon_bar line for dehom added), dehom only"
+  },
+  {
+   "source": "examples/OpenSG-solid/8_get_beam_dehom_from_SG/mat_override.yaml",
+   "reason": "not an SG input (material override file, byte-identical copy)"
+  },
+  {
+   "source": "examples/OpenSG-solid/10_get_plate_thermal_from_1DSG/crossply_0_90_thermal.yaml",
+   "reason": "covered by thermal_plate_bimetal_kl (plate thermal law from a 1-D layup, refined 0)"
+  },
+  {
+   "source": "examples/OpenSG-solid/11_get_beam_thermal_from_SG/bimetal_strip_thermal.yaml",
+   "reason": "covered by thermal_beam_two_material_eb (beam thermal law, refined 0, quad4), same strip as SwiftComp_thermal R10"
+  },
+  {
+   "source": "examples/OpenSG-solid/12_get_solid_conductivity_from_SG/yarn_t700s_epoxy_conductivity.yaml",
+   "reason": "refinement of cond_yarn_frames_tri3 (yarn SG, 10460 tri3)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/A1_anisotropic_one_material_3d/A1_anisotropic_one_material_3d.yaml",
+   "reason": "covered by cond_frames_hex8_k_only (anisotropic conductivity in the SG axes, hex8)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/A2_tilted_layers_3d/A2_tilted_layers_3d.yaml",
+   "reason": "covered by cond_frames_hex8_k_only (rotated material axes, hex8)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/L4_qi_laminate_3d/L4_qi_laminate_3d.yaml",
+   "reason": "covered by cond_frames_hex8_k_only (layers with their own frames, hex8)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/Q1_twin_tri3_2d/Q1_twin_tri3_2d.yaml",
+   "reason": "linear-element twin of cond_two_phase_tri6 (same SG), tri3 covered by cond_yarn_frames_tri3"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/R02_SiC_Al_particle_3d/R02_SiC_Al_particle_3d.yaml",
+   "reason": "covered by cond_frames_hex8_k_only (3-D hex8 conductivity), 1000 elements"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/S1_two_phase_2d/S1_two_phase_2d.yaml",
+   "reason": "covered by cond_square_pack_quad4 (2-D quad4 conductivity)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/S2_two_phase_3d/S2_two_phase_3d.yaml",
+   "reason": "covered by cond_frames_hex8_k_only (3-D hex8 conductivity)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/S5_frames_3d/S5_frames_3d.yaml",
+   "reason": "duplicate of cond_elastic_frames_hex8 (same SG), its .sc.k is that case's external reference"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/S5g_frames_resolved_3d/S5g_frames_resolved_3d.yaml",
+   "reason": "duplicate of cond_frames_hex8_k_only (same SG, frames resolved into the material tensor)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_conduction/yarn_vf085_a20/yarn_vf085_a20.yaml",
+   "reason": "covered by cond_yarn_frames_tri3 (same yarn SG at another fiber volume fraction)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_examples/tet10_gate/cube_iso.yaml",
+   "reason": "duplicate of solid_cube_bilayer_tet10 (same mesh, one material)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/B1_two_material_Timo/B1_two_material_Timo.yaml",
+   "reason": "covered by thermal_beam_box_spar_timo (beam thermal law, refined 1), same SG as thermal_beam_two_material_eb"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R01_UD_AS4_epoxy_square/R01_UD_AS4_epoxy_square.yaml",
+   "reason": "covered by thermal_solid_two_phase_quad4 (solid CTE, 2-D quad4)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R02_SiC_Al_particle/R02_SiC_Al_particle.yaml",
+   "reason": "covered by thermal_solid_two_phase_hex8 (solid CTE, 3-D hex8), 1000 elements"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R04_QI_plate_KL/R04_QI_plate_KL.yaml",
+   "reason": "covered by thermal_plate_bimetal_kl (plate thermal law, refined 0)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R07_chip_package_KL/R07_chip_package_KL.yaml",
+   "reason": "covered by thermal_plate_bimetal_kl (plate thermal law, refined 0)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R09_CFRP_steel_Ibeam_EB/R09_CFRP_steel_Ibeam_EB.yaml",
+   "reason": "covered by thermal_beam_two_material_eb (beam thermal law, refined 0, quad4)"
+  },
+  {
+   "source": "tests/msg_k_reference/SwiftComp_thermal/R10_thermostat_strip_EB/R10_thermostat_strip_EB.yaml",
+   "reason": "covered by thermal_beam_two_material_eb (beam thermal law, refined 0, quad4)"
+  },
+  {
+   "source": "tests/unit/fixtures/b1_stale_v211.yaml",
+   "reason": "stale-file fixture (no new point): the hex8 prism of beam_prism_hex8_periodic along another axis"
+  },
+  {
+   "source": "tests/unit/fixtures/conduction_only/L0_two_layer_1d.yaml",
+   "reason": "duplicate of cond_two_layer_line2 (same SG)"
+  },
+  {
+   "source": "tests/unit/fixtures/conduction_only/L0_two_layer_1d_k_only.yaml",
+   "reason": "duplicate of cond_two_layer_line2 (same SG, conductivity only, covered by cond_frames_hex8_k_only)"
+  },
+  {
+   "source": "tests/unit/fixtures/conduction_only/S1_two_phase_2d.yaml",
+   "reason": "covered by cond_square_pack_quad4 (2-D quad4 conductivity)"
+  },
+  {
+   "source": "tests/unit/fixtures/conduction_only/S1_two_phase_2d_k_only.yaml",
+   "reason": "covered by cond_square_pack_quad4 and cond_frames_hex8_k_only"
+  },
+  {
+   "source": "tests/unit/fixtures/conduction_only/S5a_frames_angle_3d.yaml",
+   "reason": "duplicate of cond_frames_hex8_k_only (frames given as angles)"
+  },
+  {
+   "source": "tests/unit/fixtures/conduction_only/S5a_frames_angle_3d_k_only.yaml",
+   "reason": "duplicate of cond_frames_hex8_k_only (frames given as angles)"
+  },
+  {
+   "source": "tests/unit/fixtures/f1_taper_periodic.yaml",
+   "reason": "error-path fixture: a taper without aperiodic, refused by the periodic route, no constitutive law"
+  },
+  {
+   "source": "tests/unit/fixtures/f1c_cube_solid_n3_r0_v211.yaml",
+   "reason": "duplicate of solid_cube_bilayer_tet10 (same mesh, v211 fixture)"
+  },
+  {
+   "source": "tests/unit/fixtures/f1c_prism_sec_n1_r1_v211.yaml",
+   "reason": "same SG as beam_prism_quad4_r0 at refined 1, covered by beam_isorect_quad9_vabs and beam_rhc_tri3_r1"
+  },
+  {
+   "source": "tests/unit/fixtures/f1c_prism_seg_kb.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (aperiodic segment with element frames), straight hex8 prism"
+  },
+  {
+   "source": "tests/unit/fixtures/f1c_prism_seg_solid_n3_r0_v211.yaml",
+   "reason": "covered by thermal_solid_two_phase_hex8 (3-D hex8 SG, n_model 3)"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/c_tube_taper_hex8.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (tapered segment with element frames), 384 hex8"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_rect_hex8.yaml",
+   "reason": "straight twin of seg_taper_bar_urc_segment12 (same layup, no taper), hex8 in seg_taper_bar_urc_segment12"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_rect_mixed.yaml",
+   "reason": "straight twin of seg_taper_bar_urc_segment12 (same mesh, no taper)"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_rect_tet10.yaml",
+   "reason": "straight twin of seg_taper_bar_urc_segment12 (same mesh, no taper)"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_rect_tet4.yaml",
+   "reason": "straight twin of seg_taper_bar_urc_segment12 (same layup, no taper), tet4 in seg_taper_bar_urc_segment12"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_taper_hex8.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (hex8 and tet4 in one tapered mesh)"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_taper_tet4.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (hex8 and tet4 in one tapered mesh)"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/e_tube_taper_pm45_hex8.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (tapered segment with element frames), 384 hex8"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/iso_rect_hex8.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (aperiodic segment), isotropic straight hex8"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/iso_rect_tet10.yaml",
+   "reason": "covered by seg_taper_bar_urc_segment12 (aperiodic segment, tet10), isotropic straight"
+  },
+  {
+   "source": "tests/unit/fixtures/f1c_cube_plate_n2_r1_v211.yaml (as a refined 0 case)",
+   "reason": "its yaml says refined 1: kept once as plate_cube_tet10_r1"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_taper_mixed.yaml",
+   "reason": "tapered segment without an external result, replaced by seg_taper_bar_urc_segment12"
+  },
+  {
+   "source": "tests/unit/fixtures/solid_segment/comp_taper_tet10.yaml",
+   "reason": "tapered segment without an external result, replaced by seg_taper_bar_urc_segment12"
+  }
+ ]
+}

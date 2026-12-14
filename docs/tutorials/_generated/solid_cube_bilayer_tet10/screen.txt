@@ -1,0 +1,22 @@
+ periodic along x1: 25 face nodes tied
+ periodic along x2: 25 face nodes tied
+ periodic along x3: 25 face nodes tied
+Cauchy Continuum Stiffness Matrix  [11 22 33 23 13 12]:
+[[ 4.71435896e+04  1.76279200e+04  9.70690199e+03 -8.21423884e-13
+  -3.24921034e-12  2.41587407e-26]
+ [ 1.76279200e+04  4.71435896e+04  9.70690199e+03 -3.74897825e-12
+  -5.93553154e-13  1.60437209e-26]
+ [ 9.70690199e+03  9.70690199e+03  2.00756382e+04  1.46302305e-14
+   3.96212520e-13  9.28747982e-27]
+ [-8.25776766e-13 -3.86673249e-12 -4.93542571e-14  4.72972973e+03
+  -1.23359513e-12 -1.07117550e-12]
+ [-3.56900210e-12 -7.70921867e-13 -2.74100888e-13 -1.36465080e-12
+   4.72972973e+03 -1.44252708e-12]
+ [ 2.46518113e-26  1.62529465e-26  9.75321185e-27 -1.07117550e-12
+  -1.44252708e-12  1.47578348e+04]]
+Homogenization stored in solid_cube_bilayer_tet10.out (solver direct)
+Time taken: 0.97 sec
+Homogenization saved in solid_cube_bilayer_tet10.npz (read again by dehomogenization while the SG is unchanged)
+Dehomogenization of 7 load cases stored in solid_cube_bilayer_tet10_dehom.txt
+ParaView files of 7 load cases: solid_cube_bilayer_tet10_lc01.vtu ... solid_cube_bilayer_tet10_lc07_gauss.vtu
+Run time: 1.39 sec

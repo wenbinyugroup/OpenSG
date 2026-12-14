@@ -1,0 +1,8 @@
+# load cases of shell_tube_line3_r1.yaml: six beam forces [F1 F2 F3 M1 M2 M3], N and N m
+case kind v1 v2 v3 v4 v5 v6
+F1 force 10000 0 0 0 0 0
+F2 force 0 1000 0 0 0 0
+F3 force 0 0 1000 0 0 0
+M1 force 0 0 0 1000 0 0
+M2 force 0 0 0 0 1000 0
+M3 force 0 0 0 0 0 1000

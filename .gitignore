@@ -44,3 +44,10 @@ examples/**/*_dehom_v2.txt
 
 # Sphinx build output (python -m sphinx -b html docs docs/_build)
 docs/_build/
+# run logs written next to the test yamls
+tests/**/*.ech
+# tutorial figures are part of the docs
+!docs/tutorials/**/*.png
+# saved homogenization written by run(yaml)
+*.npz
+!tests/**/reference/*.npz

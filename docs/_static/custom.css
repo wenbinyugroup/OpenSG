@@ -1,0 +1,2 @@
+/* OpenSG documentation: wide tables scroll inside the page instead of widening it */
+.bd-article table.table { display: block; overflow-x: auto; }

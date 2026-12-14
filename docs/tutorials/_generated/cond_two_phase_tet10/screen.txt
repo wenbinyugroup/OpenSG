@@ -1,0 +1,11 @@
+ periodic along x1: 25 face nodes tied
+ periodic along x2: 25 face nodes tied
+ periodic along x3: 25 face nodes tied
+Effective thermal conductivity  [y1 y2 y3]:
+[[1.41005723 0.00237604 0.00237604]
+ [0.00237604 1.41005723 0.00237604]
+ [0.00237604 0.00237604 1.41005723]]
+Homogenization stored in cond_two_phase_tet10.out (solver direct)
+Time taken: 0.96 sec
+Homogenization saved in cond_two_phase_tet10.npz (read again by dehomogenization while the SG is unchanged)
+Run time: 0.96 sec

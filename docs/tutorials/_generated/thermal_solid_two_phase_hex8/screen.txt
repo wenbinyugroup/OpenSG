@@ -1,0 +1,23 @@
+ periodic along x1: 9 face nodes tied
+ periodic along x2: 9 face nodes tied
+ periodic along x3: 9 face nodes tied
+Cauchy Continuum Stiffness Matrix  [11 22 33 23 13 12]:
+[[ 9.07339112e+09  3.33392681e+09  3.33392681e+09  1.30385160e-07
+   5.10364771e-07  4.47034836e-08]
+ [ 3.33392681e+09  9.07339112e+09  3.33392681e+09  1.08033419e-07
+   9.31322575e-08  2.34693289e-07]
+ [ 3.33392681e+09  3.33392681e+09  9.07339112e+09  5.25265932e-07
+   7.15255737e-07  4.09781933e-08]
+ [ 1.19209290e-07 -2.68220901e-07  1.19209290e-07  1.84503379e+09
+  -2.38418579e-07 -1.45051170e-07]
+ [-3.87430191e-07 -8.94069672e-08 -1.19209290e-07 -5.96046448e-08
+   1.84503379e+09  2.87852090e-08]
+ [ 1.62272643e-07  4.30633531e-08 -3.16580059e-09 -2.31145768e-08
+   1.25897035e-07  1.84503379e+09]]
+Effective CTE  [alpha11 alpha22 alpha33 2alpha23 2alpha13 2alpha12]:
+[ 4.43640158e-05  4.43640158e-05  4.43640158e-05 -6.88527621e-21
+  1.17094096e-20  3.53878073e-22]
+Homogenization stored in thermal_solid_two_phase_hex8.out (solver direct)
+Time taken: 1.35 sec
+Homogenization saved in thermal_solid_two_phase_hex8.npz (read again by dehomogenization while the SG is unchanged)
+Run time: 1.35 sec

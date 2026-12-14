@@ -1,0 +1,10 @@
+{
+ "well_posed.dat": {
+  "reference": "old line-element blocks (stiffness, macro columns, drilling and average rows at the MITC setting of the g23 strain), each constraint row scaled to 2-norm max|K|, empty rows dropped, solved by dense LU of the KKT and by projected CG, symmetrized, divided by the SG area",
+  "lu_vs_pcg_scaled_diff": 8.317324752595184e-09,
+  "lu_relative_residual": 4.9950703282043545e-12,
+  "constraint_rows": 115,
+  "empty_rows_dropped": 0,
+  "area": 0.00064516
+ }
+}

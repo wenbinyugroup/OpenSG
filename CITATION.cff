@@ -1,10 +1,15 @@
 cff-version: 1.2.0
 message: "If you use OpenSG, please cite it as below."
 title: "OpenSG: multiscale structural mechanics by the Mechanics of Structure Genome"
+abstract: >-
+  OpenSG computes the constitutive laws of beam, plate and 3-D solid models from a Structure Genome, a
+  finite-element mesh of the smallest building block of a structure, and recovers the local fields from the
+  macro response. It is written in JAX.
 type: software
-version: 2.2.1
-date-released: "2026-12-03"
+version: 2.3.0
+# date-released: "YYYY-MM-DD"   (set on the day of the 2.3.0 release, then remove the leading "# ")
 repository-code: "https://github.com/wenbinyugroup/OpenSG"
+url: "https://github.com/wenbinyugroup/OpenSG"
 license: Apache-2.0
 keywords:
   - mechanics of structure genome
@@ -12,7 +17,6 @@ keywords:
   - homogenization
   - dehomogenization
   - composite structures
-  - wind turbine blades
   - finite element analysis
   - JAX
 authors:
