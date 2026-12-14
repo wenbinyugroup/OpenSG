@@ -37,56 +37,58 @@ for example) is solved with the end cross-sections of the SG as boundary values.
 
 ## Install
 
-OpenSG needs Linux x86-64, a 64-bit Python 3.13 and [conda](https://docs.conda.io) (Miniforge or Miniconda). No GPU
-is needed.
+```bash
+pip install opensg
+```
+
+OpenSG needs a 64-bit Python 3.11 or newer. No GPU is needed. `pip install "opensg[fast]"` adds the PARDISO direct
+solver and the algebraic-multigrid solver (without them the direct solves use SciPy SuperLU), and
+`pip install "opensg[cuda12]"` runs JAX on an NVIDIA GPU.
+
+For development, install from the source tree with conda:
 
 ```bash
 git clone https://github.com/wenbinyugroup/OpenSG.git
 cd OpenSG
-conda env create -f environment-cpu.yml
+conda env create -f environment-cpu.yml      # environment.yml on a machine with an NVIDIA GPU (CUDA 12)
 conda activate opensg
 ```
 
-`environment-cpu.yml` installs every dependency of `pyproject.toml` and then OpenSG itself in editable mode with
-pytest, so the `opensg` command is on the `PATH`. On a machine with an NVIDIA GPU (CUDA 12) use
-`environment.yml` instead. A plain pip install into an existing conda environment works as well:
-
-```bash
-conda create -n opensg -c conda-forge python=3.13 pip
-conda activate opensg
-pip install -e ".[dev]"
-```
-
-`pip` installs `fenics-basix` 0.12 from PyPI.
+This installs OpenSG in editable mode with pytest. Details are in the [installation guide](https://wenbinyugroup.github.io/OpenSG/installation.html).
 
 ## Quick start
 
-The repository ships the test SGs. Copy one, a 1-D SG of a nine-layer sandwich plate (graphite/epoxy faces, foam
-core), and run it:
+An SG is one yaml file: nodes, elements, materials and the macro model. The repository ships the test SGs. Copy
+one, a 1-D SG of a nine-layer sandwich plate (graphite/epoxy faces, foam core), and run it:
 
 ```bash
-mkdir run && cd run
-cp ../tests/solid/yaml/get_plate_props_from_solid/plate_layup_line5_r1/1dsg.yaml .
+cp tests/solid/yaml/get_plate_props_from_solid/plate_layup_line5_r1/1dsg.yaml .
 opensg 1dsg.yaml
 ```
 
-The command prints the Reissner-Mindlin stiffness matrix, the solver used and the run time, and writes three files
-next to the yaml:
+The Reissner-Mindlin stiffness matrix is in `1dsg.out`, next to `1dsg.ech` (the periodicity check) and `1dsg.npz`
+(the saved homogenization). Each step of OpenSG is one command:
 
-| file | content |
-|---|---|
-| `1dsg.out` | effective stiffness matrix, compliance matrix and mass matrix |
-| `1dsg.ech` | echo of the run: the periodicity decision of each macro direction and any node it adjusted |
-| `1dsg.npz` | the homogenization result, read again by a dehomogenization of the same, unchanged SG |
+| command | step | files |
+|---|---|---|
+| `opensg case.yaml` | homogenization: the constitutive law | `case.out`, `case.ech`, `case.npz` |
+| `opensg case.yaml D` | dehomogenization: local strain and stress under the load cases of the `dehom` block | `case_dehom.txt`, VTU files with `vtu: true` |
+| `opensg case.yaml F` | failure analysis of the `failure` block: failure index, strength ratio, first-failure loads, failure envelope | `case_failure.txt`, `case_strength.txt`, `case_envelope.txt` |
 
-`opensg --help` lists the options (`opensg --profile <case.yaml>` times each stage of the run). The same run from
-Python:
+`D` and `F` reuse the saved homogenization while the SG is unchanged. `opensg <folder>` runs every SG yaml of a
+folder, and `opensg --help` lists the options.
+
+The same from Python or a Jupyter notebook:
 
 ```python
-from opensg.sg_homo import msg_homo
+import opensg
 
-r = msg_homo("1dsg.yaml")
-print(r["const_law"])        # (8, 8) Reissner-Mindlin stiffness matrix
+result = opensg.msg_homo("1dsg.yaml")     # homogenization, writes no file
+print(result.const_law)                   # (8, 8) Reissner-Mindlin stiffness matrix
+
+opensg.run("1dsg.yaml")                   # the opensg command: prints the steps and writes the files
+# opensg.run("case.yaml", mode="D")       # dehomogenization, as opensg case.yaml D
+# opensg.run("case.yaml", mode="F")       # failure, as opensg case.yaml F
 ```
 
 ## Tests
@@ -101,8 +103,21 @@ The test tiers, the markers and how to add a case are described in [CONTRIBUTING
 
 ## Documentation
 
-The documentation is online at [wenbinyugroup.github.io/OpenSG](https://wenbinyugroup.github.io/OpenSG/) (Sphinx sources in `docs/`): installation, getting started, the yaml input, the API
-reference and the tutorials made from the test cases. Build it with
+The documentation is online at [wenbinyugroup.github.io/OpenSG](https://wenbinyugroup.github.io/OpenSG/):
+
+- [Getting started](https://wenbinyugroup.github.io/OpenSG/getting_started.html): the first SG, the three commands, the files a run writes
+- [Tutorials](https://wenbinyugroup.github.io/OpenSG/tutorials/index.html): beam, plate, solid, thermal and shell SGs from the test cases and earlier
+  OpenSG examples (airfoil section, tapered blade segment, laminate and sandwich plates, unidirectional composite,
+  lattices, thermal expansion and conductivity, failure), each compared with SwiftComp, VABS or FEniCSx OpenSG
+- [Theory](https://wenbinyugroup.github.io/OpenSG/theory/index.html): MSG basics, beam, plate, solid and shell models, MITC shell elements, constraints,
+  thermal problems and solvers
+- [Input reference](https://wenbinyugroup.github.io/OpenSG/reference/input.html) and [output reference](https://wenbinyugroup.github.io/OpenSG/reference/output.html): every yaml key and every
+  file a run writes
+- [Code map](https://wenbinyugroup.github.io/OpenSG/reference/code_map.html): how homogenization, constraints, assembly, the solve and dehomogenization
+  fit together
+- [Python API](https://wenbinyugroup.github.io/OpenSG/api.html)
+
+The Sphinx sources are in `docs/`. Build them with
 
 ```bash
 pip install -e ".[docs]"
