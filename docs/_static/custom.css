@@ -166,3 +166,8 @@ section#architecture .mermaid svg {
   max-width: 100% !important;
   height: auto !important;
 }
+section#architecture .mermaid-container,
+section#architecture .mermaid-container pre.mermaid {
+  flex: 1 1 100%;
+  width: 100%;
+}
