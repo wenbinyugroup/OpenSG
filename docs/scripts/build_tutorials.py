@@ -206,7 +206,7 @@ INDEX = ("# Tutorials\n\nEach tutorial runs one SG with OpenSG as a user runs it
          "run from Python is in {doc}`../getting_started`.\n\n```{toctree}\n:maxdepth: 1\n\nmsg_solid\nmsg_shell\n"
          "solvers\ncomparison\n```\n")
 REF_NAME = {"fenicsx": "OpenSG FEniCSx", "swiftcomp": "SwiftComp", "vabs": "VABS", "table": "SwiftComp", "text": "FEniCSx OpenSG",
-            "dat": "the stored OpenSG result"}
+            "dat": "the stored OpenSG result (the SwiftComp result is to be added)"}
 ELEMENT = {(1, 2): "line2", (1, 3): "line3", (1, 5): "line5", (2, 3): "tri3", (2, 6): "tri6", (2, 4): "quad4",
            (2, 8): "quad8", (2, 9): "quad9", (3, 4): "tet4", (3, 10): "tet10", (3, 8): "hex8", (3, 20): "hex20"}
 MODEL = {(1, 0): "Euler-Bernoulli beam", (1, 1): "Timoshenko beam", (2, 0): "classical plate",
