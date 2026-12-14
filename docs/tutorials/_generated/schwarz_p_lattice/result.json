@@ -148,6 +148,7 @@
  ],
  "solvers": [],
  "inputs": [
-  "schwarz_p_lattice.yaml"
+  "schwarz_p_lattice.yaml",
+  "input_order.dat"
  ]
 }

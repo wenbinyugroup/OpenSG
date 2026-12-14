@@ -127,6 +127,7 @@
  ],
  "inputs": [
   "hierarchical_square.yaml",
-  "hierarchical_square_loads.txt"
+  "hierarchical_square_loads.txt",
+  "deo2023_swiftcomp.txt"
  ]
 }

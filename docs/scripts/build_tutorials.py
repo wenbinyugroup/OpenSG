@@ -642,6 +642,31 @@ DATA = os.path.join(TESTS, "data", "tutorials")    # input yaml and load file of
 DATA_URL = "https://github.com/wenbinyugroup/OpenSG/tree/main/tests/data/tutorials/%s"
 
 
+
+def reference_files(c):
+    """Reference result files of one tutorial: the ref path of the case, else the benchmark files of its manifest.
+
+    Parameters
+    ----------
+    c : dict
+        One entry of CASES.
+
+    Returns
+    -------
+    list of str
+        Existing file paths.
+    """
+    ref = c.get("ref")
+    if ref is not None:
+        paths = [ref["path"]]
+    elif c["src"][0] == "test":
+        m = manifest_case(c["src"][1], c["src"][2])
+        paths = [os.path.join(m["root"], b.get("k") or b.get("file")) for b in m["benchmark"]]
+    else:
+        paths = []
+    return [p for p in paths if p and os.path.exists(p)]
+
+
 def keep_inputs(cid, run):
     """Copy the yaml and the load file of one tutorial run into tests/data/tutorials/<id>/.
 
@@ -662,6 +687,9 @@ def keep_inputs(cid, run):
     names = [n for n in (cid + ".yaml", cid + "_loads.txt") if os.path.exists(os.path.join(run, n))]
     for n in names:
         shutil.copy(os.path.join(run, n), os.path.join(out, n))
+    for p in reference_files(BY_ID[cid]):
+        shutil.copy(p, os.path.join(out, os.path.basename(p)))
+        names.append(os.path.basename(p))
     return names
 
 
@@ -911,7 +939,7 @@ def page(res, c):
     nb.md("# %s\n\n%s" % (c["title"], c["text"]))
     files = res.get("inputs") or [c["id"] + ".yaml"]
     nb.md("## 1. Input\n\n%s The input files of this tutorial are in the repository, folder [`tests/data/tutorials/%s`]"
-          "(%s): %s. The SG yaml, shortened.\n\n```yaml\n%s\n```"
+          "(%s): %s. The reference result to compare the output with is in the same folder. The SG yaml, shortened.\n\n```yaml\n%s\n```"
           % (mesh_line(res), c["id"], DATA_URL % c["id"], ", ".join("`%s`" % n for n in files),
              plain_yaml(res["yaml_short"])))
     if res.get("sg_png"):

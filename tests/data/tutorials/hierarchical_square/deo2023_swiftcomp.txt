@@ -1,0 +1,10 @@
+# SwiftComp results for the hierarchical square, Table 3 of Deo et al. (2023), MPa
+C11 5099.03
+C12 26.75
+C13 26.75
+C22 50.46
+C23 30.59
+C33 50.45
+C44 3.39
+C55 670.92
+C66 670.93

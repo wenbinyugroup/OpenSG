@@ -90,6 +90,7 @@
  ],
  "inputs": [
   "laminate_plate.yaml",
-  "laminate_plate_loads.txt"
+  "laminate_plate_loads.txt",
+  "plate_layup_line5_r1.sc.k"
  ]
 }

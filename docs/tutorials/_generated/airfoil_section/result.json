@@ -145,6 +145,7 @@
  ],
  "inputs": [
   "airfoil_section.yaml",
-  "airfoil_section_loads.txt"
+  "airfoil_section_loads.txt",
+  "iea_s10.sg.K"
  ]
 }
