@@ -196,3 +196,34 @@ def test_msg_failure_load_file(tmp_path):
     for part in ("element", "point"):
         assert np.allclose(r["cases"][0][part]["fi"], fi, rtol=1e-10)
         assert np.allclose(r["cases"][0][part]["sr"], 1.0 / fi, rtol=1e-10)
+
+
+def test_failure_command(tmp_path):
+    """In: tmp_path.  Out: None, opensg case.yaml F writes the failure index, first-failure and envelope files: the
+    axial case and the axial first-failure load of the isotropic 1 x 2 rectangle follow from sigma11 = F1 / A, and a
+    yaml without a failure block is refused."""
+    import os as _os
+    import pytest as _pytest
+    from opensg.sg_main import main
+    src = _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "dehom", "beam_isorect_quad9_r1",
+                        "beam_isorect_quad9_r1.yaml")
+    text = open(src).read()
+    mat = "  1: {type: 0, E: 2600000000.0, nu: 0.3, density: 1.0}"
+    plain = tmp_path / "plain.yaml"
+    plain.write_text(text)
+    text = text.replace(mat, mat[:-1] + ", strength: {Xt: 50000000.0, Xc: 70000000.0, S: 30000000.0}}")
+    text += ("failure:\n  criterion: mises\n  kind: force\n  loads: f.txt\n  strengths: force\n"
+             "  envelope: {kind: force, directions: [1, 5]}\n")
+    p = tmp_path / "sg.yaml"
+    p.write_text(text)
+    (tmp_path / "f.txt").write_text("1.0e6 0 0 0 0 0\n")
+    assert main([str(p), "F"]) == 0
+    rows = [ln.split() for ln in open(tmp_path / "sg_failure.txt") if ln[:1] != "#" and ln.strip()]
+    assert rows[0] == ["element", "FI", "SR"]
+    assert np.allclose([float(r[1]) for r in rows[1:]], 0.01, rtol=1e-10)
+    strength = np.loadtxt(tmp_path / "sg_strength.txt", skiprows=3, max_rows=6)
+    assert np.allclose(strength[0, 1:], 2.0 * 5.0e7, rtol=1e-10)
+    envelope = np.loadtxt(tmp_path / "sg_envelope.txt", skiprows=3)
+    assert np.allclose(envelope[0, 1:], [2.0 * 5.0e7, 0.0], rtol=1e-10, atol=1e-6)
+    with _pytest.raises(SystemExit, match="no failure block"):
+        main([str(plain), "F"])

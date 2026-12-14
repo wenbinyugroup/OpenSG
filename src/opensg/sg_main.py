@@ -38,6 +38,9 @@ _USAGE = """opensg <case.yaml>             homogenization of the SG: <base>.out,
 opensg <case.yaml> D           dehomogenization under the load cases of the dehom block: <base>_dehom.txt
                                (and <base>_<case>.vtu, <base>_<case>_gauss.vtu with vtu: true). It reads the
                                saved homogenization while the SG is unchanged, else homogenizes first
+opensg <case.yaml> F           failure analysis of the failure block (msg: solid): failure index and strength
+                               ratio of its load cases <base>_failure.txt, with strengths: the first-failure
+                               loads <base>_strength.txt, with envelope: the failure envelope <base>_envelope.txt
 opensg <folder>                homogenization of every SG yaml of the folder, <folder>/batch_summary.txt
 opensg --profile <case.yaml>   homogenization timed by profile (first call, 3 steady calls, peak memory), the
                                time of each pipeline stage, then one more call under cProfile: the time of each
@@ -136,7 +139,7 @@ def main(argv=None):
     Parameters
     ----------
     argv : list of str or None
-        [case.yaml], [case.yaml, D], [folder] or [--profile, case.yaml], None reads sys.argv.
+        [case.yaml], [case.yaml, D], [case.yaml, F], [folder] or [--profile, case.yaml], None reads sys.argv.
 
     Returns
     -------
@@ -153,9 +156,9 @@ def main(argv=None):
     prof = "--profile" in argv
     rest = [a for a in argv if a != "--profile"]
     mode = "H"
-    if len(rest) == 2 and rest[1].upper() in ("H", "D"):
+    if len(rest) == 2 and rest[1].upper() in ("H", "D", "F"):
         mode = rest.pop().upper()
-    if len(rest) != 1 or rest[0] in ("-h", "--help") or (prof and mode == "D"):
+    if len(rest) != 1 or rest[0] in ("-h", "--help") or (prof and mode != "H"):
         print(_USAGE)
         return 0 if rest[:1] in (["-h"], ["--help"]) else 2
     path = rest[0]
@@ -181,27 +184,32 @@ def run(path, prof=False, mode="H"):
         Time the homogenization as opensg --profile does.
     mode : str
         "H" homogenization (with the nonlinear block when the yaml has one), "D" dehomogenization under the
-        load cases of the dehom block, from the saved homogenization while the SG is unchanged.
+        load cases of the dehom block, "F" failure analysis of the failure block. D and F use the saved
+        homogenization while the SG is unchanged.
 
     Returns
     -------
     dict
         homo : dict or None, msg_homo result (mode "H").
         dehom : list of dict or None, msg_dehom result (mode "D").
+        failure : dict or None, msg_failure result (mode "F").
         nonlinear : dict or None, msg_nonlinear result when the yaml has a nonlinear block (mode "H").
 
     Raises
     ------
     InputError
-        mode is not "H" or "D", or mode "D" for a yaml without a dehom block.
+        mode is not "H", "D" or "F", mode "D" for a yaml without a dehom block, or mode "F" without a failure
+        block.
     """
     from opensg.sg_homo import msg_homo
     mode = str(mode).upper()
-    hdr = _yaml_keys(path, ("msg", "n_model", "refined", "solver", "dehom", "nonlinear", "cells", "mat_id",
+    hdr = _yaml_keys(path, ("msg", "n_model", "refined", "solver", "dehom", "nonlinear", "failure", "cells", "mat_id",
                             "elements", "sections", "orientation"))
     check_header(hdr, path)
-    if mode not in ("H", "D"):
-        raise InputError("mode %r: use H (homogenization) or D (dehomogenization)" % mode)
+    if mode not in ("H", "D", "F"):
+        raise InputError("mode %r: use H (homogenization), D (dehomogenization) or F (failure)" % mode)
+    if mode == "F" and "failure" not in hdr:
+        raise InputError("%s has no failure block: the failure analysis needs its criterion and load cases" % path)
     if mode == "D" and "dehom" not in hdr:
         raise InputError("%s has no dehom block: dehomogenization needs its load cases" % path)
     n_model = int(hdr.get("n_model", 0) or 0)
@@ -212,7 +220,24 @@ def run(path, prof=False, mode="H"):
     stem = os.path.basename(base)
     print(BANNER)
     print()
-    out = dict(homo=None, dehom=None, nonlinear=None)
+    out = dict(homo=None, dehom=None, nonlinear=None, failure=None)
+    if mode == "F":
+        from opensg.sg_failure import _cases, msg_failure
+        from opensg.sg_write import write_envelope, write_failure, write_strength
+        t1 = time.perf_counter()
+        block = _yaml_block(path, "failure") or {}
+        r = msg_failure(path, homo=load_homo(path))
+        write_failure(base + "_failure.txt", _cases(path, block), r, name)
+        if "strengths" in r:
+            write_strength(base + "_strength.txt", r, str(block["strengths"]), name)
+        if "envelope" in r:
+            env = block["envelope"]
+            write_envelope(base + "_envelope.txt", r["envelope"], env["directions"], str(env.get("kind", "force")),
+                           name)
+        out["failure"] = r
+        print(" Failure analysis computed")
+        print(" Time taken: %.2f sec" % (time.perf_counter() - t1))
+        return out
     if mode == "D":
         from opensg.sg_dehom import msg_dehom, read_dehom
         from opensg.sg_write import write_dehom, write_vtu

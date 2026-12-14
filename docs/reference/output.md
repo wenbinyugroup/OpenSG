@@ -80,7 +80,7 @@ cross-section has no macro direction in its plane, so its table is empty (the ex
 Written by `sg_write.write_dehom`. Numbers with 17 significant digits (`sg_write.NUM = "%24.16E"`), so every double
 reads back bit for bit. Two comment lines, then per load case:
 
-- `# case <id>  kind <strain or force>  values ...`, the `d1`, `d2` lines when given, and `# macro strain ...` (the
+- `# load case <n>, macro strains|forces ...`, the `d1`, `d2` lines when given, and `# macro strain ...` (the
   macro strain the case resolves to, `sg_dehom.macro_states`).
 - `msg: solid`: one table, one line per integration point: `point element weight x1 .. xd e11 e22 e33 2e23 2e13
   2e12 s11 s22 s33 s23 s13 s12`, strain and stress in the SG axes.
@@ -100,8 +100,31 @@ the Newton history (step, iteration, relative residual). Numbers in `%24.16E`.
 or section id and the material axes of each element, nodal averages of strain and stress or of the wall strain and
 resultant, the displacement when the result carries it) and `<base>_<case>_gauss.vtu` (one vertex per
 integration point with strain and stress in the SG axes and in the material axes). VTK XML UnstructuredGrid,
-base64 binary. The writer exists and is tested (`tests/unit/test_write.py`). Which run writes it by default is set
-by `sg_main`.
+base64 binary. `opensg case.yaml D` writes them when the `dehom` block has `vtu: true`.
+
+## `<base>_failure.txt`, failure index and strength ratio
+
+Written by `sg_write.write_failure` (`opensg case.yaml F`). Three comment lines (the criterion of each material),
+then per load case of the failure block:
+
+- `# load case <n>, macro strains|forces ...`;
+- a table `element FI SR`, one line per element, from the strain and stress averaged over the element (as SwiftComp
+  reports them). SR is the factor on the load that brings FI to 1;
+- `# failure mode per element: ...` for the Hashin criterion;
+- `# critical element <k>, FI ..., SR ...`, the element with the smallest SR;
+- `# integration points: largest FI ..., smallest SR ...`, the same criterion at the integration points.
+
+## `<base>_strength.txt`, first-failure loads
+
+Written by `sg_write.write_strength` when the failure block has `strengths: force` or `strengths: strain`. One line
+per macro direction: `direction positive negative`, the load along that direction alone at which the first element
+fails. A direction under which the element means carry almost no stress (for example bending across a section with
+one element across its width) gets a note under the table.
+
+## `<base>_envelope.txt`, failure envelope
+
+Written by `sg_write.write_envelope` when the failure block has `envelope: {kind: force, directions: [i, j]}`. One
+line per point, `point load<i> load<j>`: the two macro loads at first failure, the other loads zero.
 
 ## `<base>.npz`, the saved homogenization
 

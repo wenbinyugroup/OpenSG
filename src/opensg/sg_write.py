@@ -16,7 +16,10 @@ report:        periodicity of each macro direction, from sg_constraints.detect_p
 title:         first line of the file, the SG input it belongs to (str)
 cases:         load cases of sg_dehom (list of dict)
 results:       sg_dehom.msg_dehom result, one dict per case (list of dict)
-r:             sg_nonlinear.msg_nonlinear result (dict)
+r:             sg_failure.msg_failure result, or sg_nonlinear.msg_nonlinear result (dict)
+kind:          load kind of the first-failure loads or the envelope, force or strain (str)
+env:           failure envelope points (P, 2)
+directions:    the two 1-based macro directions of the envelope plane (list of int)
 sg:            SG of sg_utilities.read_sg, the one the dehomogenization ran on (sg_types.SG)
 fields:        sg_dehom.msg_dehom result: a list with one dict per load case, or one dict (list | dict)
 thickness:     plate thickness for the plate engineering constants, or None (float)
@@ -535,6 +538,116 @@ def _case_lines(f, case, macro_strain):
 
 
 _E6, _S6 = ["e11", "e22", "e33", "2e23", "2e13", "2e12"], ["s11", "s22", "s33", "s23", "s13", "s12"]
+
+
+def write_failure(path, cases, r, title=""):
+    """Write the failure index and strength ratio of every load case of the failure block.
+
+    Parameters
+    ----------
+    path : str
+        Output file.
+    cases : list of dict
+        Load cases of the failure block (case, kind, values).
+    r : dict
+        sg_failure.msg_failure result.
+    title : str
+        SG input name.
+
+    Returns
+    -------
+    str
+        path. Per load case: one line per element (the stresses or strains averaged over the element, as SwiftComp
+        reports them), the critical element, and the largest index and smallest ratio at the integration points.
+    """
+    with open(path, "w") as f:
+        f.write("# OpenSG failure index (FI) and strength ratio (SR)%s\n" % ((": " + title) if title else ""))
+        f.write("# criterion %s\n" % ", ".join("material %s %s" % (m, c) for m, c in sorted(r["criterion"].items())))
+        f.write("# SR: the factor on the load that brings the FI to 1. Element values from the element means\n")
+        for case, res in zip(cases, r["cases"]):
+            f.write("\n# load case %s, macro %s %s\n" % (
+                res["case"], {"strain": "strains", "force": "forces"}[res["kind"]],
+                " ".join("%.16E" % v for v in case["values"])))
+            e = res["element"]
+            n = len(e["fi"])
+            _table(f, ["element", "FI", "SR"], np.arange(1, n + 1)[:, None],
+                   np.stack([np.asarray(e["fi"], float), np.asarray(e["sr"], float)], axis=1))
+            modes = [str(m) for m in e["mode"] if m]
+            if modes:
+                f.write("# failure mode per element: %s\n" % " ".join(str(m) or "-" for m in e["mode"]))
+            c, p = res["critical"], res["point"]
+            f.write("# critical element %d, FI %.16E, SR %.16E%s\n" % (
+                c["element"], c["fi"], c["sr"], (", mode %s" % c["mode"]) if c["mode"] else ""))
+            f.write("# integration points: largest FI %.16E, smallest SR %.16E\n" % (
+                float(np.max(p["fi"])), float(np.min(p["sr"]))))
+    return path
+
+
+def write_strength(path, r, kind, title=""):
+    """Write the first-failure load along each macro direction, positive and negative.
+
+    Parameters
+    ----------
+    path : str
+        Output file.
+    r : dict
+        sg_failure.msg_failure result with strengths.
+    kind : str
+        "force" or "strain", the load kind of the strengths.
+    title : str
+        SG input name.
+
+    Returns
+    -------
+    str
+        path. Row h: the load along macro direction h (alone) at which the first element fails.
+    """
+    s = np.asarray(r["strengths"], float)
+    with open(path, "w") as f:
+        f.write("# OpenSG first-failure loads%s\n" % ((": " + title) if title else ""))
+        f.write("# macro %s along one direction at a time, the load at which the first element fails, from the element"
+                " means\n" % {"strain": "strains", "force": "forces"}[kind])
+        _table(f, ["direction", "positive", "negative"], np.arange(1, len(s) + 1)[:, None], s)
+        low = np.min(s[np.isfinite(s)]) if np.isfinite(s).any() else np.inf
+        for h in np.flatnonzero(np.any(s > 1e10 * low, axis=1)):
+            f.write("# direction %d: the element means carry almost no stress under this load, so no element fails "
+                    "(a finer mesh across the section resolves it)\n" % (h + 1))
+        modes = [m for row in r.get("strength_modes", []) for m in row if m]
+        if modes:
+            f.write("# failure mode (positive, negative) per direction: %s\n" % "  ".join(
+                "%s,%s" % (a or "-", b or "-") for a, b in r["strength_modes"]))
+    return path
+
+
+def write_envelope(path, env, directions, kind, title=""):
+    """Write the failure envelope in one plane of two macro loads.
+
+    Parameters
+    ----------
+    path : str
+        Output file.
+    env : ndarray, (P, 2)
+        Envelope points, sg_failure.msg_failure result "envelope".
+    directions : list of int
+        The two 1-based macro directions of the plane.
+    kind : str
+        "force" or "strain".
+    title : str
+        SG input name.
+
+    Returns
+    -------
+    str
+        path. One line per point of the envelope.
+    """
+    i, j = (int(d) for d in directions)
+    env = np.asarray(env, float)
+    with open(path, "w") as f:
+        f.write("# OpenSG failure envelope%s\n" % ((": " + title) if title else ""))
+        f.write("# macro %s %d and %d at first failure, the other loads zero, from the element means\n" % (
+            {"strain": "strains", "force": "forces"}[kind], i, j))
+        _table(f, ["point", "load%d" % i, "load%d" % j], np.arange(1, len(env) + 1)[:, None], env)
+    return path
 
 
 def write_dehom(path, cases, results, title=""):

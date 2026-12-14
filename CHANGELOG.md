@@ -13,8 +13,10 @@ stated in the tests (direct solves 1e-10 of max|K|).
   function stays importable from its module.
 - `opensg.__version__` is the one place of the version. pyproject.toml reads it.
 - `sg_main.py`: the `opensg` command and `run(yaml, mode)`. `opensg case.yaml` homogenizes (and runs the nonlinear
-  block when the yaml has one). `opensg case.yaml D` dehomogenizes from the saved homogenization. The failure
-  block runs from Python, `opensg.msg_failure(yaml)`, on solid SGs. Every output goes through `sg_write`. `opensg --profile` prints the time
+  block when the yaml has one). `opensg case.yaml D` dehomogenizes from the saved homogenization. `opensg case.yaml F`
+  runs the failure block on solid SGs: the failure index and strength ratio of its load cases (`<base>_failure.txt`),
+  and when the block asks, the first-failure loads (`<base>_strength.txt`) and the failure envelope
+  (`<base>_envelope.txt`). Every output goes through `sg_write`. `opensg --profile` prints the time
   per stage (materials, assembly, solve, law). Plain `opensg case.yaml` carries no profiling cost.
 - `sg_errors.py`: `OpenSGError`, `InputError` and `MeshError` (also `ValueError`), `SolverError` (also
   `RuntimeError`), raised in place of the generic errors, so existing callers keep working.
