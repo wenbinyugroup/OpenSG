@@ -254,8 +254,8 @@ The same shell input run with OpenSG FEniCSx (`examples/2_get_beam_props_from_sh
 
 | run | first call (s) | second call (s) |
 |---|---|---|
-| OpenSG shell, `opensg shell_cross_section.yaml` | %.2f | %.2f |
-| OpenSG solid section, `opensg tapered_segment_left.yaml` | %.2f | %.2f |
+| OpenSG shell, `opensg shell_cross_section.yaml` | %.2f | **%.2f** |
+| OpenSG solid section, `opensg tapered_segment_left.yaml` | %.2f | **%.2f** |
 | OpenSG FEniCSx shell (ABD of each layup and Timoshenko 6x6, after the imports) | %.2f | - |
 
 The OpenSG times are those of a second call in one Python session. Each run used 4 threads on one node.

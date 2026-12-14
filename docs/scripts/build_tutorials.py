@@ -979,7 +979,7 @@ def comparison_text(res):
         s += "\n"
     t = ref_time(res)
     if t is not None:
-        s += "%s time: %.2f s.\n\n" % (ref_name(res), t)
+        s += "OpenSG time: **%s s**. %s time: %.2f s.\n\n" % (fmt_t(screen_time(res["screen"])), ref_name(res), t)
     loc = res.get("local_swiftcomp")
     if loc:
         s += ("Local fields against the SwiftComp local analysis, max |OpenSG - SwiftComp| / max |SwiftComp| over "
@@ -1170,7 +1170,7 @@ def pages():
         pct = max((shown(x)[1] for x in res["comparison"]), default=None)
         comp += "| [%s](%s.ipynb) | %s | %d | %d | %s | %s | %s | %s |\n" % (
             c["title"], c["id"], res["element"], res["n_elements"], res["dofs"], ref_name(res),
-            "%.1e" % pct if pct is not None else "-", fmt_t(screen_time(res["screen"])), fmt_t(ref_time(res)))
+            "%.1e" % pct if pct is not None else "-", "**%s**" % fmt_t(screen_time(res["screen"])), fmt_t(ref_time(res)))
     with open(os.path.join(TUT, "comparison.md"), "w") as f:
         f.write(comp)
     print("pages:", len(allres))
