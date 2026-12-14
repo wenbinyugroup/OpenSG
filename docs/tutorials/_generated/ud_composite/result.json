@@ -3,13 +3,13 @@
  "loads": "ud_composite_loads.txt",
  "loads_text": "1.00000000000e-03  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  1.00000000000e-03  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  1.00000000000e-03  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e-03  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e-03  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e-03\n",
  "yaml_short": "n_model: 3\nrefined: 0\nmsg: solid      # the ENGINE this SG belongs to (opensg_solid); `opensg <yaml>` dispatches on it\ndehom: {kind: strain, loads: ud_composite_loads.txt, vtu: true}\nnodes:\n- [-0.500000000000 -0.500000000000 0.000000000000]\n- [0.500000000000 -0.500000000000 0.000000000000]\n- [0.500000000000 0.500000000000 0.000000000000]\n...",
- "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 0.12 sec\n Output: ud_composite.out\n",
- "time_first_s": 2.33,
+ "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 0.13 sec\n Output: ud_composite.out\n",
+ "time_first_s": 12.46,
  "returncode": 0,
- "out_text": " OpenSG msg-solid 3D solid model\n Date:   2026-12-14T12:28:41\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     1.7265442E+005     8.6584875E+003     8.6584875E+003    -5.5586265E-006     0.0000000E+000     0.0000000E+000\n     8.6584875E+003     1.7507248E+004     1.0263900E+004    -3.3009824E-002     0.0000000E+000     0.0000000E+000\n     8.6584875E+003     1.0263900E+004     1.7507248E+004     3.2988261E-002     0.0000000E+000     0.0000000E+000\n    -5.5586264E-006    -3.3009824E-002     3.2988261E-002     3.0955549E+003     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     6.8017627E+003    -1.9662637E-008\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.9661923E-008     6.8017627E+003\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     5.9788824E-006    -1.8640958E-006    -1.8640958E-006    -2.2489711E-015     0.0000000E+000     0.0000000E+000\n    -1.8640958E-006     8.7614336E-005    -5.0443366E-005     1.4718403E-009     0.0000000E+000     0.0000000E+000\n    -1.8640958E-006    -5.0443366E-005     8.7614336E-005    -1.4715880E-009     0.0000000E+000     0.0000000E+000\n    -2.2489712E-015     1.4718403E-009    -1.4715880E-009     3.2304386E-004     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     1.4702071E-004     4.2500966E-016\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     4.2499423E-016     1.4702071E-004\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     1.6725534E+005\n  E2  =     1.1413657E+004\n  E3  =     1.1413657E+004\n  G12 =     6.8017627E+003\n  G13 =     6.8017627E+003\n  G23 =     3.0955549E+003\n  nu12=     3.1177997E-001\n  nu13=     3.1177997E-001\n  nu23=     5.7574329E-001\n\n Effective Density =     1.5594214E+003\n\n Time taken: 0.12 sec\n",
- "screen_d": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Dehomogenization computed\n Time taken: 0.87 sec\n",
+ "out_text": " OpenSG msg-solid 3D solid model\n Date:   2026-12-14T12:53:05\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     1.7265442E+005     8.6584875E+003     8.6584875E+003    -5.5586265E-006     0.0000000E+000     0.0000000E+000\n     8.6584875E+003     1.7507248E+004     1.0263900E+004    -3.3009824E-002     0.0000000E+000     0.0000000E+000\n     8.6584875E+003     1.0263900E+004     1.7507248E+004     3.2988261E-002     0.0000000E+000     0.0000000E+000\n    -5.5586266E-006    -3.3009824E-002     3.2988261E-002     3.0955549E+003     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     6.8017627E+003    -1.9686204E-008\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.9684055E-008     6.8017627E+003\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     5.9788824E-006    -1.8640958E-006    -1.8640958E-006    -2.2489714E-015     0.0000000E+000     0.0000000E+000\n    -1.8640958E-006     8.7614336E-005    -5.0443366E-005     1.4718403E-009     0.0000000E+000     0.0000000E+000\n    -1.8640958E-006    -5.0443366E-005     8.7614336E-005    -1.4715880E-009     0.0000000E+000     0.0000000E+000\n    -2.2489715E-015     1.4718403E-009    -1.4715880E-009     3.2304386E-004     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     1.4702071E-004     4.2551906E-016\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     4.2547261E-016     1.4702071E-004\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     1.6725534E+005\n  E2  =     1.1413657E+004\n  E3  =     1.1413657E+004\n  G12 =     6.8017627E+003\n  G13 =     6.8017627E+003\n  G23 =     3.0955549E+003\n  nu12=     3.1177997E-001\n  nu13=     3.1177997E-001\n  nu23=     5.7574329E-001\n\n Effective Density =     1.5594214E+003\n\n Time taken: 0.13 sec\n",
+ "screen_d": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Dehomogenization computed\n Time taken: 0.84 sec\n",
  "returncode_d": 0,
- "time_first_d_s": 1.14,
+ "time_first_d_s": 1.83,
  "model": "3-D solid",
  "element": "tri3",
  "shell": false,
@@ -24,9 +24,9 @@
    "rows": [
     [
      "C11",
-     172654.4233908512,
+     172654.42339085124,
      172654.42,
-     1.963952731568805e-06
+     1.963952748425501e-06
     ],
     [
      "C12",
@@ -54,15 +54,15 @@
     ],
     [
      "C33",
-     17507.247849444255,
+     17507.24784944426,
      17507.248,
-     8.599623696836249e-07
+     8.59962348903781e-07
     ],
     [
      "C44",
-     3095.5549005418825,
+     3095.554900541888,
      3095.5549,
-     1.7505178159964833e-08
+     1.750535444397164e-08
     ],
     [
      "C55",
@@ -72,9 +72,9 @@
     ],
     [
      "C66",
-     6801.762674267957,
+     6801.762674268022,
      6801.7627,
-     3.783143370828211e-07
+     3.7831337433799427e-07
     ]
    ],
    "max_pct": 2.848878912844016e-06,
@@ -95,8 +95,20 @@
    "log": null
   },
   {
-   "png": "s12_1.png",
-   "field": "s12",
+   "png": "s22_1.png",
+   "field": "s22",
+   "case": "1",
+   "log": null
+  },
+  {
+   "png": "s33_1.png",
+   "field": "s33",
+   "case": "1",
+   "log": null
+  },
+  {
+   "png": "s23_1.png",
+   "field": "s23",
    "case": "1",
    "log": null
   },
@@ -105,32 +117,38 @@
    "field": "s13",
    "case": "1",
    "log": null
+  },
+  {
+   "png": "s12_1.png",
+   "field": "s12",
+   "case": "1",
+   "log": null
   }
  ],
  "local_swiftcomp": {
   "1": {
-   "strain": 4.9459014358002595e-09,
-   "stress": 1.774231846232061e-08
+   "strain": 4.9459018694811285e-09,
+   "stress": 1.7742318260259998e-08
   },
   "2": {
-   "strain": 1.5181695650189407e-08,
-   "stress": 2.1535723486494223e-08
+   "strain": 1.5181695363062904e-08,
+   "stress": 2.153572502061454e-08
   },
   "3": {
-   "strain": 1.7227474708226933e-08,
-   "stress": 2.223802314262849e-08
+   "strain": 1.7227474405673822e-08,
+   "stress": 2.2238024018354838e-08
   },
   "4": {
-   "strain": 2.410305880852144e-08,
-   "stress": 1.2873177444265632e-08
+   "strain": 2.410306153072081e-08,
+   "stress": 1.2873177904732162e-08
   },
   "5": {
    "strain": 7.787976196293856e-09,
-   "stress": 4.431778849793974e-08
+   "stress": 4.431778866046678e-08
   },
   "6": {
-   "strain": 7.087969632597308e-09,
-   "stress": 3.9831403787973873e-08
+   "strain": 7.087969413836233e-09,
+   "stress": 3.983139686164028e-08
   }
  }
 }

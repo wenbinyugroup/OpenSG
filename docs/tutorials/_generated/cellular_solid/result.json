@@ -1,10 +1,15 @@
 {
  "id": "cellular_solid",
- "yaml_short": "n_model: 3      # 1 = beam, 2 = plate (msg_solid), 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical (beam EB 4x4, KL wall); 1 = shear-refined (beam Timoshenko 6x6, RM wall)\nmsg: shell      # the ENGINE this SG belongs to (opensg_shell); `opensg <yaml>` dispatches on it\nomega: 0.048637033051562736   # SG measure = the periodic cell area (2 l cos th) x 2 (h + l sin th)\nreference: 0.5\nnodes:\n- [-0.048296291314 -0.050000000000 0.00000000]\n- [-0.048296291314 -0.040000000000 0.00000000]\n- [-0.048296291314 -0.030000000000 0.00000000]\n...",
- "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 0.05 sec\n Output: cellular_solid.out\n",
- "time_first_s": 2.77,
+ "loads": "cellular_solid_loads.txt",
+ "loads_text": "1.00000000000e-03  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  1.00000000000e-03  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  1.00000000000e-03  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e-03  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e-03  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e-03\n",
+ "yaml_short": "n_model: 3      # 1 = beam, 2 = plate (msg_solid), 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical (beam EB 4x4, KL wall); 1 = shear-refined (beam Timoshenko 6x6, RM wall)\nmsg: shell      # the ENGINE this SG belongs to (opensg_shell); `opensg <yaml>` dispatches on it\nomega: 0.048637033051562736   # SG measure = the periodic cell area (2 l cos th) x 2 (h + l sin th)\nreference: 0.5\ndehom: {kind: strain, loads: cellular_solid_loads.txt, vtu: true}\nnodes:\n- [-0.048296291314 -0.050000000000 0.00000000]\n- [-0.048296291314 -0.040000000000 0.00000000]\n- [-0.048296291314 -0.030000000000 0.00000000]\n...",
+ "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 0.06 sec\n Output: cellular_solid.out\n",
+ "time_first_s": 15.59,
  "returncode": 0,
- "out_text": " OpenSG msg-shell 3D solid model\n Date:   2026-12-14T12:29:00\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     4.7338380E+009     1.0860148E+009     3.8062158E+008    -5.6176866E-008     2.6897738E-009    -3.4101618E-009\n     1.0860148E+009     2.4442076E+009     8.4674635E+008     1.1408998E-007     3.6083398E-008     1.9297979E-008\n     3.8062158E+008     8.4674635E+008     3.0665237E+008    -1.9662316E-007    -7.1535636E-008    -3.5549650E-008\n    -5.6176866E-008     1.1408998E-007    -1.9662316E-007     4.1576797E+006    -9.9536450E-009    -7.3525996E-009\n     2.6897738E-009     3.6083398E-008    -7.1535636E-008    -9.9536450E-009     5.6260804E+008     1.0923509E-008\n    -3.4101618E-009     1.9297979E-008    -3.5549650E-008    -7.3525996E-009     1.0923509E-008     9.9377516E+008\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     2.3530253E-010    -7.7649835E-011    -7.7649835E-011     1.6379018E-024    -6.0179925E-027    -4.6239823E-028\n    -7.7649835E-011     9.4487098E-009    -2.5993946E-008    -1.4896234E-021    -3.9107621E-024    -1.1136136E-024\n    -7.7649835E-011    -2.5993946E-008     7.5133397E-008     4.2654206E-021     1.1220732E-023     3.1922027E-024\n     1.6379018E-024    -1.4896234E-021     4.2654206E-021     2.4051877E-007     4.2552510E-024     1.7795154E-024\n    -6.0179925E-027    -3.9107621E-024     1.1220732E-023     4.2552510E-024     1.7774364E-009    -1.9537460E-026\n    -4.6239823E-028    -1.1136136E-024     3.1922027E-024     1.7795154E-024    -1.9537460E-026     1.0062638E-009\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     4.2498480E+009\n  E2  =     1.0583455E+008\n  E3  =     1.3309660E+007\n  G12 =     9.9377516E+008\n  G13 =     5.6260804E+008\n  G23 =     4.1576797E+006\n  nu12=     3.3000000E-001\n  nu13=     3.3000000E-001\n  nu23=     2.7510577E+000\n\n Effective Density =     1.6653976E+002\n\n Time taken: 0.05 sec\n",
+ "out_text": " OpenSG msg-shell 3D solid model\n Date:   2026-12-14T12:53:08\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     4.7338380E+009     1.0860148E+009     3.8062158E+008     3.0248752E-009     1.5599521E-008     3.5770749E-009\n     1.0860148E+009     2.4442076E+009     8.4674635E+008     3.7625419E-008     5.1091376E-008    -4.2874327E-009\n     3.8062158E+008     8.4674635E+008     3.0665237E+008    -9.3456687E-008    -8.8643511E-008     9.2092064E-009\n     3.0248752E-009     3.7625419E-008    -9.3456687E-008     4.1576797E+006     6.7038737E-009     8.4647612E-009\n     1.5599521E-008     5.1091376E-008    -8.8643511E-008     6.7038737E-009     5.6260804E+008     1.3957817E-008\n     3.5770749E-009    -4.2874327E-009     9.2092064E-009     8.4647612E-009     1.3957817E-008     9.9377516E+008\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     2.3530253E-010    -7.7649835E-011    -7.7649835E-011    -1.2139101E-024    -1.1707127E-026    -4.6239823E-028\n    -7.7649835E-011     9.4487098E-009    -2.5993946E-008    -6.6974493E-022    -4.9514596E-024     2.8192704E-025\n    -7.7649835E-011    -2.5993946E-008     7.5133397E-008     1.9241469E-021     1.4200590E-023    -8.0811891E-025\n    -1.2139101E-024    -6.6974493E-022     1.9241469E-021     2.4051877E-007    -2.8659516E-024    -2.0486867E-024\n    -1.1707127E-026    -4.9514596E-024     1.4200590E-023    -2.8659516E-024     1.7774364E-009    -2.4964532E-026\n    -4.6239823E-028     2.8192704E-025    -8.0811891E-025    -2.0486867E-024    -2.4964532E-026     1.0062638E-009\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     4.2498480E+009\n  E2  =     1.0583455E+008\n  E3  =     1.3309660E+007\n  G12 =     9.9377516E+008\n  G13 =     5.6260804E+008\n  G23 =     4.1576797E+006\n  nu12=     3.3000000E-001\n  nu13=     3.3000000E-001\n  nu23=     2.7510577E+000\n\n Effective Density =     1.6653976E+002\n\n Time taken: 0.06 sec\n",
+ "screen_d": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Dehomogenization computed\n Time taken: 0.21 sec\n",
+ "returncode_d": 0,
+ "time_first_d_s": 1.48,
  "model": "3-D solid",
  "element": "shell line3",
  "shell": true,
@@ -19,60 +24,60 @@
    "rows": [
     [
      "C11",
-     4733838048.887453,
+     4733838048.88745,
      4678900000.0,
-     1.1741659126600927
+     1.1741659126600317
     ],
     [
      "C12",
-     1086014788.1018424,
+     1086014788.1018422,
      1105500000.0,
-     1.7625700495845857
+     1.7625700495846075
     ],
     [
      "C13",
-     380621576.6450572,
+     380621576.64505553,
      386880000.0,
-     1.61766525923873
+     1.6176652592391614
     ],
     [
      "C22",
-     2444207558.0026574,
+     2444207558.0026555,
      2488900000.0,
-     1.7956704567215471
+     1.7956704567216237
     ],
     [
      "C23",
-     846746345.3362584,
+     846746345.33626,
      860890000.0,
-     1.6429107857846634
+     1.6429107857844834
     ],
     [
      "C33",
-     306652371.7699738,
+     306652371.76996964,
      311480000.0,
-     1.5498999069045156
+     1.5498999069058552
     ],
     [
      "C44",
-     4157679.7193718795,
+     4157679.719370947,
      4190000.0000000005,
-     0.7713670794300952
+     0.7713670794523447
     ],
     [
      "C55",
-     562608040.7631977,
+     562608040.7631972,
      573110000.0,
-     1.8324508797268133
+     1.8324508797268966
     ],
     [
      "C66",
-     993775157.3840663,
+     993775157.3840661,
      1000100000.0,
-     0.6324210194914165
+     0.6324210194914404
     ]
    ],
-   "max_pct": 1.8324508797268133,
+   "max_pct": 1.8324508797268966,
    "n_small": 0,
    "kind": "table",
    "label": "deo2023_swiftcomp.txt",
@@ -80,5 +85,44 @@
    "ref_s": null
   }
  ],
- "solvers": []
+ "solvers": [],
+ "n_load_cases": 6,
+ "contours": [
+  {
+   "png": "s11_2.png",
+   "field": "s11",
+   "case": "2",
+   "shell": true
+  },
+  {
+   "png": "s22_2.png",
+   "field": "s22",
+   "case": "2",
+   "shell": true
+  },
+  {
+   "png": "s33_2.png",
+   "field": "s33",
+   "case": "2",
+   "shell": true
+  },
+  {
+   "png": "s23_2.png",
+   "field": "s23",
+   "case": "2",
+   "shell": true
+  },
+  {
+   "png": "s13_2.png",
+   "field": "s13",
+   "case": "2",
+   "shell": true
+  },
+  {
+   "png": "s12_2.png",
+   "field": "s12",
+   "case": "2",
+   "shell": true
+  }
+ ]
 }
