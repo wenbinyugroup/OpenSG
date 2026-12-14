@@ -1,0 +1,54 @@
+name: Bug report
+description: An error, a crash, or a number that is wrong or changed between versions.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Questions on using OpenSG go to GitHub Discussions (see SUPPORT.md).
+  - type: input
+    id: version
+    attributes:
+      label: OpenSG version
+      description: The output of `pip show opensg` (Version line), or the commit you run.
+      placeholder: "2.4.0"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system, Python version, CPU or GPU.
+      placeholder: "Ubuntu 24.04, Python 3.13, CPU"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: >-
+        The exact command (for example `opensg case.yaml`). Attach the SG yaml, as small as possible, by dragging
+        it into this box.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Screen output
+      description: The full output or traceback, as text. Attach the `.out` and `.ech` files if the run wrote them.
+      render: text
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference result
+      description: >-
+        For a wrong number: the code or formula you compare with (SwiftComp, VABS, closed form, a 3-D
+        finite-element model), its version and input, and both numbers side by side.

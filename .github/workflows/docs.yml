@@ -1,13 +1,14 @@
 # Builds the OpenSG 2.x documentation (docs/, Sphinx) and publishes it with GitHub Pages under
-# https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/ . The site root keeps the OpenSG 1.0
-# documentation, stored as static files on the gh-pages branch: one deployment serves both.
+# https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/ . The site root keeps the static files of the gh-pages branch
+# (the OpenSG website and the OpenSG 1.0 documentation): one deployment serves both, gh-pages itself is not changed.
 name: docs
 
 on:
   push:
-    branches: [main, akshat/opensg]
+    branches: [main]
     paths:
       - "docs/**"
+      - "src/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -22,35 +23,40 @@ concurrency:
 
 jobs:
   build:
-    name: Build the site (OpenSG 1.0 at the root, OpenSG 2.x under OpenSG_v2_0)
+    name: Build the site (gh-pages at the root, OpenSG 2.x under OpenSG_v2_0)
     runs-on: ubuntu-latest
     steps:
       - name: Check out the sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Check out the OpenSG 1.0 documentation (site root)
-        uses: actions/checkout@v4
+      - name: Check out the site root (gh-pages)
+        uses: actions/checkout@v7
         with:
           ref: gh-pages
           path: site
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Python of the OpenSG environment
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
-      - name: Install Sphinx
-        run: python -m pip install -r docs/requirements.txt
+      - name: MPI library for mpi4py
+        run: sudo apt-get update && sudo apt-get install -y libopenmpi-dev openmpi-bin
+
+      - name: Install OpenSG with the docs extra (the API pages import opensg)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[docs]"
 
       - name: Build the OpenSG 2.x documentation into site/OpenSG_v2_0
         run: |
           rm -rf site/OpenSG_v2_0
-          python -m sphinx -b html docs site/OpenSG_v2_0
+          python -m sphinx -W --keep-going -b html docs site/OpenSG_v2_0
           rm -rf site/.git
           touch site/.nojekyll
 
       - name: Upload the site
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -64,4 +70,4 @@ jobs:
     steps:
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

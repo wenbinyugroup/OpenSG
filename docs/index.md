@@ -1,155 +1,73 @@
 # OpenSG
 
-**Mechanics of Structure Genome (MSG) homogenization in JAX** — beam, plate and equivalent 3-D
-solid properties from 1-D, 2-D and 3-D structure genes, through two codes that share the same
-theory:
+OpenSG computes the constitutive law of a beam, plate or 3-D solid model from a Structure Genome (SG), the smallest
+mathematical building block of a structure, by the Mechanics of Structure Genome (MSG) ({ref}`Yu 2016 <ref-yu2016>`). This is
+homogenization. From the macro strains or forces of the structural analysis it recovers the local strain and stress
+in the SG (dehomogenization). It is developed by the Multiscale Structural Mechanics Group of Prof. Wenbin Yu at
+Purdue University and is written in JAX.
 
-| code | input | produces |
-|---|---|---|
-| **msg-shell** (`opensg_shell`) | 1-D shell SG (cross-section), 3-D shell SG (surface) | Timoshenko $6\times6$, equivalent 3-D solid $6\times6$ |
-| **msg-solid** (`opensg_solid`) | 1-D / 2-D / 3-D solid SG | plate ABD, Timoshenko $6\times6$, equivalent 3-D solid $6\times6$ |
+An SG is a finite-element mesh in one yaml file. One command runs it:
 
-Every run is the same shape: **a YAML (or SwiftComp `.sc`) goes in, a timed `.out` in the
-SwiftComp `.K` layout comes back**. The core packages hold no paths and no `main` blocks — each
-example script names its input file and calls one entry function.
-
-## Running OpenSG
-
-One command, one argument — **the file says what to do**:
-
-```bash
-opensg <sg.yaml>        # homogenization (the default)
+```console
+$ opensg case.yaml
 ```
 
-```bash
-opensg <sg.yaml> D      # dehomogenization: homogenize, then recover the local fields
-```
+The yaml names the engine of the SG (`msg: solid` for solid elements, `msg: shell` for Reissner-Mindlin wall
+elements) and the macro model (`n_model`, `refined`):
 
-`opensg` is a *dispatcher*: it reads the yaml's `msg:` key (`shell` or `solid`) and hands the
-file to the engine that owns it. Without the key the mesh **dialect** decides, so every YAML
-written before the key existed still runs. The two engine commands remain and behave
-identically once the file has been resolved:
+| `n_model` | `refined: 0` | `refined: 1` | SG meshes |
+|---|---|---|---|
+| 1 beam | Euler-Bernoulli 4x4 `[eps11 kappa1 kappa2 kappa3]` | Timoshenko 6x6 `[eps11 gam12 gam13 kappa1 kappa2 kappa3]` | 2-D cross-section (solid), 3-D segment (solid, periodic or aperiodic), line-element cross-section (shell), surface-element segment (shell) |
+| 2 plate | Classical plate 6x6 `[N11 N22 N12 M11 M22 M12]` | Reissner-Mindlin 8x8 `[... Q1 Q2]` | 1-D layup, 2-D or 3-D solid SG |
+| 3 solid | Cauchy continuum 6x6 `[11 22 33 23 13 12]` | (not used) | 1-D, 2-D or 3-D solid SG, line-element or surface-element shell SG |
 
-```bash
-opensg_solid <sg.yaml> [H|D]     # the general 1-D / 2-D / 3-D SG engine
-```
 
-```bash
-opensg_shell <sg.yaml> [H|D]     # the msg-shell contour / surface engine
-```
+::::{grid} 2
+:gutter: 3
 
-(`python -m opensg_solid <sg.yaml>` and `python -m opensg_shell <sg.yaml>` are the same entry
-points.) Everything else — the macro model, the refinement, the boundary treatment, the macro
-state for a recovery — lives in the YAML header and is documented under
-{doc}`input_format`. Every key is defaulted, so a headerless mesh still runs.
+:::{grid-item-card} Installation
+:link: installation
+:link-type: doc
 
-A run prints what it resolved, then the law, then where it was stored:
+pip install opensg, the conda environment, CPU and GPU.
+:::
 
-```text
- ============================================================================
- OpenSG -- a multiscale structural analysis tool based on the Mechanics of
- Structure Genome (MSG), developed by the Multiscale Structural Mechanics
- Group led by Prof. Wenbin Yu at Purdue University
- ============================================================================
+:::{grid-item-card} Getting started
+:link: getting_started
+:link-type: doc
 
- input     : /.../1_get_beam_props_from_shell_cross_section/iea_s10_shell.yaml
- msg       : shell
- SG dim    : 2D
- analysis  : homogenization
- macro model: beam, shear-refined
+Run the first SG from a terminal or from Python, read the files.
+:::
 
-Timoshenko Beam Stiffness Matrix  [eps11 gam12 gam13 kappa1 kappa2 kappa3]:
-[[ 2.76606e+10 -1.72307e-05  4.66505e-06  5.40202e-06  1.66864e+09 -2.07730e+09]
- ...
-Homogenization stored in iea_s10_shell_Timo.out
-Time taken: 2.58 sec
-```
+:::{grid-item-card} Tutorials
+:link: tutorials/index
+:link-type: doc
 
-`SG dim` is the **ambient** dimension — the space the SG occupies, not the dimension of the SG
-manifold. A cross-section ring and a 2-D cell both print `2D`; a Schwarz-P shell surface, whose
-facets live in space, prints `3D`. A dehomogenization closes with
-`Local field files are computed and stored.` and one `Time taken` covering the whole run
-instead.
+Beam, plate and solid SGs from the test cases, with SwiftComp.
+:::
 
-Every entry function is also importable, for driving a run from your own script:
+:::{grid-item-card} Theory
+:link: theory/index
+:link-type: doc
 
-```python
-from opensg_shell import build_rm_bundle
+Models, constraints, periodic and aperiodic SGs, shell walls, solvers.
+:::
 
-B = build_rm_bundle("iea_s10_shell.yaml")   # writes iea_s10_shell_Timo.out
-B["Timo"]                                    # the Timoshenko 6x6
-```
+:::{grid-item-card} Reference
+:link: reference/index
+:link-type: doc
+
+Every yaml key, every output file and the Python functions.
+:::
+::::
 
 ```{toctree}
-:maxdepth: 1
-:caption: Start here
+:hidden:
+:maxdepth: 2
 
 installation
-input_format
-constitutive
-architecture
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: Tutorials — msg-shell
-
-tutorials/msg_shell_beam
-tutorials/solid_props_shell_sg
-tutorials/taper_segment_aperiodic
-tutorials/windio_blade_pipeline
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: Tutorials — msg-solid
-
-tutorials/msg_solid_plate
-tutorials/msg_solid_beam_and_solid
-tutorials/solid_props_3d_sg
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: Theory & conventions
-
-theory
-```
-
-## What each capability answers
-
-| you have | you want | tutorial |
-|---|---|---|
-| a laminate stacking sequence | plate ABD / Reissner–Mindlin $8\times8$, and stress through the thickness | Plate Properties and Recovery (msg-solid) |
-| a 2-D unit cell (honeycomb, lattice) | plate ABD, beam $6\times6$, or an equivalent 3-D solid | Plate / Beam and Equivalent-Solid (msg-solid) |
-| a composite blade cross-section | Timoshenko $6\times6$ and 3-D wall stress from beam loads | Beam Properties from a Shell Cross-Section |
-| a tapered blade segment (two different ends) | the segment's Timoshenko $6\times6$ without periodicity | Tapered / Aperiodic Shell Segment |
-| a TPMS or lattice unit cell | the equivalent 3-D solid law | Equivalent 3-D Solid Properties |
-| a windIO blade file | a full spanwise beam model for BeamDyn, plus recovery | Full Blade Pipeline |
-
-## Validation status
-
-| case | reference | result |
-|---|---|---|
-| TPMS 3-D solid SG (192k + 546k tets) | SwiftComp `.K` | digit-for-digit, all 9 entries |
-| Cellular lattice $\pm15^\circ$ | Deo & Yu 2023 / SwiftComp | $C_{44}$ error +3.1 / +8.4 % → **+0.18 / +0.17 %** |
-| Hierarchical square | Deo & Yu 2023 / SwiftComp | matches the paper's thin-walled column to ≤1 % |
-| Periodic cross cell, $C_{44}$ | closed form $\tfrac12 E'(t/L)^3$ | +0.01 % at $t/L = 0.0125$ |
-| Schwarz-P shell SG vs its own solid | SwiftComp-exact msg-solid | −3 % normals, −6 % shears, +0.3 % $\nu$ |
-| Aperiodic segment, prismatic tube (iso + ±45) | its own boundary ring $6\times6$ | identity to $\le 5\times10^{-5}$ rel |
-
-```{toctree}
-:maxdepth: 1
-:caption: Conventions and benchmarks
-
-rules/output_format_and_timing
-rules/orientation_e1_out_of_plane
-rules/periodicity_in_solid_props
-rules/benchmarking_solid_props
-rules/gamma_e_gamma_h_consistency
-rules/junction_corrections
-rules/tri3_in_the_segment_route
-benchmarks
-rm_plate_1d_user_guide
-rm_plate_1d_notes
+getting_started
+tutorials/index
+theory/index
+reference/index
 ```

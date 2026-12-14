@@ -1,0 +1,10 @@
+# SwiftComp results for the cellular solid, wall angle +15 degrees, Table 1 of Deo et al. (2023), MPa
+C11 4678.90
+C12 1105.50
+C13 386.88
+C22 2488.90
+C23 860.89
+C33 311.48
+C44 4.19
+C55 573.11
+C66 1000.10

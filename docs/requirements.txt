@@ -1,4 +1,9 @@
+# Sphinx and the theme of the OpenSG documentation. autodoc imports opensg, so install the package too:
+#   pip install -e ".[docs]"     (the docs extra of pyproject.toml lists the same packages)
 sphinx
-sphinx-rtd-theme
-myst-parser
+pydata-sphinx-theme
+myst-nb
+ipython
+sphinx-design
+sphinx-copybutton
 sphinxcontrib-mermaid

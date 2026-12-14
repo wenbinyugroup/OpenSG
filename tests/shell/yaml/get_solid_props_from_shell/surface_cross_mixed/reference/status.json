@@ -1,0 +1,12 @@
+{
+ "input_order.dat": {
+  "reference": "agent SP, 2026-12-13: the element follows the input order (no raise to quadratic): 4-node quads MITC4+ (Ko, Lee and Bathe 2017, drilling part of the tied rotation columns restored), 3-node triangles MITC3+ (Lee, Lee and Bathe 2014, bubble condensed, 7-point rule), one drilling multiplier per node, rigid rows <w1> <w2> <w3>, yaml material frame, OML reference, direct solve. The earlier reference (raised q8/t6) stays in this folder, see work/SP/README.md for the change."
+ },
+ "material_frame.dat": {
+  "reference": "agent FR, 2026-12-13: as quadratic.dat, with the in-plane frame of every surface element from the yaml orientation (e1 projected on the tangent plane at each Gauss point, e2 = n x e1). Against quadratic.dat: max scaled change 1.45e-8 (C44, C55, C66), because the wall material is not exactly isotropic (G 26538460000 in the yaml, E/(2(1+nu)) = 26538461538, 5.8e-8 apart) and the frames of the triangles turned. Logs work/FR/logs/wall_cross_mixed.log."
+ },
+ "quadratic.dat": {
+  "reference": "new 3-D surface-element shell route (agent SQ2, 2026-12-13), element_order 2 default: linear input raised to 8-node quads (MITC9 shear, drilling restore) and 6-node triangles (MITC6a shear, drilling restore), one drilling multiplier per node, rigid rows <w1> <w2> <w3>, OML reference, direct solve. The old-code reference old.dat is kept in work/SQ/backup/refs.",
+  "wall_s_second_call_busy_machine": 0.216
+ }
+}

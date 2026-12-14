@@ -1,47 +1,27 @@
-"""opensg -- the unified OpenSG command.
+"""OpenSG: multiscale structural mechanics by the Mechanics of Structure Genome (MSG), in JAX.
 
-A DISPATCHER and nothing else: the two engines stay where they are
-(opensg_solid, the general 1-D/2-D/3-D SG engine; opensg_shell, the
-msg-shell contour/surface engine), each with its own console script, and
-this package only decides which of them a yaml belongs to.  It owns no
-analysis, no header defaults, no banner and no output.
-
-    from opensg.cli import main        # console script: `opensg <yaml> [H|D]`
-
-plus ONE python convenience, the blade entry point (lazy import):
-
-    import opensg
-
-    blade = opensg.read("IEA-15-240-RWT.yaml")   # windIO v1/v2 or pyNuMAD
-    K, M = blade(4)                              # one station's 6x6 pair
-    Ks, Ms = blade()                             # full spanwise sweep
-    S = blade.section(4); S.scale_thickness(1.3, region="LP_SPAR")
-
-Deliberately import-light: nothing here pulls in jax, numpy or either
-engine at import time, so the engine's own package __init__ (which sets
-the LOAD-BEARING jax x64 flag) is still the first thing that runs once a
-file has been resolved.
+JAX_COMPILATION_CACHE_DIR:  folder of the persistent compilation cache, default $XDG_CACHE_HOME/opensg_jax
+                            (or ~/.cache/opensg_jax), used only when jax has no cache folder set
 """
-from .cli import main                      # noqa: F401
+import os
 
+import jax
 
-def read(path, **kw):
-    """Read a blade file into an editable Blade object.
+__version__ = "2.4.0"
 
-    In:  path str -- blade yaml (windIO v1/v2 or the pyNuMAD dialect);
-         kw -- Blade options (mesh_size, workdir); the shell reference
-         surface is always the OML on this route.
-    Out: opensg_shell.Blade -- callable: K, M = blade(st); K/M lists for
-         blade(); blade.section(st) for per-station edits."""
-    from opensg_shell import Blade
-    return Blade(path, **kw)
+jax.config.update("jax_enable_x64", True)
+# compiled kernels are kept on disk, so a new process reuses them instead of compiling again
+if not (jax.config.jax_compilation_cache_dir or os.environ.get("JAX_COMPILATION_CACHE_DIR")):
+    jax.config.update("jax_compilation_cache_dir", os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "opensg_jax"))
+jax.config.update("jax_persistent_cache_min_compile_time_secs", 0.0)
+jax.config.update("jax_persistent_cache_min_entry_size_bytes", 0)
 
+from opensg.sg_dehom import msg_dehom                                      # noqa: E402
+from opensg.sg_failure import msg_failure                                  # noqa: E402
+from opensg.sg_homo import msg_homo                                        # noqa: E402
+from opensg.sg_main import run                                             # noqa: E402
+from opensg.sg_utilities import msg_batch, read_sg                         # noqa: E402
 
-def __getattr__(name):
-    if name in ("Blade", "Section", "opensg_blade"):
-        import opensg_shell
-        return getattr(opensg_shell, name)
-    raise AttributeError("module 'opensg' has no attribute %r" % name)
-
-
-__all__ = ["main", "read", "Blade", "Section"]
+# the stable interface across versions: every other function stays importable from its module
+__all__ = ["run", "msg_homo", "msg_dehom", "msg_failure", "msg_batch", "read_sg", "__version__"]

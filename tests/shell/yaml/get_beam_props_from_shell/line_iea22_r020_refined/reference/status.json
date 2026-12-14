@@ -1,0 +1,14 @@
+{
+ "old.dat": {
+  "reference": "old line-element beam route (Reissner-Mindlin wall, hinged junction twist), oml reference, old code at the MITC setting (line elements: MITC4 tying of the g23 strain, surface elements: MITC4 quads, MITC3 triangles)",
+  "wall_median_s": 1.1522100185975432
+ },
+ "three_node_s3.dat": {
+  "reference": "const_law of this case (3-node line elements, OML reference, junction links) with the S3 wall-end rule: walls found first, junction point from the stiffest least-squares directions while every wall end stays within SLIDE_SHARE 0.45 of its wall. Replaces three_node.dat (share 0.25, 22 wall ends clamped)",
+  "code_state": "work/rebuild after agent S3P (port of work/S3/rule.diff), src/opensg/sg_mesh.py sha256 89147b0c7247a1cf8c50b7c543a076bedc4b85d015710ee0f790c02e229bf373",
+  "date": "2026-12-13",
+  "command": "/home/msg/a/bagla0/conda_envs/opensg_2_3/bin/python work/S3P/py/gen_ref.py (homo_check.run_case = opensg.sg_homo.msg_homo on the case yaml), 4 threads",
+  "GJ": 2246082520.237344,
+  "change_to_three_node_dat": "max |diff| / max |old| 2.09e-2, diagonal -0.17 %, +1.20 %, +0.99 %, +1.34 % (GJ), -0.04 %, -0.29 %"
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "id": "cellular_solid",
+ "yaml_short": "n_model: 3      # 1 = beam, 2 = plate (msg_solid), 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical (beam EB 4x4, KL wall); 1 = shear-refined (beam Timoshenko 6x6, RM wall)\nmsg: shell      # the ENGINE this SG belongs to (opensg_shell); `opensg <yaml>` dispatches on it\nomega: 0.048637033051562736   # SG measure = the periodic cell area (2 l cos th) x 2 (h + l sin th)\nreference: 0.5\nnodes:\n- [-0.048296291314 -0.050000000000 0.00000000]\n- [-0.048296291314 -0.040000000000 0.00000000]\n- [-0.048296291314 -0.030000000000 0.00000000]\n...",
+ "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 2.70 sec\n Output: cellular_solid.out\n",
+ "command_wall_s": 4.312400575727224,
+ "returncode": 0,
+ "out_text": " OpenSG msg-shell 3D solid model\n Date:   2026-12-14T01:37:15\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     4.7338380E+009     1.0860148E+009     3.8062158E+008    -5.6176866E-008     2.6897738E-009    -3.4101618E-009\n     1.0860148E+009     2.4442076E+009     8.4674635E+008     1.1408998E-007     3.6083398E-008     1.9297979E-008\n     3.8062158E+008     8.4674635E+008     3.0665237E+008    -1.9662316E-007    -7.1535636E-008    -3.5549650E-008\n    -5.6176866E-008     1.1408998E-007    -1.9662316E-007     4.1576797E+006    -9.9536450E-009    -7.3525996E-009\n     2.6897738E-009     3.6083398E-008    -7.1535636E-008    -9.9536450E-009     5.6260804E+008     1.0923509E-008\n    -3.4101618E-009     1.9297979E-008    -3.5549650E-008    -7.3525996E-009     1.0923509E-008     9.9377516E+008\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     2.3530253E-010    -7.7649835E-011    -7.7649835E-011     1.6379018E-024    -6.0179925E-027    -4.6239823E-028\n    -7.7649835E-011     9.4487098E-009    -2.5993946E-008    -1.4896234E-021    -3.9107621E-024    -1.1136136E-024\n    -7.7649835E-011    -2.5993946E-008     7.5133397E-008     4.2654206E-021     1.1220732E-023     3.1922027E-024\n     1.6379018E-024    -1.4896234E-021     4.2654206E-021     2.4051877E-007     4.2552510E-024     1.7795154E-024\n    -6.0179925E-027    -3.9107621E-024     1.1220732E-023     4.2552510E-024     1.7774364E-009    -1.9537460E-026\n    -4.6239823E-028    -1.1136136E-024     3.1922027E-024     1.7795154E-024    -1.9537460E-026     1.0062638E-009\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     4.2498480E+009\n  E2  =     1.0583455E+008\n  E3  =     1.3309660E+007\n  G12 =     9.9377516E+008\n  G13 =     5.6260804E+008\n  G23 =     4.1576797E+006\n  nu12=     3.3000000E-001\n  nu13=     3.3000000E-001\n  nu23=     2.7510577E+000\n\n Effective Density =     1.6653976E+002\n\n Time taken: 2.70 sec\n",
+ "model": "3-D solid",
+ "element": "shell line3",
+ "shell": true,
+ "n_elements": 60,
+ "n_nodes": 121,
+ "dofs": 726,
+ "n_sg": 2,
+ "sg_png": "sg.png",
+ "frames_drawn": false,
+ "comparison": [
+  {
+   "rows": [
+    [
+     "C11",
+     4733838048.887453,
+     4678900000.0,
+     1.1741659126600927
+    ],
+    [
+     "C12",
+     1086014788.1018424,
+     1105500000.0,
+     1.7625700495845857
+    ],
+    [
+     "C13",
+     380621576.6450572,
+     386880000.0,
+     1.61766525923873
+    ],
+    [
+     "C22",
+     2444207558.0026574,
+     2488900000.0,
+     1.7956704567215471
+    ],
+    [
+     "C23",
+     846746345.3362584,
+     860890000.0,
+     1.6429107857846634
+    ],
+    [
+     "C33",
+     306652371.7699738,
+     311480000.0,
+     1.5498999069045156
+    ],
+    [
+     "C44",
+     4157679.7193718795,
+     4190000.0000000005,
+     0.7713670794300952
+    ],
+    [
+     "C55",
+     562608040.7631977,
+     573110000.0,
+     1.8324508797268133
+    ],
+    [
+     "C66",
+     993775157.3840663,
+     1000100000.0,
+     0.6324210194914165
+    ]
+   ],
+   "max_pct": 1.8324508797268133,
+   "n_small": 0,
+   "kind": "table",
+   "label": "deo2023_swiftcomp.txt",
+   "key": "const_law",
+   "ref_s": null
+  }
+ ],
+ "solvers": []
+}

@@ -1,22 +1,23 @@
-numpy
-numba
-meshio
-# GPU (CUDA 12) by default -- falls back to CPU where no GPU exists.
-# Lean CPU-only alternative: replace the two lines with plain `jax`.
-jax[cuda12]
-cupy-cuda12x
+# the same list as femx bff5be4 (fe_jax), its jetsci not used by OpenSG (SPEC UPDATE 17)
+fenics-basix
+flax
+jax
 jaxopt
-pyamg
 libigl
 matplotlib
+meshio
 mpi4py
-fenics-basix
+numba
+numpy
 psutil
 scipy
-flax
-# Intel MKL Pardiso solver (the direct default)
-pypardiso
-# PETSc GAMG solver (--solver iter 4).  pip BUILDS PETSc from source
-# (~30-40 min); prefer `conda install -c conda-forge petsc4py` (the
-# environment.yml route) where conda exists
-petsc4py
+# OpenSG on top: yaml reader, direct solver (PARDISO), cg_amg and the "auto" route
+pyyaml        # OpenSG
+pypardiso     # OpenSG
+pyamg         # OpenSG
+
+# Optional CUDA 12 GPU backend
+# jax[cuda12]
+
+# Development and testing
+# pytest

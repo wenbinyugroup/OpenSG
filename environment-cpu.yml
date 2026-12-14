@@ -1,35 +1,34 @@
-# CPU-only environment: the same package set as environment.yml with the CPU builds
-# of JAX and PETSc (no NVIDIA wheels).  Used by the CI workflow; for a GPU machine
-# use environment.yml.
+# CPU environment of OpenSG: Python and the dependencies of pyproject.toml ([project] dependencies), then the
+# package itself in editable mode with the dev extra (pytest). For a machine with an NVIDIA GPU use environment.yml.
+#   conda env create -f environment-cpu.yml
+#   conda activate opensg
+# fenics-basix 0.12.0 comes from pip (conda-forge stops at 0.11). The other versions are those of the environment in which every
+# test passes (newer jax, numpy or scipy change the last digits that some unit tests compare bit for bit).
 name: opensg
 channels:
   - conda-forge
 dependencies:
-  - python=3.13
-  - numpy
-  - scipy
-  - mpi4py
-  - mpich
-  - meshio
-  - pyyaml
-  # CPU PETSc for the optional GAMG solver (--solver iter 4).  The version pin is
-  # load-bearing: unpinned, conda picks a petsc4py without a python-3.13 build and
-  # drags the whole environment down to python 3.10.
-  - petsc4py=3.23.7
-  # basix supplies the reference bases and quadrature that fe_jax evaluates.
-  - fenics-basix=0.8.0
-  - matplotlib
-  - pyvista
-  - numba
-  - psutil
+  - python=3.13.15
   - pip
+  # the femx (fe_jax) list
+  - matplotlib=3.11.2
+  - meshio=5.3.5
+  - mpi4py=4.1.2
+  - numba=0.67.0
+  - numpy=2.5.2
+  - psutil=7.2.2
+  - scipy=1.18.0
+  # OpenBLAS with OpenMP threads, as in the environment the test references were checked in
+  - libblas=*=*openblas
+  - libopenblas=*=*openmp*
+  # OpenSG on top of femx
+  - pyyaml=6.0   # OpenSG
   - pip:
-    - jax
-    - jaxopt
-    - flax
-    - libigl
-    - pyamg
-    - pypardiso
-    - windio
-    - pytest
-    - -e .
+    - fenics-basix==0.12.0
+    - flax==0.12.9
+    - jax==0.11.1
+    - jaxopt==0.8.5
+    - libigl==2.6.3
+    - pyamg==5.3.0      # OpenSG
+    - pypardiso==0.4.7  # OpenSG
+    - -e .[dev]

@@ -1,0 +1,48 @@
+{
+ "id": "thermal_conductivity",
+ "yaml_short": "msg: solid      # the ENGINE this SG belongs to (opensg_solid); `opensg <yaml>` dispatches on it\nn_model: 3      # 1 = beam, 2 = plate, 3 = solid -- the macro model this SG homogenizes to\nrefined: 0      # 0 = classical, 1 = shear-refined\nnodes:\n- [-0.093307648674655297 -0.8660254037844386 0]\n- [-0.49999999999999811 -0.45933305245909389 0]\n- [-0.49999999999999822 0.45933305245909389 0]\n...",
+ "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 1.85 sec\n Output: thermal_conductivity.out\n",
+ "command_wall_s": 3.339397127740085,
+ "returncode": 0,
+ "out_text": " OpenSG msg-solid 3D solid model, conduction only\n Date:   2026-12-14T01:37:06\n Solver: direct\n\n The Effective Thermal Conductivity\n ----------------------------------------------------------\n     6.1773815E+000     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     4.7476848E-001     3.9487022E-006\n     0.0000000E+000     3.9487022E-006     4.7476320E-001\n\n The Effective Thermal Resistivity (inverse of the conductivity)\n ----------------------------------------------------------\n     1.6188089E-001     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     2.1062898E+000    -1.7518441E-005\n     0.0000000E+000    -1.7518441E-005     2.1063132E+000\n\n Time taken: 1.85 sec\n",
+ "model": "heat conduction",
+ "element": "tri3",
+ "shell": false,
+ "n_elements": 1838,
+ "n_nodes": 979,
+ "dofs": 979,
+ "n_sg": 2,
+ "sg_png": "sg.png",
+ "frames_drawn": false,
+ "comparison": [
+  {
+   "rows": [
+    [
+     "k11",
+     6.177381469090348,
+     6.1773815,
+     5.003681855658273e-07
+    ],
+    [
+     "k22",
+     0.4747684804373214,
+     0.47476848,
+     9.211256006596101e-08
+    ],
+    [
+     "k33",
+     0.4747631990591892,
+     0.4747632,
+     1.98164225479077e-07
+    ]
+   ],
+   "max_pct": 5.003681855658273e-07,
+   "n_small": 3,
+   "kind": "swiftcomp",
+   "label": "yarn_vf060_a20.sc.k",
+   "key": "k_eff",
+   "ref_s": null
+  }
+ ],
+ "solvers": []
+}
