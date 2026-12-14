@@ -15,5 +15,5 @@ One line per tutorial. Largest difference: the largest 100 |OpenSG - reference| 
 | [Unidirectional yarn conductivity](thermal_conductivity.ipynb) | tri3 | 1838 | 979 | SwiftComp | 5.0e-07 | **0.080** | 0.76 |
 | [Cellular solid](cellular_solid.ipynb) | shell line3 | 60 | 726 | SwiftComp | 1.8e+00 | **0.060** | - |
 | [Hierarchical square](hierarchical_square.ipynb) | shell line3 | 120 | 1440 | SwiftComp | 1.2e+01 | **0.070** | - |
-| [Schwarz P lattice](schwarz_p_lattice.ipynb) | shell tri3 | 26360 | 81216 | the stored OpenSG result | 1.1e-12 | **7.44** | - |
+| [Schwarz P lattice](schwarz_p_lattice.ipynb) | shell tri3 | 26360 | 81216 | the stored OpenSG result (the SwiftComp result is to be added) | 1.1e-12 | **7.44** | - |
 | [Solvers](solvers.ipynb) | tri3 | 6640 | 12753 | SwiftComp | 2.3e-06 | **1.00** | 4.16 |

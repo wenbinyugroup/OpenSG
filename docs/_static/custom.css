@@ -159,3 +159,10 @@ div.math > mjx-test {
 /* OpenSG docs additions */
 /* OpenSG documentation: wide tables scroll inside the page instead of widening it */
 .bd-article table.table { display: block; overflow-x: auto; }
+
+/* code map: the architecture flowchart fills the width of the page (mermaid draws it at its natural size otherwise) */
+section#architecture .mermaid svg {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+}

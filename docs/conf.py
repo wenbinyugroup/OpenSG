@@ -88,7 +88,7 @@ html_theme_options = {
     "navbar_persistent": [],
     "navbar_end": ["navbar-icon-links"],
     "navigation_with_keys": False,
-    "secondary_sidebar_items": ["page-toc"],
+    "secondary_sidebar_items": {"**": ["page-toc"], "reference/code_map": []},   # code map: diagrams use the full width
     "footer_start": ["copyright"],
     "footer_end": [],
 }
