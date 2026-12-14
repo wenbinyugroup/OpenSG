@@ -1,6 +1,6 @@
 # OpenSG
 
-OpenSG computes the constitutive law of a beam, plate or 3-D solid model from a Structure Genome (SG), the smallest
+OpenSG computes the constitutive law of a beam, plate or 3D solid model from a Structure Genome (SG), the smallest
 mathematical building block of a structure, by the Mechanics of Structure Genome (MSG). This step is
 homogenization. From the macro strains or forces of a structural analysis it recovers the local strain, stress and
 displacement in the SG (dehomogenization). An SG is a finite-element mesh with its materials, given in one yaml
@@ -26,9 +26,9 @@ Element types:
 
 | SG | elements |
 |---|---|
-| `msg: solid`, 1-D (layup through the thickness) | line, 2 to 5 nodes |
-| `msg: solid`, 2-D | tri3, tri6, quad4, quad9 |
-| `msg: solid`, 3-D | tet4, tet10, hex8 |
+| `msg: solid`, 1D (layup through the thickness) | line, 2 to 5 nodes |
+| `msg: solid`, 2D | tri3, tri6, quad4, quad9 |
+| `msg: solid`, 3D | tet4, tet10, hex8 |
 | `msg: shell`, line elements (beam cross-section contour) | line, 3 nodes (default), 4 or 5 nodes |
 | `msg: shell`, surface elements | quad4 (MITC4+), tri3 (MITC3+), quad8 and quad9 (MITC9), tri6 |
 
@@ -59,7 +59,7 @@ This installs OpenSG in editable mode with pytest. Details are in the [installat
 ## Quick start
 
 An SG is one yaml file: nodes, elements, materials and the macro model. The repository ships the test SGs. Copy
-one, a 1-D SG of a nine-layer sandwich plate (graphite/epoxy faces, foam core), and run it:
+one, a 1D SG of a nine-layer sandwich plate (graphite/epoxy faces, foam core), and run it:
 
 ```bash
 cp tests/solid/yaml/get_plate_props_from_solid/plate_layup_line5_r1/1dsg.yaml .

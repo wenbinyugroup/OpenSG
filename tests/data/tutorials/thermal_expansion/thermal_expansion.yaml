@@ -1,4 +1,4 @@
-# UD glass/epoxy, fibre volume fraction 0.5, square packing, periodic 2-D SG of size 1 x 1 (SI: Pa, m, 1/K).
+# UD glass/epoxy, fibre volume fraction 0.5, square packing, periodic 2D SG of size 1 x 1 (SI: Pa, m, 1/K).
 # Fibre along y1 (out of the mesh plane). Glass E 73 GPa, nu 0.22, CTE 5e-6. Epoxy E 3.5 GPa, nu 0.35,
 # CTE 60e-6. Mesh: gmsh, 1018 linear triangles, fibre radius 0.39894228.
 msg: solid      # the ENGINE this SG belongs to (opensg_solid), `opensg <yaml>` dispatches on it

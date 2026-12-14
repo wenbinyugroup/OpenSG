@@ -6,7 +6,7 @@ integral over the SG and $(\cdot)'$ the derivative along $x_1$. The SG problem i
 ## SG and macro strains
 
 The beam keeps the macro coordinate $x_1$ along its reference line, with $x_2, x_3$ in the cross-section. Its SG is
-a 2-D cross-section in $(y_2, y_3)$, or a 3-D segment that is heterogeneous along the span (Yu 2025, Sec. 1.11).
+a 2D cross-section in $(y_2, y_3)$, or a 3D segment that is heterogeneous along the span (Yu 2025, Sec. 1.11).
 
 | model | macro strains | law |
 |---|---|---|
@@ -37,7 +37,7 @@ $$
 
 Implementation: `sg_gamma._macro_Ge` (`n_model` 1, $x_2, x_3$ the last two coordinates of the SG).
 
-$\Gamma_h$ is that of {doc}`basics`: a 2-D SG has no $\partial_1$ terms, a 3-D segment keeps them. $\Gamma_l$ carries
+$\Gamma_h$ is that of {doc}`basics`: a 2D SG has no $\partial_1$ terms, a 3D segment keeps them. $\Gamma_l$ carries
 the derivative along $x_1$ (Yu 2025, Secs. 6.3.2 and 7.2):
 
 $$
@@ -71,7 +71,7 @@ Implementation: `sg_constraints.rigid_body_rows`.
 
 The zeroth-order problem of {doc}`basics` with this $\Gamma_\varepsilon$ gives $V_0$ and the $4\times4$ law
 $\bar C = (D_{\varepsilon\varepsilon} + V_0^T D_{h\varepsilon})/\omega$, which may couple all four modes (Yu 2025,
-Sec. 6.3.2). $\omega = 1$ for a cross-section and the length of the segment for a 3-D SG.
+Sec. 6.3.2). $\omega = 1$ for a cross-section and the length of the segment for a 3D SG.
 
 ## Timoshenko law
 
@@ -132,14 +132,14 @@ Implementation: `sg_assembly.gamma_l_columns` ($D_{hl}V_0$, $D_{hl}^TV_0$, $D_{l
 $V_0^TD_{ll}V_0$), `sg_constitutive.timoshenko_rhs`, `sg_constitutive.timoshenko`,
 `sg_constitutive.timoshenko_from_blocks`.
 
-## 3-D segment
+## 3D segment
 
-A 3-D SG along $x_1$ models a beam whose section changes along the span, with the same $\Gamma_\varepsilon$ and the
+A 3D SG along $x_1$ models a beam whose section changes along the span, with the same $\Gamma_\varepsilon$ and the
 $\partial_1$ terms of $\Gamma_h$ kept.
 
 - **Periodic segment.** The two end faces are tied as a periodic pair ({doc}`constraints`) and $\omega$ is the length
   of the segment.
-- **Aperiodic (tapered) segment.** Each end face is homogenized as a 2-D SG. Its $V_0$ and $V_1$ are prescribed on
+- **Aperiodic (tapered) segment.** Each end face is homogenized as a 2D SG. Its $V_0$ and $V_1$ are prescribed on
   the end nodes of the segment, and the interior is solved with these boundary values. The ends remove the rigid
   motions, so no constraint row is added. The law is divided by the segment length.
 

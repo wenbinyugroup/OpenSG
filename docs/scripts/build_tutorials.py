@@ -19,8 +19,8 @@ RUNS:      folder of the runs (the yaml and every file the opensg command writes
 SC_BENCH:  folder of the SwiftComp benchmark logs, env OPENSG_SC_BENCH
 MOVED:     folder that receives the pages no longer generated, env OPENSG_TUTORIAL_MOVED
 PVPYTHON:  ParaView pvpython used for the stress plots, env OPENSG_PVPYTHON
-IEA_S10:   2-D solid SG of the IEA blade station s10 (yaml), env OPENSG_IEA_S10_SOLID
-SAMPLE_1:  SwiftComp deck of the 3-D SG sample (.sc), env OPENSG_SAMPLE_1_SC, read from git tag v2.2.3 when unset
+IEA_S10:   2D solid SG of the IEA blade station s10 (yaml), env OPENSG_IEA_S10_SOLID
+SAMPLE_1:  SwiftComp deck of the 3D SG sample (.sc), env OPENSG_SAMPLE_1_SC, read from git tag v2.2.3 when unset
 """
 import struct
 assert struct.calcsize("P") == 8
@@ -57,6 +57,9 @@ SAMPLE_1_GIT = "v2.2.3:examples/OpenSG-solid/6_get_solid_props_from_3D_SG/sample
 SQUARE_TUBE_LOG = "/home/msg/a/bagla0/OpenSG_LLM_Eval/refs/C22/swiftcomp/square_tube_conv_run.log"
 TIMING = "one run on a shared server"
 ALL_SOLVERS = ["direct", "superlu", "cg_cheb", "cg_amg"]
+SOLVER_NAME = {"direct": "PARDISO, direct (`direct`)", "superlu": "SciPy SuperLU, direct (`superlu`)",
+               "cg_cheb": "conjugate gradients, Chebyshev preconditioner (`cg_cheb`)",
+               "cg_amg": "conjugate gradients, algebraic multigrid (`cg_amg`)"}
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(TESTS, "swiftcomp"))
 
@@ -74,7 +77,7 @@ K_SOLID = "The Effective Stiffness Matrix"
 CASES = [
     # ---- msg_solid, beam
     dict(id="airfoil_section", group="msg_solid_beam", title="Airfoil section",
-         text="A 2-D SG of the cross section at station s10 of the IEA wind turbine blade, meshed with solid "
+         text="A 2D SG of the cross section at station s10 of the IEA wind turbine blade, meshed with solid "
               "elements: the skin laminates, the two spar caps and the shear webs, homogenized to the Timoshenko "
               "beam constitutive law. The mesh is the PreVABS mesh of the section at mesh size 0.05 (6,658 elements), and "
               "the reference is VABS on the same mesh.",
@@ -84,8 +87,8 @@ CASES = [
                     plot_text="load case 5, the bending moment M2 = 1 about the x2 axis (the chord direction), the "
                               "flapwise bending of the blade")),
     dict(id="tapered_segment", group="msg_solid_beam", title="Tapered blade segment",
-         text="A 3-D SG of segment 10 of the BAR-URC blade (span 37.93 m to 41.38 m), 42,974 eight-node hexahedra, "
-              "not periodic along the span: the two end faces are solved as 2-D SGs and their solutions are applied "
+         text="A 3D SG of segment 10 of the BAR-URC blade (span 37.93 m to 41.38 m), 42,974 eight-node hexahedra, "
+              "not periodic along the span: the two end faces are solved as 2D SGs and their solutions are applied "
               "to the segment. Homogenized to the Timoshenko beam constitutive law per unit length. The mesh is "
               "`examples/data/Solid_3DSG/bar_urc_npl_1_ar_5-segment_10.yaml` of "
               "[OpenSG FEniCSx](https://github.com/wenbinyugroup/OpenSG-FEniCSx) (OpenSG 1.0), and the reference "
@@ -97,7 +100,7 @@ CASES = [
                      right=("tapered_segment_right.yaml", "seg10_right.sg.K", 41.379))),
     # ---- msg_solid, plate
     dict(id="laminate_plate", group="msg_solid_plate", title="Laminate plate",
-         text="A 9-ply laminate given as a 1-D SG through the thickness (one five-node line element per ply), "
+         text="A 9-ply laminate given as a 1D SG through the thickness (one five-node line element per ply), "
               "homogenized to the Reissner-Mindlin plate constitutive law.",
          src=("test", "solid", "plate_layup_line5_r1"),
          dehom=dict(kind="strain", columns="e11 e22 2e12 k11 k22 2k12",
@@ -105,7 +108,7 @@ CASES = [
                     plot_text="load case 4, the curvature k11 = 1.3123e-2 (a surface strain of 1e-3 on the 0.1524 "
                               "thick laminate)")),
     dict(id="sandwich_plate", group="msg_solid_plate", title="Sandwich plate",
-         text="A 2-D SG of a sandwich plate: two face laminates and a re-entrant honeycomb core, 6640 three-node "
+         text="A 2D SG of a sandwich plate: two face laminates and a re-entrant honeycomb core, 6640 three-node "
               "triangles. Homogenized to the classical plate constitutive law, then dehomogenized under six unit "
               "strains.",
          src=("test", "solid", "plate_rhc_tri3_r0"),
@@ -113,38 +116,38 @@ CASES = [
                     plot_text="load case 4, the curvature k11")),
     # ---- msg_solid, solid
     dict(id="ud_composite", group="msg_solid_solid", title="Unidirectional composite",
-         text="A 2-D SG of a unidirectional composite, a fiber in a matrix. Every element carries its material "
+         text="A 2D SG of a unidirectional composite, a fiber in a matrix. Every element carries its material "
               "frame in the orientation block, here with the fiber axis normal to the SG plane. Homogenized to the "
-              "3-D solid constitutive law, then dehomogenized under six unit strains.",
+              "3D solid constitutive law, then dehomogenized under six unit strains.",
          src=("test", "solid", "solid_udcomp_frames_tri3"),
          dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", sc="solid_udcomp_frames_tri3", plot=1,
                     plot_text="load case 1, the strain e11 = 1e-3 along the fiber")),
     dict(id="square_tube", group="msg_solid_solid", title="Square tube",
-         text="A 2-D SG of a square grid: walls of one orthotropic ply on a square midline. Homogenized to the 3-D "
+         text="A 2D SG of a square grid: walls of one orthotropic ply on a square midline. Homogenized to the 3D "
               "solid constitutive law per unit area of the walls (omega 0.12).",
          src=("file", os.path.join(CASE_DIR, "square_tube", "square_tube.yaml")),
          ref=dict(kind="swiftcomp", path=os.path.join(CASE_DIR, "square_tube", "square_tube.sc.k"), block=K_SOLID,
                   log=SQUARE_TUBE_LOG),
          dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=2,
                     plot_text="load case 2, the strain e22 = 1e-3 in the plane of the SG")),
-    dict(id="sg_3d_sample", group="msg_solid_solid", title="3-D SG sample",
-         text="A 3-D SG of an aluminum lattice sample, 545741 four-node tetrahedra, periodic along the three axes. "
-              "Homogenized to the 3-D solid constitutive law.",
+    dict(id="sg_3d_sample", group="msg_solid_solid", title="3D SG sample",
+         text="A 3D SG of an aluminum lattice sample, 545741 four-node tetrahedra, periodic along the three axes. "
+              "Homogenized to the 3D solid constitutive law.",
          src=("sample_1",),
          ref=dict(kind="swiftcomp", path=os.path.join(CASE_DIR, "sg_3d_sample", "Sample_1.sc.k"), block=K_SOLID),
          dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=1,
                     plot_text="load case 1, the strain e11 = 1e-3")),
     # ---- msg_solid, thermal
     dict(id="thermal_expansion", group="msg_solid_thermal", title="Unidirectional composite thermal expansion",
-         text="A 2-D SG of a unidirectional glass/epoxy composite with a coefficient of thermal expansion for each "
-              "material: the 3-D solid constitutive law and the effective coefficients of thermal expansion.",
+         text="A 2D SG of a unidirectional glass/epoxy composite with a coefficient of thermal expansion for each "
+              "material: the 3D solid constitutive law and the effective coefficients of thermal expansion.",
          src=("test", "solid", "thermal_solid_ud_frames_tri3"),
          dehom=dict(kind="force", columns="s11 s22 s33 s23 s13 s12, then the temperature change dT",
                     rows=[r + [0.0] for r in unit_rows(6, 1e6)] + [[0.0] * 6 + [1.0]], plot=7,
                     plot_text="load case 7, a uniform temperature change dT = 1 with zero average stress: the "
                               "stress left in the SG by the different expansion of fiber and matrix")),
     dict(id="thermal_conductivity", group="msg_solid_thermal", title="Unidirectional yarn conductivity",
-         text="A 2-D SG of a unidirectional yarn (fiber and matrix) with a thermal conductivity for each material: "
+         text="A 2D SG of a unidirectional yarn (fiber and matrix) with a thermal conductivity for each material: "
               "the effective 3x3 thermal conductivity.",
          src=("test", "solid", "cond_yarn_frames_tri3")),
     # ---- msg_shell, beam
@@ -157,15 +160,15 @@ CASES = [
          ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10_coarse.sg.K"), block=K_TIMO)),
     # ---- msg_shell, solid
     dict(id="cellular_solid", group="msg_shell_solid", title="Cellular solid",
-         text="A 2-D SG of a cellular solid with walls inclined at 15 degrees, made of shell line elements, "
-              "homogenized to the 3-D solid constitutive law. The reference is the SwiftComp result of Deo et al. "
+         text="A 2D SG of a cellular solid with walls inclined at 15 degrees, made of shell line elements, "
+              "homogenized to the 3D solid constitutive law. The reference is the SwiftComp result of Deo et al. "
               "(2023) on a solid mesh of the walls.",
          src=("test", "shell", "line_honeycomb_p15_omega"), add=["reference: 0.5"],
          dehom=dict(kind="strain", columns="e11 e22 e33 2e23 2e13 2e12", rows=unit_rows(6, 1e-3), plot=2,
                     plot_text="load case 2, the strain e22 = 1e-3 in the plane of the SG"),
          ref=dict(kind="table", path=os.path.join(CASE_DIR, "cellular_solid", "deo2023_swiftcomp.txt"), scale=1e6)),
     dict(id="hierarchical_square", group="msg_shell_solid", title="Hierarchical square",
-         text="A 2-D SG of a hierarchical square lattice made of shell line elements, homogenized to the 3-D solid "
+         text="A 2D SG of a hierarchical square lattice made of shell line elements, homogenized to the 3D solid "
               "constitutive law. The reference is the SwiftComp result of Deo et al. (2023) on a solid mesh of the "
               "walls.",
          src=("file", os.path.join(CASE_DIR, "hierarchical_square", "hierarchical_square.yaml")),
@@ -175,7 +178,7 @@ CASES = [
                   scale=1e6)),
     dict(id="schwarz_p_lattice", group="msg_shell_solid", title="Schwarz P lattice", surface=True,
          text="A Schwarz P minimal surface made of shell surface elements, periodic along the three axes, "
-              "homogenized to the 3-D solid constitutive law.",
+              "homogenized to the 3D solid constitutive law.",
          src=("test", "shell", "surface_schwarz_p")),
     # ---- solvers
     dict(id="solvers", group=None, title="Solvers", solver_page=True, solvers=ALL_SOLVERS,
@@ -207,7 +210,7 @@ REF_NAME = {"fenicsx": "OpenSG FEniCSx", "swiftcomp": "SwiftComp", "vabs": "VABS
 ELEMENT = {(1, 2): "line2", (1, 3): "line3", (1, 5): "line5", (2, 3): "tri3", (2, 6): "tri6", (2, 4): "quad4",
            (2, 8): "quad8", (2, 9): "quad9", (3, 4): "tet4", (3, 10): "tet10", (3, 8): "hex8", (3, 20): "hex20"}
 MODEL = {(1, 0): "Euler-Bernoulli beam", (1, 1): "Timoshenko beam", (2, 0): "classical plate",
-         (2, 1): "Reissner-Mindlin plate", (3, 0): "3-D solid"}
+         (2, 1): "Reissner-Mindlin plate", (3, 0): "3D solid"}
 COMP = ["11", "22", "33", "23", "13", "12"]
 
 
@@ -301,7 +304,7 @@ def screen_time(screen):
 
 
 def sc_to_yaml(sc, out):
-    """Writes the OpenSG yaml of a SwiftComp 3-D SG deck of four-node tetrahedra and one isotropic material.
+    """Writes the OpenSG yaml of a SwiftComp 3D SG deck of four-node tetrahedra and one isotropic material.
     In: deck path, yaml path. Out: (nodes, elements)."""
     toks = [ln.split() for ln in open(sc) if ln.strip()]
     k = 2
@@ -311,7 +314,7 @@ def sc_to_yaml(sc, out):
     e_mod, nu = float(toks[k + 1 + nn + ne + 2][0]), float(toks[k + 1 + nn + ne + 2][1])
     g_mod = e_mod / (2 * (1 + nu))
     with open(out, "w") as f:
-        f.write("# 3-D SG sample: an aluminum lattice of four-node tetrahedra (MPa)\nmsg: solid\nn_model: 3\n"
+        f.write("# 3D SG sample: an aluminum lattice of four-node tetrahedra (MPa)\nmsg: solid\nn_model: 3\n"
                 "refined: 0\nnodes:\n")
         f.write("".join("- [%s %s %s]\n" % tuple(p) for p in nd))
         f.write("elements:\n" + "".join("- [%s %s %s %s]\n" % tuple(e) for e in el))
@@ -582,7 +585,7 @@ def pv_render(vtu, field, png, view="flat"):
 
 
 def layup_plot(r, png):
-    """1-D SG: the stress at the integration points through the thickness, one curve per component."""
+    """1D SG: the stress at the integration points through the thickness, one curve per component."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -951,9 +954,9 @@ def solver_table(res):
     s = "Time of each solver (%s):\n\n| solver | first call (s) | second call (s) |\n|---|---|---|\n" % TIMING
     for row in res["solvers"]:
         if "refused" in row:
-            s += "| %s | refused | %s |\n" % (row["solver"], row["refused"].replace("|", "/"))
+            s += "| %s | refused | %s |\n" % (SOLVER_NAME.get(row["solver"], row["solver"]), row["refused"].replace("|", "/"))
         else:
-            s += "| %s | %s | %s |\n" % (row["solver"], fmt_t(row["first_s"]), fmt_t(row["second_s"]))
+            s += "| %s | %s | %s |\n" % (SOLVER_NAME.get(row["solver"], row["solver"]), fmt_t(row["first_s"]), fmt_t(row["second_s"]))
     if ref_time(res) is not None:
         s += "| %s | %s | |\n" % (ref_name(res), fmt_t(ref_time(res)))
     return s
@@ -1009,7 +1012,7 @@ def bounds_text(res):
     str
     """
     L, R = res["bounds"]["left"], res["bounds"]["right"]
-    s = ("The two end faces of the segment are 2-D SGs of their own, in the data folder (`%s`, `%s`). OpenSG solves "
+    s = ("The two end faces of the segment are 2D SGs of their own, in the data folder (`%s`, `%s`). OpenSG solves "
          "each of them before the segment (%.2f s and %.2f s). For a cross section OpenSG gives the VABS result (see "
          "the airfoil section tutorial), and on these two faces it agrees with OpenSG FEniCSx to 5e-4 %%.\n\n"
          "The Timoshenko law of the left end (x3 = %.3f m), the right end (x3 = %.3f m) and the tapered segment, every "
@@ -1161,7 +1164,7 @@ def pages():
     tree_pages()
     with open(os.path.join(TUT, "index.md"), "w") as f:
         f.write(INDEX)
-    comp = ("# Comparison with SwiftComp and VABS\n\nOne line per tutorial. Largest difference: the largest 100 "
+    comp = ("# Time Compare with Benchmark\n\nOne line per tutorial. Largest difference: the largest 100 "
             "|OpenSG - reference| / |reference| over the unique entries with |reference| >= max|reference| / 1000. "
             "OpenSG time: the time the opensg command prints, second call in one Python session. Reference time: start to end of the SwiftComp or VABS run in the "
             "timing kit, run on a Windows desktop computer, not the server OpenSG ran on (%s).\n\n| tutorial | element | elements | dofs | reference | largest %% "

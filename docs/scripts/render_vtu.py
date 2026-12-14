@@ -4,7 +4,7 @@ on the right without a title, white background).
 vtu:    file to open (str)
 field:  point array to colour by (str)
 png:    output picture (str)
-view:   flat (look along the normal of a flat SG) or iso (an oblique view of a 3-D SG) (str)
+view:   flat (look along the normal of a flat SG) or iso (an oblique view of a 3D SG) (str)
 """
 import sys
 

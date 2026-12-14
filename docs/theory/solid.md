@@ -1,12 +1,12 @@
-# 3-D solid model (`n_model: 3`)
+# 3D solid model (`n_model: 3`)
 
 Notation: $\varepsilon$ is a strain and $\langle\langle\cdot\rangle\rangle$ the integral over the SG. The SG problem is
 that of {doc}`basics`.
 
 ## SG and macro strains
 
-The 3-D solid keeps all three macro coordinates, and the macroscopic model is the Cauchy continuum. Its SG is a 1-D
-line through a laminate, a 2-D cell such as a fiber composite in $(y_2, y_3)$, or a 3-D unit cell (Yu 2025,
+The 3D solid keeps all three macro coordinates, and the macroscopic model is the Cauchy continuum. Its SG is a 1D
+line through a laminate, a 2D cell such as a fiber composite in $(y_2, y_3)$, or a 3D unit cell (Yu 2025,
 Sec. 1.11). The macro strains carry engineering shears (Yu 2025, Sec. 7.2):
 
 $$
@@ -37,8 +37,8 @@ $$
 \bar C = \frac{1}{\omega}\left( D_{\varepsilon\varepsilon} + V_0^T D_{h\varepsilon} \right) .
 $$
 
-$\omega$ is the length, area or volume that the SG spans, voids included: the length along $y_3$ for a 1-D SG, the
-area in $(y_2, y_3)$ for a 2-D SG and the volume for a 3-D SG (Yu 2025, Sec. 7.3). The yaml key `omega` overrides
+$\omega$ is the length, area or volume that the SG spans, voids included: the length along $y_3$ for a 1D SG, the
+area in $(y_2, y_3)$ for a 2D SG and the volume for a 3D SG (Yu 2025, Sec. 7.3). The yaml key `omega` overrides
 it, for an SG with voids at its boundary.
 
 ## Constraints and periodicity

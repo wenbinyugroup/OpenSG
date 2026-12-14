@@ -27,7 +27,7 @@ OpenSG reports.
 
 | model | output |
 |---|---|
-| 3-D solid | $\beta$ and the effective expansion $\bar C^{-1}\beta$ |
+| 3D solid | $\beta$ and the effective expansion $\bar C^{-1}\beta$ |
 | plate | the thermal resultants $N^T$, $M^T$ per unit temperature (Yu 2025, Sec. 5.4.5) and the thermal strains $\bar C^{-1}\beta$, with zero shear entries for Reissner-Mindlin |
 | beam | $F_1^T, M_1^T, M_2^T, M_3^T$ and the thermal strains, with zero shear entries for Timoshenko |
 
@@ -36,7 +36,7 @@ Implementation: `sg_assembly.thermal_columns`, `sg_constitutive.thermal_entries`
 
 ## Heat conduction
 
-For the 3-D solid model the effective conductivity follows from the same variational structure, with a scalar
+For the 3D solid model the effective conductivity follows from the same variational structure, with a scalar
 temperature fluctuation $\theta = S V$ in place of $w$, the gradient $\nabla$ in place of $\Gamma_h$, the macro
 temperature gradient $\bar g$ in place of $\bar\varepsilon$ and the conductivity $k$ in place of $C$:
 

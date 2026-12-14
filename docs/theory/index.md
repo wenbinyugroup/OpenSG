@@ -10,7 +10,7 @@ $\langle\langle\cdot\rangle\rangle$ the integral over the SG.
 
 - The structure genome (SG) is the smallest mathematical building block of the structure: a line through a
   laminate, a cross-section or a unit cell (Yu 2025, Sec. 1.11).
-- The macroscopic model is the model the structure is analysed with: a beam, a plate or a 3-D solid. MSG gives its
+- The macroscopic model is the model the structure is analysed with: a beam, a plate or a 3D solid. MSG gives its
   constitutive law.
 - The displacement inside the SG is that of the macroscopic model plus a fluctuation $w$, the unknown of the SG
   problem (Yu 2025, Sec. 7.2).
@@ -23,7 +23,7 @@ $\langle\langle\cdot\rangle\rangle$ the integral over the SG.
 |---|---|---|---|---|
 | beam | 1 | Euler-Bernoulli $4\times4$ | Timoshenko $6\times6$ | 2 or 3 |
 | plate | 2 | Kirchhoff-Love $6\times6$ ($A$, $B$, $D$) | Reissner-Mindlin $8\times8$ (adds $G$) | 1, 2 or 3 |
-| 3-D solid | 3 | Cauchy continuum $6\times6$ | | 1, 2 or 3 |
+| 3D solid | 3 | Cauchy continuum $6\times6$ | | 1, 2 or 3 |
 
 ## Reading order
 

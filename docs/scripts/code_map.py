@@ -9,6 +9,7 @@ import ast
 import collections
 import json
 import os
+import re
 import struct
 import sys
 
@@ -29,7 +30,7 @@ STEPS = [
      "The solid route: periodicity check, element tables, the system columns of the operators, the solve, the law "
      "algebra (classical, Timoshenko, Reissner-Mindlin), the thermal and mass blocks."),
     ("Shell route", "sg_homo.homo_shell", 1,
-     "The shell route: the layup SGs of the walls (1-D solid SGs), the wall strips and junctions, the shell system, "
+     "The shell route: the layup SGs of the walls (1D solid SGs), the wall strips and junctions, the shell system, "
      "the solve and the law. A segment that is not periodic along the beam axis solves its two ends first as short "
      "periodic strips (segment_end_strips) and prescribes their fields on the segment, as the solid route does."),
     ("Dehomogenization", "sg_dehom.msg_dehom", 1,
@@ -270,7 +271,7 @@ def main(argv):
              "inside a function). The finite-element core `fe_jax` is imported by `sg_mesh`, `sg_elements`, "
              "`sg_assembly`, `sg_nonlinear` and `sg_solvers/cg_cheb`.", "",
              module_table(tree, imports), ""]
-    open(out, "w").write("\n".join(page))
+    open(out, "w").write(re.sub(r"\b([123])-D\b", r"\1D", "\n".join(page)))   # 1D, 2D, 3D on the page
     if len(argv) > 4:
         report(nodes, calls, callers, argv[4])
     print("wrote", out)

@@ -110,7 +110,7 @@ flowchart LR
 
 ## Shell route
 
-The shell route: the layup SGs of the walls (1-D solid SGs), the wall strips and junctions, the shell system, the solve and the law. A segment that is not periodic along the beam axis solves its two ends first as short periodic strips (segment_end_strips) and prescribes their fields on the segment, as the solid route does.
+The shell route: the layup SGs of the walls (1D solid SGs), the wall strips and junctions, the shell system, the solve and the law. A segment that is not periodic along the beam axis solves its two ends first as short periodic strips (segment_end_strips) and prescribes their fields on the segment, as the solid route does.
 
 ```{mermaid}
 flowchart LR
@@ -208,11 +208,11 @@ Each module of `src/opensg`, its role and the opensg modules it imports (at the 
 | `sg_homo` | linear homogenization of one SG: its constitutive law, read from one yaml. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_mesh`, `sg_solvers`, `sg_solvers/direct`, `sg_types`, `sg_utilities` |
 | `sg_main` | the opensg command and run(yaml). | `sg_dehom`, `sg_errors`, `sg_failure`, `sg_homo`, `sg_nonlinear`, `sg_solvers`, `sg_utilities`, `sg_write` |
 | `sg_mesh` | basis and quadrature tables, basix node order, element batches of mixed meshes and the boundary SGs of an aperiodic direction. | `sg_elements`, `sg_errors` |
-| `sg_nonlinear` | geometrically nonlinear classical beam on a 2-D cross-section SG meshed with solid elements. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_homo`, `sg_main`, `sg_mesh`, `sg_solvers`, `sg_utilities` |
+| `sg_nonlinear` | geometrically nonlinear classical beam on a 2D cross-section SG meshed with solid elements. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_homo`, `sg_main`, `sg_mesh`, `sg_solvers`, `sg_utilities` |
 | `sg_solvers` | linear solvers of the fluctuation system K X = B, one interface (make_solver -> solve). | `sg_constraints`, `sg_errors`, `sg_solvers/cg_amg`, `sg_solvers/cg_cheb`, `sg_solvers/direct` |
 | `sg_solvers/cg_amg` | smoothed-aggregation AMG (pyamg setup) preconditioned CG in jax, fine level element by element on GPU. | `sg_solvers/cg_cheb` |
 | `sg_solvers/cg_cheb` | block-Jacobi + Chebyshev preconditioned CG, matrix-free on the element tangents. | - |
 | `sg_solvers/direct` | stiffness csr from the element tangents and a sparse direct solve, one factorization per system. | `sg_errors` |
 | `sg_types` | the SG and the homogenization result as typed objects. | - |
-| `sg_utilities` | SG input and its key table, materials, element properties, the 1-D layup SG, profiling, batch run. | `sg_constitutive`, `sg_errors`, `sg_main`, `sg_solvers`, `sg_types` |
+| `sg_utilities` | SG input and its key table, materials, element properties, the 1D layup SG, profiling, batch run. | `sg_constitutive`, `sg_errors`, `sg_main`, `sg_solvers`, `sg_types` |
 | `sg_write` | the files of an opensg run: .out, .ech, dehomogenization and nonlinear text tables, VTU files. | `sg_constitutive`, `sg_constraints`, `sg_elements`, `sg_errors`, `sg_mesh`, `sg_utilities` |
