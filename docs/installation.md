@@ -48,14 +48,14 @@ JAX takes the GPU when one is visible and the CUDA build of JAX is installed (`p
 
 ## Dependencies
 
-The list of `pyproject.toml`. The first block is the list of the finite-element core femx, kept as femx has it.
+The list of `pyproject.toml`. The first block is the list of the finite-element core FEMx, kept as FEMx has it.
 The three packages marked "OpenSG" are what OpenSG adds on top.
 
 | package | used by |
 |---|---|
 | fenics-basix | reference bases and quadrature of `fe_jax` and `sg_mesh` |
 | flax, jax, jaxopt | `fe_jax` and every kernel of `sg_assembly` |
-| libigl, matplotlib, meshio, mpi4py, numba, psutil | the femx list |
+| libigl, matplotlib, meshio, mpi4py, numba, psutil | the FEMx list |
 | numpy, scipy | arrays, sparse matrices, SuperLU |
 | pyyaml (OpenSG) | the SG yaml reader `sg_utilities.read_sg` |
 | pypardiso (OpenSG) | the direct solver (PARDISO), the default |

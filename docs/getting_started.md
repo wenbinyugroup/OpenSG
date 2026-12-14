@@ -42,7 +42,7 @@ $ opensg beam_prism_quad4_r0.yaml
   (1D,  2D  or  3D)  or  shell  elements  (line or surface), it computes the
   constitutive  law of a beam, plate or solid model (homogenization) and the
   local  strain  and stress fields in the SG (dehomogenization). The code is
-  built on the femx backend (AFRL).
+  built on the FEMx backend (AFRL) using JAX.
 
   Open source under the Apache License 2.0: free to use, modify and share.
 ==============================================================================
