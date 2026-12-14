@@ -30,7 +30,8 @@ STEPS = [
      "algebra (classical, Timoshenko, Reissner-Mindlin), the thermal and mass blocks."),
     ("Shell route", "sg_homo.homo_shell", 1,
      "The shell route: the layup SGs of the walls (1-D solid SGs), the wall strips and junctions, the shell system, "
-     "the solve and the law."),
+     "the solve and the law. A segment that is not periodic along the beam axis solves its two ends first as short "
+     "periodic strips (segment_end_strips) and prescribes their fields on the segment, as the solid route does."),
     ("Dehomogenization", "sg_dehom.msg_dehom", 1,
      "`msg_dehom` turns each load case into macro strains, then recovers the local strain and stress, by the solid "
      "route or by the two-step shell route (wall resultants, then the plies)."),

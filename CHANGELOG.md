@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Tapered (aperiodic) shell surface segments for the beam law: `homo_shell` solves each end as a short periodic strip
+  of the segment's elements (`sg_mesh.segment_end_strips`), prescribes its $V_0$ and $V_1$ on the end nodes and hands
+  over the end drilling multipliers. A prismatic segment gives the periodic law on both routes (+-45 tube 3e-14). On
+  the BAR-URC blade segment the shell law follows the solid segment within the shell-vs-solid difference of its two
+  end sections.
+- Tutorials: tapered shell segment (shell against solid, both ends then the segment), shell cross section (line
+  elements against VABS and OpenSG FEniCSx), tapered solid segment against OpenSG FEniCSx with its two end faces.
+- `tests/data/tutorials/<id>/`: the input yaml, load file and reference result of every tutorial.
+
 ## 2.4.0 (2026-12-14)
 
 OpenSG 2.4.0 is a rebuild of the homogenization code from first principles on new modules. Every function is used by

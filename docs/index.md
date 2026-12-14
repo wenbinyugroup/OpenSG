@@ -17,7 +17,7 @@ elements) and the macro model (`n_model`, `refined`):
 
 | `n_model` | `refined: 0` | `refined: 1` | SG meshes |
 |---|---|---|---|
-| 1 beam | Euler-Bernoulli 4x4 $[\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}]$ | Timoshenko 6x6 $[\varepsilon_{11}\ \gamma_{12}\ \gamma_{13}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}]$ | 2-D cross-section (solid), 3-D segment (solid, periodic or aperiodic), line-element cross-section (shell), surface-element segment (shell) |
+| 1 beam | Euler-Bernoulli 4x4 $[\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}]$ | Timoshenko 6x6 $[\varepsilon_{11}\ \gamma_{12}\ \gamma_{13}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}]$ | 2-D cross-section (solid), 3-D segment (solid, periodic or aperiodic), line-element cross-section (shell), surface-element segment (shell, periodic or aperiodic) |
 | 2 plate | Classical plate 6x6 $[N_{11}\ N_{22}\ N_{12}\ M_{11}\ M_{22}\ M_{12}]$ | Reissner-Mindlin 8x8 $[\dots\ Q_{1}\ Q_{2}]$ | 1-D layup, 2-D or 3-D solid SG |
 | 3 solid | Cauchy continuum 6x6 $[\varepsilon_{11}\ \varepsilon_{22}\ \varepsilon_{33}\ 2\varepsilon_{23}\ 2\varepsilon_{13}\ 2\varepsilon_{12}]$ | (not used) | 1-D, 2-D or 3-D solid SG, line-element or surface-element shell SG |
 

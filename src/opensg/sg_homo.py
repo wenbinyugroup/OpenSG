@@ -14,15 +14,15 @@ import jax.numpy as jnp
 
 from opensg.sg_assembly import (conduction_system, gamma_l_columns, shell_C_ess, shell_system, shell_system_columns,
                                 solid_system, thermal_columns)
-from opensg.sg_constitutive import (classical, conductivity_law, mass_law, rm_first_order_rhs, rm_H_blocks,
+from opensg.sg_constitutive import (_STRAIN_LENGTH, classical,conductivity_law, mass_law, rm_first_order_rhs, rm_H_blocks,
                                     rm_plate_law, scale_back, tapered_timoshenko, thermal_entries, timoshenko,
-                                    timoshenko_rhs, unit_scale)
+                                    timoshenko_from_blocks, timoshenko_rhs, unit_scale)
 from opensg.sg_constraints import (boundary_values, detect_periodicity, dirichlet_lift, expand_columns, macro_axes,
                                    lagrange_parts, periodic_remap, reduced_node_map, restore_dirichlet,
                                    rigid_body_rows, rigid_link_rows, shell_constraint_rows)
 from opensg.sg_errors import InputError, MeshError
 from opensg.sg_mesh import (build_batches, is_line_mesh, line_junctions, line_order, line_strip, segment_axis,
-                            segment_end_sections, sg_measure, shell_batches, solid_end_faces, strip_tables,
+                            segment_end_strips, sg_measure, shell_batches, solid_end_faces, strip_tables,
                             surface_e1, type_groups)
 from opensg.sg_solvers import make_solver
 from opensg.sg_solvers.direct import assemble_csr
@@ -31,9 +31,6 @@ from opensg.sg_utilities import element_sections, layup_sgs, material_arrays, pe
 
 _BEAM_AXES = (2, 0, 1)          # solver (x1, x2, x3) of a 3-D beam SG = mesh (z, x, y)
 _ROW_LENGTH_SHELL = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])     # w1 w2 w3 are lengths, om1 om2 om3 are not
-APERIODIC_SHELL_SEGMENT = ("the aperiodic shell surface segment is not in this release, use a periodic segment or a "
-                           "solid segment")
-
 
 def msg_homo(yaml_path):
     """Constitutive law of the SG of one yaml.
@@ -249,8 +246,6 @@ def homo_shell(sg, n_model, refined, solver):
 
     Raises
     ------
-    NotImplementedError
-        A surface segment of the beam model is aperiodic along its axis (tapered, or aperiodic: 1).
     InputError
         reference outside 0 to 1, or an n_model the shell route does not take.
     MeshError
@@ -322,8 +317,6 @@ def homo_shell(sg, n_model, refined, solver):
                                         sg.aperiodic)
             if n_model == 3 and any(rep["decision"] == "aperiodic" for rep in report.values()):
                 raise MeshError("a surface-element SG of the solid model must be periodic along x1, x2 and x3")
-            if n_model == 1 and report[ax]["decision"] == "aperiodic":
-                raise NotImplementedError(APERIODIC_SHELL_SEGMENT)
         with stage("mesh tables"):
             batches = shell_batches(cells, points / L)
             e1_ed = surface_e1(points, cells, sg.orientation)  # material frame: e1 on the tangent plane, e2 = n x e1
@@ -342,23 +335,50 @@ def homo_shell(sg, n_model, refined, solver):
             red_points_vd[reduced_node_map(dof_map, 6)] = points
             if report[ax]["decision"] == "aperiodic":
                 with stage("periodicity"):
-                    faces = segment_end_sections(points, cells, ax)
+                    faces = segment_end_strips(points, cells, ax)
                 frames_e9 = np.asarray(sg.orientation, float).reshape(-1, 9)
                 end_results = [homo_shell(replace(sg, header=dict(sg.header, aperiodic=0), nodes=face["points"],
-                                                  cells=face["cells"].tolist(), orientation=frames_e9[face["parent"]],
+                                                  cells=face["cells"], orientation=frames_e9[face["parent"]],
                                                   sets={"element": [dict(name=s.get("elementSet"), labels=(
                                                       np.flatnonzero(sec[face["parent"]] == k) + 1).tolist())
                                                       for k, s in enumerate(sg.sections)]}), 1, refined, solver)
                                for face in faces]
-                for end in end_results:     # V0, V1 of the end cross-sections in the units of the solve
+                for end in end_results:     # V0, V1 of the end strips in the units of the solve
                     scale_back(end, 1, 1.0 / L, 1.0, np.tile(_ROW_LENGTH_SHELL, len(end["V0"]) // 6))
+
+                def end_field(key):
+                    """Dirichlet dofs and values of one field of the end strips on the segment end nodes.
+
+                    Parameters
+                    ----------
+                    key : str
+                        V0 or V1.
+
+                    Returns
+                    -------
+                    dep_u : ndarray of int64, shape (n_dep,)
+                        End dofs of the segment.
+                    v_uh : ndarray, shape (n_dep, H)
+                        Their values.
+                    """
+                    return boundary_values([expand_columns(end[key], len(face["points"]), end["periodicity"],
+                                                           6)[:6 * len(face["nodes"])]
+                                            for end, face in zip(end_results, faces)],
+                                           [face["nodes"] for face in faces], 6, reduced_node_map(dof_map, 6))
                 with stage("constraint rows"):
-                    dep_u, v0_uh = boundary_values([end["V0"][:6 * len(face["nodes"])]
-                                                    for end, face in zip(end_results, faces)],
-                                                   [face["nodes"] for face in faces], 6, reduced_node_map(dof_map, 6))
-                    v1_uh = None if not refined else boundary_values(
-                        [end["V1"][:6 * len(face["nodes"])] for end, face in zip(end_results, faces)],
-                        [face["nodes"] for face in faces], 6, reduced_node_map(dof_map, 6))[1]
+                    dep_u, v0_uh = end_field("V0")
+                    v1_uh = end_field("V1")[1] if refined else None
+                    # drilling multipliers of the end nodes from the strips: mu = mu_phys / (E L^(1 + p_h)) for V0,
+                    # L^(2 + p_h) for V1, so each strip value goes over with (E_s / E) (L_s / L)^(1 + p_h (+ 1))
+                    p_h = np.array(_STRAIN_LENGTH[(1, 4)], float)
+                    mu_end = {k: np.zeros((n // 6, 4)) for k in ("mu0", "mu1")}
+                    for end, face in zip(end_results, faces):
+                        if end.get("drill") is None:
+                            continue
+                        d, red_m = end["drill"], reduced_node_map(dof_map, 6)[face["nodes"]]
+                        for k, extra in (("mu0", 1.0), ("mu1", 2.0)):
+                            mu_end[k][red_m] = d[k][:len(face["nodes"])] * (d["E"] / E) * (d["L"] / L) ** (
+                                extra + p_h)
         else:
             omega = float(sg.omega) if sg.omega is not None else \
                 sg_measure(points, (0, 1, 2))
@@ -382,6 +402,7 @@ def homo_shell(sg, n_model, refined, solver):
                 raise MeshError("every node of the segment lies on an end cross-section: mesh the segment with at "
                                 "least two elements along its axis")
             Cl_uk, Ce_kh = rows["Cl"][:, free_v], rows["Ce"][free_v]
+            Cd_all_uk, Cl_all_uk = C_uk[:, :n // 6], rows["Cl"]    # drilling columns of every node, the ends one-sided
             C_uk = sp.hstack([C_uk[:, free_v], sp.csc_matrix((np.ones(len(dep_u)), (dep_u, np.arange(len(dep_u)))),
                                                              shape=(n, len(dep_u)))], format="csc")
             n_drill = len(free_v)
@@ -413,17 +434,18 @@ def homo_shell(sg, n_model, refined, solver):
                                         np.zeros((len(dep_u), B_uh.shape[1]))]))
                 return restore_dirichlet(solve(dirichlet_lift(K_csr, B_uh, dep_u, v_uh) - K_csr @ Xg_uh) + Xg_uh,
                                          dep_u, v_uh)
-            V0_uh = solve_ends(-Dhe_uh, -Ce_kh, v0_uh)
-            mu0_kh = mult(-Dhe_uh - K_csr @ V0_uh)[:n_drill]
+            # the end-node drilling rows stay out, their handed-over multipliers load the inside nodes
+            B0_uh = -Dhe_uh - Cd_all_uk @ mu_end["mu0"]
+            V0_uh = solve_ends(B0_uh, -Ce_kh, v0_uh)
+            mu0_vh = mu_end["mu0"].copy()
+            mu0_vh[free_v] = mult(B0_uh - K_csr @ V0_uh)[:n_drill]
         else:
             solve = make_solver(solver, J_euu=J_euu, n_unique=n, ndof=6, C=C_uk, g=g_kh, modes=rows.get("Psi"))
             V0_uh = solve(-Dhe_uh)
     with stage("law"):
         if n_model == 3:
             law_hh = np.asarray(classical(D_bar_hh, Dhe_uh, V0_uh, omega_s))
-        elif faces:                 # K V0 = -Dhe holds on the free rows only
-            law_hh = (D_bar_hh + V0_uh.T @ Dhe_uh + mu0_kh.T @ Ce_kh) / omega_s
-        else:
+        else:                       # the energy of V0 itself (Dirichlet ends: K V0 = -Dhe on the free rows only)
             KV0_uh = shell_system_columns(batches, n, n_model, perm, V0_uh)
             law_hh = (D_bar_hh + V0_uh.T @ Dhe_uh + Dhe_uh.T @ V0_uh + V0_uh.T @ KV0_uh) / omega_s
     res = dict(const_law=0.5 * (law_hh + law_hh.T), V0=V0_uh, V1=None, periodicity=report)
@@ -432,15 +454,20 @@ def homo_shell(sg, n_model, refined, solver):
         with stage("assembly"):
             gamma_cols = gamma_l_columns(dict(batches=batches, n=n, perm=perm), 1, V0_uh)
         with stage("solve"):
-            top_uh = gamma_cols["Dhl1TV0"] + Cl_uk @ mu0_kh + gamma_cols["Dl1e"]
-            V1_uh = solve_ends(top_uh - gamma_cols["Dhl1V0"], -(Cl_uk.T @ V0_uh), v1_uh)
-            mu1_kh = mult(top_uh - gamma_cols["Dhl1V0"] - K_csr @ V1_uh)[:n_drill]
+            top_uh = gamma_cols["Dhl1TV0"] + Cl_all_uk @ mu0_vh + gamma_cols["Dl1e"]
+            B1_uh = top_uh - gamma_cols["Dhl1V0"] - Cd_all_uk @ mu_end["mu1"]
+            V1_uh = solve_ends(B1_uh, -(Cl_uk.T @ V0_uh), v1_uh)
+            mu1_vh = mu_end["mu1"].copy()
+            mu1_vh[free_v] = mult(B1_uh - K_csr @ V1_uh)[:n_drill]
         with stage("law"):
-            D6_hh = np.asarray(tapered_timoshenko(res["const_law"], np.vstack([V0_uh, mu0_kh]),
-                                                  np.vstack([V1_uh, mu1_kh]),
-                                                  np.vstack([gamma_cols["Dhl1V0"], Cl_uk.T @ V0_uh]),
-                                                  np.vstack([top_uh, np.zeros((n_drill, 4))]),
-                                                  V0_uh.T @ gamma_cols["Dl11V0"], omega_s))
+            # the energy blocks of the periodic route with the multipliers of every node (inside and handed over)
+            V0m_uh, V1m_uh = np.vstack([V0_uh, mu0_vh]), np.vstack([V1_uh, mu1_vh])
+            top_m_uh = np.vstack([top_uh, np.zeros((n // 6, 4))])
+            C_tim_hh = V0_uh.T @ gamma_cols["Dl11V0"] + V1m_uh.T @ (
+                np.vstack([gamma_cols["Dhl1V0"], Cl_all_uk.T @ V0_uh]) + top_m_uh)
+            B_tim_hh = top_m_uh.T @ V0m_uh / omega_s
+            D6_hh = np.asarray(timoshenko_from_blocks(res["const_law"], B_tim_hh,
+                                                      0.5 * (C_tim_hh + C_tim_hh.T) / omega_s))
             res.update(const_law=0.5 * (D6_hh + D6_hh.T), V1=V1_uh)
     elif n_model == 1 and refined:
         # Timoshenko: the fluctuations carry the drilling multipliers mu, V1 solved with the same rows
@@ -469,6 +496,12 @@ def homo_shell(sg, n_model, refined, solver):
                                             DhlTV0Dle_uh / omega_s, Psi_ur, Dc_ur)
             D6_hh = np.asarray(D6_hh)
             res.update(const_law=0.5 * (D6_hh + D6_hh.T), V1=np.asarray(V1_uh)[:n])
+    if n_model == 1 and not line and not faces:     # drilling multipliers of each input node, units L and E
+        if not refined:
+            mu0_kh = lagrange_parts(C_uk)[0](-Dhe_uh - KV0_uh)[:n_drill]
+            mu1_kh = np.zeros_like(mu0_kh)
+        red_v = reduced_node_map(dof_map, 6)
+        res["drill"] = dict(mu0=mu0_kh[red_v], mu1=mu1_kh[red_v], L=L, E=E)
     scale_back(res, n_model, L, E, np.tile(_ROW_LENGTH_SHELL, n // 6))
     cols_3 = list(perm[1:]) if line else list(perm)        # beam model: the cross-section axes last
     points_in_vd = np.asarray(sg.nodes, float)[:, :3]   # the input mesh

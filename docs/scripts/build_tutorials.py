@@ -77,9 +77,9 @@ CASES = [
          text="A 2-D SG of the cross section at station s10 of the IEA wind turbine blade, meshed with solid "
               "elements: the skin laminates, the two spar caps and the shear webs, homogenized to the Timoshenko "
               "beam constitutive law. The mesh is the PreVABS mesh of the section at mesh size 0.05 (6,658 elements), and "
-              "the reference is VABS on the finer PreVABS mesh of the same section (mesh size 0.01, 55,399 elements).",
+              "the reference is VABS on the same mesh.",
          src=("file", IEA_S10),
-         ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10.sg.K"), block=K_TIMO),
+         ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10_coarse.sg.K"), block=K_TIMO),
          dehom=dict(kind="force", columns="F1 F2 F3 M1 M2 M3", rows=unit_rows(6, 1.0), plot=5,
                     plot_text="load case 5, the bending moment M2 = 1 about the x2 axis (the chord direction), the "
                               "flapwise bending of the blade")),
@@ -154,7 +154,7 @@ CASES = [
               "is VABS on the solid mesh of the same section, so the differences are those of the shell model of "
               "the walls.",
          src=("test", "shell", "line_iea22_r020_refined"), add=["reference: 0.5"],
-         ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10.sg.K"), block=K_TIMO)),
+         ref=dict(kind="vabs", path=os.path.join(CASE_DIR, "airfoil_section", "iea_s10_coarse.sg.K"), block=K_TIMO)),
     # ---- msg_shell, solid
     dict(id="cellular_solid", group="msg_shell_solid", title="Cellular solid",
          text="A 2-D SG of a cellular solid with walls inclined at 15 degrees, made of shell line elements, "
@@ -185,7 +185,7 @@ CASES = [
               "of each and the time SwiftComp took for the same SG.",
          src=("test", "solid", "plate_rhc_tri3_r1")),
 ]
-EXTRA = {"msg_solid_beam": ["failure"]}    # pages written by hand (docs/tutorials/failure.ipynb), kept and listed
+EXTRA = {"msg_solid_beam": ["failure"], "msg_shell_beam": ["tapered_shell_segment", "shell_cross_section"]}    # pages written by hand (docs/tutorials/failure.ipynb), kept and listed
 HOLD = {"airfoil_section_shell": "waits for the IEA blade input file"}     # cases left out of the pages
 CASES = [c for c in CASES if c["id"] not in HOLD]
 BY_ID = {c["id"]: c for c in CASES}
@@ -904,8 +904,47 @@ def ref_name(res):
     return REF_NAME[res["comparison"][0]["kind"]] if res["comparison"] else "the reference"
 
 
+KIT = os.path.join(SC_BENCH, "tutorial_timing")      # timing kit of the reference codes, run by the user
+KIT_RUN = {"airfoil_section": ("vabs", "vabs", "iea_s10_coarse.sg")}   # tutorial: (tool folder, name in timing.txt, deck)
+KIT_SKIP = {"tapered_segment"}                       # its SwiftComp run is a different model, kept out of the page
+
+
+def kit_time(cid):
+    """Seconds of the reference run of one tutorial in the timing kit (the last run listed), or None.
+
+    Parameters
+    ----------
+    cid : str
+        Tutorial id.
+
+    Returns
+    -------
+    float or None
+    """
+    import datetime
+    ref = BY_ID[cid].get("ref") or {}
+    if ref.get("kind") == "fenicsx":                 # the OpenSG FEniCSx table states its solve time
+        m = re.search(r"solve time ([0-9.]+) s", open(ref["path"]).read())
+        return float(m.group(1)) if m else None
+    if cid in KIT_SKIP:
+        return None
+    tool, name, deck = KIT_RUN.get(cid, ("swiftcomp", cid, None))
+    p = os.path.join(KIT, tool, "timing.txt")
+    if not os.path.exists(p):
+        return None
+    t = None
+    for line in open(p, errors="replace"):
+        w = line.split()
+        if len(w) == 8 and w[0] == name and (deck is None or w[1] == deck):
+            a, b = (datetime.datetime.strptime("%s %s" % (w[k], w[k + 1][:11]), "%m/%d/%Y %H:%M:%S.%f")
+                    for k in (3, 6))
+            t = (b - a).total_seconds()
+    return t
+
+
 def ref_time(res):
-    return next((x["ref_s"] for x in res["comparison"] if x.get("ref_s") is not None), None)
+    t = next((x["ref_s"] for x in res["comparison"] if x.get("ref_s") is not None), None)
+    return t if t is not None else kit_time(res["id"])
 
 
 def solver_table(res):
@@ -1124,8 +1163,8 @@ def pages():
         f.write(INDEX)
     comp = ("# Comparison with SwiftComp and VABS\n\nOne line per tutorial. Largest difference: the largest 100 "
             "|OpenSG - reference| / |reference| over the unique entries with |reference| >= max|reference| / 1000. "
-            "OpenSG time: the time the opensg command prints, second call in one Python session. Reference time: begin and end times of the SwiftComp "
-            "log where one is stored (%s).\n\n| tutorial | element | elements | dofs | reference | largest %% "
+            "OpenSG time: the time the opensg command prints, second call in one Python session. Reference time: start to end of the SwiftComp or VABS run in the "
+            "timing kit, run on a Windows desktop computer, not the server OpenSG ran on (%s).\n\n| tutorial | element | elements | dofs | reference | largest %% "
             "difference | OpenSG time (s) | reference time (s) |\n|---|---|---|---|---|---|---|---|\n" % TIMING)
     for c, res in allres:
         pct = max((shown(x)[1] for x in res["comparison"]), default=None)

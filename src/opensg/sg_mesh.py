@@ -546,6 +546,68 @@ def _end_contours(points, cells, ax):
     return g[0], g[1]
 
 
+def segment_end_strips(points, cells, ax):
+    """The two end cross-sections of a 3-D shell segment as prismatic surface strips periodic along the axis.
+
+    Each end contour is moved into its mean plane and extruded along the axis, toward the inside of the segment, by
+    its largest extent across the axis: one element per contour edge, of the same order as the edge (4-node from a
+    2-node edge, 8- or 9-node from a 3-node edge, as the segment element). The periodic beam law of a strip gives the
+    end cross-section V0 and V1 in the trace space of the segment elements, so a prismatic segment run through its
+    two ends gives the law of its periodic route.
+
+    Parameters
+    ----------
+    points : array_like, shape (V, 3)
+        Node coordinates.
+    cells : list of list of int
+        Surface elements, gmsh order.
+    ax : int
+        Beam axis.
+
+    Returns
+    -------
+    (lo, hi) : tuple of dict
+        Keys of each: ``nodes`` (M,) segment node of each section node, ``points`` (2M + k, 3) the section nodes
+        (in its mean plane), the same nodes moved along the axis, then the k middle-layer nodes of 3-node edges,
+        ``cells`` (list of list of int) strip elements, gmsh order, ``parent`` (e,) segment element of each.
+
+    Raises
+    ------
+    MeshError
+        The two end cross-sections share nodes.
+    """
+    points = np.asarray(points, float)
+    cross = [k for k in range(3) if k != ax]
+    out = []
+    for side, contour in enumerate(_end_contours(points, cells, ax)):
+        used_m = np.unique([v for e, _ in contour for v in e]).astype(np.int64)
+        g2l_v = np.full(len(points), -1, np.int64)
+        g2l_v[used_m] = np.arange(len(used_m))
+        ring_m3 = points[used_m].copy()
+        ring_m3[:, ax] = ring_m3[:, ax].mean()
+        shift_3 = np.zeros(3)
+        shift_3[ax] = (1.0 if side == 0 else -1.0) * float(np.ptp(ring_m3[:, cross], axis=0).max())
+        m = len(used_m)
+        mid_l = np.unique([g2l_v[v] for e, _ in contour if len(e) == 3 for v in e]).astype(np.int64)
+        mid_of = np.full(m, -1, np.int64)
+        mid_of[mid_l] = 2 * m + np.arange(len(mid_l))
+        strip, parent = [], []
+        for e, k in contour:
+            a, b = g2l_v[e[0]], g2l_v[e[1]]
+            if len(e) == 2:
+                strip.append([a, b, b + m, a + m])
+            else:
+                c = g2l_v[e[2]]
+                quad = [a, b, b + m, a + m, c, mid_of[b], c + m, mid_of[a]]
+                strip.append(quad + [mid_of[c]] if len(cells[k]) == 9 else quad)
+            parent.append(k)
+        out.append(dict(nodes=used_m, points=np.vstack([ring_m3, ring_m3 + shift_3, ring_m3[mid_l] + 0.5 * shift_3]),
+                        cells=[[int(v) for v in q] for q in strip], parent=np.array(parent, np.int64)))
+    if np.intersect1d(out[0]["nodes"], out[1]["nodes"]).size:
+        raise MeshError("the two end cross-sections share nodes: the segment has no extent along its axis")
+    return out[0], out[1]
+
+
 def segment_end_sections(points, cells, ax):
     """The two end cross-sections of a 3-D shell segment as line-element SGs of 3-node elements.
 
