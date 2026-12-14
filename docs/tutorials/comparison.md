@@ -5,7 +5,7 @@ One line per tutorial. Largest difference: the largest 100 |OpenSG - reference| 
 | tutorial | element | elements | dofs | reference | largest % difference | OpenSG time (s) | reference time (s) |
 |---|---|---|---|---|---|---|---|
 | [Airfoil section](airfoil_section.ipynb) | tri3 | 6658 | 11835 | VABS | 6.8e-01 | 0.59 | - |
-| [Tapered blade segment](tapered_segment.ipynb) | hex8 | 42974 | 162060 | OpenSG FEniCSx | 6.5e-03 | 27.69 | - |
+| [Tapered blade segment](tapered_segment.ipynb) | hex8 | 42974 | 162060 | OpenSG FEniCSx | 6.5e-03 | 15.48 | - |
 | [Laminate plate](laminate_plate.ipynb) | line5 | 9 | 111 | SwiftComp | 1.0e-06 | 0.030 | 0.26 |
 | [Sandwich plate](sandwich_plate.ipynb) | tri3 | 6640 | 12753 | SwiftComp | 2.3e-06 | 0.44 | 3.10 |
 | [Unidirectional composite](ud_composite.ipynb) | tri3 | 1536 | 2403 | SwiftComp | 2.8e-06 | 0.13 | 1.05 |

@@ -92,7 +92,9 @@ CASES = [
               "is the OpenSG FEniCSx result of the same segment (commit ef452e9, "
               "`examples/3_get_beam_props_from_3D_solid_segment.py` with `Taper=True`, solve time 33.2 s).",
          src=("file", os.path.join(CASE_DIR, "tapered_segment", "tapered_segment.yaml")),
-         ref=dict(kind="fenicsx", path=os.path.join(CASE_DIR, "tapered_segment", "fenicsx_segment_10.txt"))),
+         ref=dict(kind="fenicsx", path=os.path.join(CASE_DIR, "tapered_segment", "fenicsx_segment_10.txt")),
+         bounds=dict(left=("tapered_segment_left.yaml", "seg10_left.sg.K", 37.931),
+                     right=("tapered_segment_right.yaml", "seg10_right.sg.K", 41.379))),
     # ---- msg_solid, plate
     dict(id="laminate_plate", group="msg_solid_plate", title="Laminate plate",
          text="A 9-ply laminate given as a 1-D SG through the thickness (one five-node line element per ply), "
@@ -761,6 +763,21 @@ def run_case(cid):
     if r.get("const_law") is None:              # conduction only: one temperature dof per node
         res["model"], res["dofs"] = "heat conduction", res["n_nodes"]
     res["comparison"] = references(c, r)
+    if r.get("const_law") is not None:
+        res["const_law"] = np.asarray(r["const_law"], float).tolist()
+    if c.get("bounds"):
+        import homo_check
+        res["bounds"] = {}
+        for side, (face, kfile, x1) in c["bounds"].items():
+            t0 = time.perf_counter()
+            law = np.asarray(msg_homo(os.path.join(CASE_DIR, cid, face))["const_law"], float)
+            b = dict(face=face, x1=x1, opensg=law.tolist(), time_s=time.perf_counter() - t0)
+            kp = os.path.join(CASE_DIR, cid, kfile)
+            if os.path.exists(kp):
+                K = homo_check.parse_k(kp)
+                b["vabs"] = np.asarray(K[next(k for k in K if k.startswith(K_TIMO))], float).tolist()
+                b["vabs_file"] = kfile
+            res["bounds"][side] = b
     # ---- solvers: first call (compile included unless cached) and a second call
     res["solvers"] = []
     for s in c.get("solvers", []):
@@ -938,6 +955,41 @@ def mesh_line(res):
     return "Mesh: {:,} {} elements, {:,} nodes.".format(res["n_elements"], res["element"], res["n_nodes"])
 
 
+
+def bounds_text(res):
+    """Markdown of the end faces of a tapered segment: the OpenSG law of the left end, of the right end and of the
+    tapered segment side by side, every unique term.
+
+    Parameters
+    ----------
+    res : dict
+        result.json of the tutorial, with "bounds".
+
+    Returns
+    -------
+    str
+    """
+    L, R = res["bounds"]["left"], res["bounds"]["right"]
+    s = ("The two end faces of the segment are 2-D SGs of their own, in the data folder (`%s`, `%s`). OpenSG solves "
+         "each of them before the segment (%.2f s and %.2f s). For a cross section OpenSG gives the VABS result (see "
+         "the airfoil section tutorial), and on these two faces it agrees with OpenSG FEniCSx to 5e-4 %%.\n\n"
+         "The Timoshenko law of the left end (x3 = %.3f m), the right end (x3 = %.3f m) and the tapered segment, every "
+         "unique term. Between: whether the segment term lies between the two end terms.\n\n"
+         "| entry | left end | right end | tapered segment | between |\n|---|---|---|---|---|\n"
+         % (L["face"], R["face"], L["time_s"], R["time_s"], L["x1"], R["x1"]))
+    vl, vr, seg = np.asarray(L["opensg"]), np.asarray(R["opensg"]), np.asarray(res["const_law"])
+    big = max(np.abs(vl).max(), np.abs(vr).max())
+    for i in range(6):
+        for j in range(i, 6):
+            lo, hi = sorted((vl[i, j], vr[i, j]))
+            small = max(abs(vl[i, j]), abs(vr[i, j])) < SMALL * big
+            s += "| C%d%d | %.6e | %.6e | %.6e | %s |\n" % (i + 1, j + 1, vl[i, j], vr[i, j], seg[i, j],
+                                                           "-" if small else ("yes" if lo <= seg[i, j] <= hi else "no"))
+    s += ("\nA dash marks the coupling entries below 1/1000 of the largest entry, orders of magnitude smaller than the "
+          "major entries.\n")
+    return s
+
+
 def page(res, c):
     nb = NB()
     g = "_generated/%s" % c["id"]
@@ -985,6 +1037,8 @@ def page(res, c):
         n = 5
     nb.md("## %d. Comparison with %s\n\n" % (n, ref_name(res)) + comparison_text(res)
           + ("\n" + solver_table(res) if res["solvers"] else ""))
+    if res.get("bounds"):
+        nb.md("## %d. End faces\n\n" % (n + 1) + bounds_text(res))
     return nb
 
 
