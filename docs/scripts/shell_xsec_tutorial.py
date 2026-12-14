@@ -145,31 +145,7 @@ def main(repo, src, run):
     shell, solid = read_yaml(files["shell"]), read_yaml(files["solid"])
     figure(shell, solid, os.path.join(gen, "shell_and_solid_sections.png"))
 
-    X, E, es, secs, mats = shell
-    rows = []
-    for s in sorted(secs, key=lambda s: int(s["elementSet"].split("_")[-1])):
-        on = es == s["elementSet"]
-        mid = X[E[on, 2], :2]
-        web = np.ptp(mid[:, 0]) < 0.05
-        where = ("web at x1 = %.2f m" % mid[:, 0].mean()) if web else (
-            "%s wall, x1 %.2f to %.2f m" % ("upper" if mid[:, 1].mean() > 0.05 else "lower" if mid[:, 1].mean() < -0.05
-                                            else "upper and lower", mid[:, 0].min(), mid[:, 0].max()))
-        plies = ", ".join("%s %.4g m %g deg" % (p[0], float(p[1]), float(p[2])) for p in s["layup"])
-        rows.append("| %s | %d | %s | %s | %.4g |" % (s["elementSet"], on.sum(), where, plies,
-                                                    sum(float(p[1]) for p in s["layup"])))
-    layup_table = ("| set | elements | location | plies (outer to inner: material, thickness, angle) | total thickness "
-                   "(m) |\n|---|---|---|---|---|\n" + "\n".join(rows))
-    used = {p[0] for s in secs for p in s["layup"]} | set(solid[2])
-    mrows = []
-    for m in mats:
-        if m["name"] not in used:
-            continue
-        el = m["elastic"]
-        mrows.append("| %s | %s | %s | %s | %g |" % (m["name"], ", ".join("%.4g" % (v / 1e9) for v in el["E"]),
-                                                      ", ".join("%.4g" % (v / 1e9) for v in el["G"]),
-                                                      ", ".join("%.4g" % v for v in el["nu"]), m["density"]))
-    mat_table = ("| material | E1, E2, E3 (GPa) | G12, G13, G23 (GPa) | nu12, nu13, nu23 | density (kg/m^3) |\n"
-                 "|---|---|---|---|---|\n" + "\n".join(mrows))
+    X, E = shell[0], shell[1]
     nl = len(E)
     mesh_shell = "%d line3 shell elements (MITC line), %d nodes" % (nl, len(X))
     mesh_solid = "%d quad4 elements, %d nodes" % (len(solid[1]), len(solid[0]))
@@ -210,11 +186,7 @@ F1 F2 F3 M1 M2 M3 (extension, two shears, torsion, two bendings). No conversion 
 ![shell line SG by layup and solid section by material](_generated/%s/shell_and_solid_sections.png)
 
 Top: the shell line SG, coloured by layup, dots at the nodes. Bottom: the solid section, coloured by material.
-
-%s
-
-%s
-""" % (PAGE, layup_table, mat_table)),
+""" % PAGE),
         md("""
 ## Run it
 
