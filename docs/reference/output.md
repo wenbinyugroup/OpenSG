@@ -27,13 +27,13 @@ Strain order of each law (`sg_main._LAWS`):
 
 | model | `<name>` | order |
 |---|---|---|
-| `n_model: 1`, `refined: 0` | Euler-Bernoulli Beam | eps11 kappa1 kappa2 kappa3 |
-| `n_model: 1`, `refined: 1` | Timoshenko Beam | eps11 gam12 gam13 kappa1 kappa2 kappa3 |
-| `n_model: 2`, `refined: 0` | Classical Plate | N11 N22 N12 M11 M22 M12 |
-| `n_model: 2`, `refined: 1` | Reissner-Mindlin | N11 N22 N12 M11 M22 M12 Q1 Q2 |
-| `n_model: 3` | Cauchy Continuum | 11 22 33 23 13 12 |
+| `n_model: 1`, `refined: 0` | Euler-Bernoulli Beam | $\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ |
+| `n_model: 1`, `refined: 1` | Timoshenko Beam | $\varepsilon_{11}\ \gamma_{12}\ \gamma_{13}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ |
+| `n_model: 2`, `refined: 0` | Classical Plate | $N_{11}\ N_{22}\ N_{12}\ M_{11}\ M_{22}\ M_{12}$ |
+| `n_model: 2`, `refined: 1` | Reissner-Mindlin | $N_{11}\ N_{22}\ N_{12}\ M_{11}\ M_{22}\ M_{12}\ Q_{1}\ Q_{2}$ |
+| `n_model: 3` | Cauchy Continuum | $\varepsilon_{11}\ \varepsilon_{22}\ \varepsilon_{33}\ 2\varepsilon_{23}\ 2\varepsilon_{13}\ 2\varepsilon_{12}$ |
 
-Shear strains are engineering strains (gam12 = 2 eps12). The beam law is per unit length, the plate law per unit
+Shear strains are engineering strains ($\gamma_{12} = 2\varepsilon_{12}$). The beam law is per unit length, the plate law per unit
 area. The units are those of the yaml.
 
 The example (Euler-Bernoulli law of the 8-element prism, 70 GPa, cross-section 0.004 m^2):
@@ -90,8 +90,8 @@ reads back bit for bit. Two comment lines, then per load case:
 
 ## `<base>_nonlinear.txt`
 
-Written by `sg_write.write_nonlinear`: the macro strain [eps11 k1 k2 k3], the stress resultants F = [F1 M1 M2 M3],
-the tangent law C_T at the last converged state, the linear F and law for comparison, one line per load step, and
+Written by `sg_write.write_nonlinear`: the macro strain $[\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}]$, the stress resultants $F = [F_1\ M_1\ M_2\ M_3]$,
+the tangent law $C_T$ at the last converged state, the linear F and law for comparison, one line per load step, and
 the Newton history (step, iteration, relative residual). Numbers in `%24.16E`.
 
 ## VTU files for ParaView

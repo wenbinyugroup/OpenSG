@@ -150,7 +150,7 @@ def test_run_all_steps(tmp_path, capsys):
     C_T = np.array([[float(x) for x in ln.split()] for ln in lines[i + 1:i + 5]])
     assert np.array_equal(C_T, out["nonlinear"]["C_T"])
     screen = capsys.readouterr().out
-    assert "OpenSG: multiscale modeling code" in screen and " Homogenization computed" in screen and " Dehomogenization computed" in screen
+    assert M._banner() in screen and " Homogenization computed" in screen and " Dehomogenization computed" in screen
     assert " Nonlinear analysis computed" in screen and screen.rstrip().splitlines()[-1].startswith(" Time taken:")
     assert screen.count(" Output:") == 2 and M.main([str(p), "D"]) == 0
     assert "stored in" not in screen and "saved in" not in screen

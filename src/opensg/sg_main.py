@@ -218,7 +218,7 @@ def run(path, prof=False, mode="H"):
                                    and not {"cells", "mat_id"} & set(hdr) else "solid")).lower() == "shell"
     base, name = os.path.splitext(path)[0], os.path.basename(path)
     stem = os.path.basename(base)
-    print(BANNER)
+    print(_banner())
     print()
     out = dict(homo=None, dehom=None, nonlinear=None, failure=None)
     if mode == "F":
@@ -284,13 +284,51 @@ def run(path, prof=False, mode="H"):
     return out
 
 
-BANNER = """ =====================================================================
-  OpenSG: multiscale modeling code of composite structures and materials,
-  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.
-  It computes the constitutive law of a beam, plate or solid model from a
-  Structure Genome (homogenization) and the local fields in it (dehomogenization).
-  Open source under the Apache License 2.0: free to use, modify and share.
- ====================================================================="""
+_WIDTH = 78
+_ABOUT = ("OpenSG is a multiscale modeling code for composite structures and materials, developed by the Multiscale "
+          "Structural Mechanics Laboratory at Purdue University. From a Structure Genome (SG) meshed with solid "
+          "elements (1-D, 2-D or 3-D) or shell elements (line or surface), it computes the constitutive law of a "
+          "beam, plate or solid model (homogenization) and the local strain and stress fields in the SG "
+          "(dehomogenization).")
+_LICENSE = "Open source under the Apache License 2.0: free to use, modify and share."
+
+
+def _justify(text, width):
+    """Lines of one paragraph filled to width, every line but the last justified on both edges.
+
+    Parameters
+    ----------
+    text : str
+        One paragraph.
+    width : int
+        Line width in characters.
+
+    Returns
+    -------
+    list of str
+    """
+    import textwrap
+    lines = textwrap.wrap(text, width)
+    out = []
+    for line in lines[:-1]:
+        words = line.split()
+        gap, extra = divmod(width - sum(len(w) for w in words), len(words) - 1)
+        out.append("".join(w + " " * (gap + (k < extra)) for k, w in enumerate(words[:-1])) + words[-1])
+    return out + lines[-1:]
+
+
+def _banner():
+    """Banner the command prints: name and version, the justified description and the licence, between rules.
+
+    Returns
+    -------
+    str
+    """
+    from opensg import __version__
+    rule = "=" * _WIDTH
+    title = ("OpenSG %s" % __version__).center(_WIDTH).rstrip()
+    body = ["  " + ln for ln in _justify(_ABOUT, _WIDTH - 4)]
+    return "\n".join([rule, title, "-" * _WIDTH] + body + ["", "  " + _LICENSE, rule])
 
 
 def _step(name, seconds, files):

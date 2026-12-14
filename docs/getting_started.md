@@ -33,13 +33,18 @@ Every key is listed in {doc}`reference/input`. Run it with
 
 ```console
 $ opensg beam_prism_quad4_r0.yaml
- =====================================================================
-  OpenSG: multiscale modeling code of composite structures and materials,
-  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.
-  It computes the constitutive law of a beam, plate or solid model from a
-  Structure Genome (homogenization) and the local fields in it (dehomogenization).
+==============================================================================
+                                 OpenSG 2.4.0
+------------------------------------------------------------------------------
+  OpenSG  is  a  multiscale  modeling  code  for  composite  structures  and
+  materials,  developed by the Multiscale Structural Mechanics Laboratory at
+  Purdue University. From a Structure Genome (SG) meshed with solid elements
+  (1-D,  2-D  or  3-D)  or shell elements (line or surface), it computes the
+  constitutive  law of a beam, plate or solid model (homogenization) and the
+  local strain and stress fields in the SG (dehomogenization).
+
   Open source under the Apache License 2.0: free to use, modify and share.
- =====================================================================
+==============================================================================
  Homogenization computed
  Time taken: 0.01 sec
  Output: beam_prism_quad4_r0.out

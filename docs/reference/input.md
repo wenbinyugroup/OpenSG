@@ -65,7 +65,7 @@ One entry of `materials`. `type` 0 reads `E` and `nu` (G = E / (2 (1 + nu))), 1 
 | `density` | float | 0 | mass/length^3 | >= 0 | mass per unit volume |
 | `rho` | float | 0 | mass/length^3 | >= 0 | older spelling of density |
 | `cte` | numbers | none | 1/temperature | 1\|3\|6 values | thermal expansion: 1 isotropic, 3 alpha11 alpha22 alpha33, 6 with 2alpha23 2alpha13 2alpha12 |
-| `conductivity` | numbers | none | power/(length temperature) | 1\|3\|6 values | k11 k22 k33 k23 k13 k12, 1 isotropic, 3 the diagonal |
+| `conductivity` | numbers | none | power/(length temperature) | 1\|3\|6 values | $k_{11}\ k_{22}\ k_{33}\ k_{23}\ k_{13}\ k_{12}$, 1 isotropic, 3 the diagonal |
 | `strength` | block strength | none | stress | - | strengths for the failure criteria |
 | `strain_limit` | block strength | none | - | - | strain limits for the failure criteria |
 | `criterion` | criterion | the failure block | - | - | failure criterion of this material |
@@ -189,7 +189,7 @@ Read by `sg_nonlinear.nonlinear_block` for `msg: solid`, `n_model: 1`, `refined:
 
 | key | type | default | units | allowed | meaning |
 |---|---|---|---|---|---|
-| `strain` | numbers | required | - | - | macro strain eps11 k1 k2 k3 |
+| `strain` | numbers | required | - | - | macro strain $\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ |
 | `steps` | int | 1 | - | >= 1 | load steps |
 | `tol` | float | 1e-9 | - | > 0 | residual over load, 2-norms, per step |
 | `max_iter` | int | 25 | - | >= 1 | Newton iterations per step |
@@ -220,11 +220,11 @@ temperature gradient alone (an SG with the conductivity alone).
 
 | model | kind strain | kind force |
 |---|---|---|
-| beam, refined 0 | e11 k1 k2 k3 | F1 M1 M2 M3 |
-| beam, refined 1 | e11 2e12 2e13 k1 k2 k3 | F1 F2 F3 M1 M2 M3 |
-| plate, refined 0 | e11 e22 2e12 k11 k22 2k12 | N11 N22 N12 M11 M22 M12 |
-| plate, refined 1 | e11 e22 2e12 k11 k22 2k12 | N11 N22 N12 M11 M22 M12 |
-| solid | e11 e22 e33 2e23 2e13 2e12 | s11 s22 s33 s23 s13 s12 |
+| beam, refined 0 | $\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ | $F_{1}\ M_{1}\ M_{2}\ M_{3}$ |
+| beam, refined 1 | $\varepsilon_{11}\ 2\varepsilon_{12}\ 2\varepsilon_{13}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ | $F_{1}\ F_{2}\ F_{3}\ M_{1}\ M_{2}\ M_{3}$ |
+| plate, refined 0 | $\varepsilon_{11}\ \varepsilon_{22}\ 2\varepsilon_{12}\ \kappa_{11}\ \kappa_{22}\ 2\kappa_{12}$ | $N_{11}\ N_{22}\ N_{12}\ M_{11}\ M_{22}\ M_{12}$ |
+| plate, refined 1 | $\varepsilon_{11}\ \varepsilon_{22}\ 2\varepsilon_{12}\ \kappa_{11}\ \kappa_{22}\ 2\kappa_{12}$ | $N_{11}\ N_{22}\ N_{12}\ M_{11}\ M_{22}\ M_{12}$ |
+| solid | $\varepsilon_{11}\ \varepsilon_{22}\ \varepsilon_{33}\ 2\varepsilon_{23}\ 2\varepsilon_{13}\ 2\varepsilon_{12}$ | $\sigma_{11}\ \sigma_{22}\ \sigma_{33}\ \sigma_{23}\ \sigma_{13}\ \sigma_{12}$ |
 
 | optional columns | model | meaning |
 |---|---|---|

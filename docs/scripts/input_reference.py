@@ -114,6 +114,24 @@ See {doc}`../installation`: `JAX_COMPILATION_CACHE_DIR`, `OPENSG_SLAB_BYTES`, `J
 """
 
 
+
+# plain strain and stress names of the tables, written as math on the page (MyST dollarmath)
+MATH = [
+    ("k11 k22 k33 k23 k13 k12, 1 isotropic", r"$k_{11}\ k_{22}\ k_{33}\ k_{23}\ k_{13}\ k_{12}$, 1 isotropic"),
+    ("macro strain eps11 k1 k2 k3 |", r"macro strain $\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ |"),
+    ("| e11 k1 k2 k3 | F1 M1 M2 M3 |",
+     r"| $\varepsilon_{11}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ | $F_{1}\ M_{1}\ M_{2}\ M_{3}$ |"),
+    ("| e11 2e12 2e13 k1 k2 k3 | F1 F2 F3 M1 M2 M3 |",
+     r"| $\varepsilon_{11}\ 2\varepsilon_{12}\ 2\varepsilon_{13}\ \kappa_{1}\ \kappa_{2}\ \kappa_{3}$ | "
+     r"$F_{1}\ F_{2}\ F_{3}\ M_{1}\ M_{2}\ M_{3}$ |"),
+    ("| e11 e22 2e12 k11 k22 2k12 | N11 N22 N12 M11 M22 M12 |",
+     r"| $\varepsilon_{11}\ \varepsilon_{22}\ 2\varepsilon_{12}\ \kappa_{11}\ \kappa_{22}\ 2\kappa_{12}$ | "
+     r"$N_{11}\ N_{22}\ N_{12}\ M_{11}\ M_{22}\ M_{12}$ |"),
+    ("| e11 e22 e33 2e23 2e13 2e12 | s11 s22 s33 s23 s13 s12 |",
+     r"| $\varepsilon_{11}\ \varepsilon_{22}\ \varepsilon_{33}\ 2\varepsilon_{23}\ 2\varepsilon_{13}\ "
+     r"2\varepsilon_{12}$ | $\sigma_{11}\ \sigma_{22}\ \sigma_{33}\ \sigma_{23}\ \sigma_{13}\ \sigma_{12}$ |"),
+]
+
 def _cell(text):
     """Markdown table entry.
 
@@ -148,7 +166,10 @@ def render():
             if row[0] == block:
                 out.append("| `%s` | %s | %s | %s | %s | %s |" % ((row[1],) + tuple(_cell(t) for t in row[2:])))
         out.append("")
-    return "\n".join(out) + TAIL
+    text = "\n".join(out) + TAIL
+    for plain, tex in MATH:
+        text = text.replace(plain, tex)
+    return text
 
 
 if __name__ == "__main__":
