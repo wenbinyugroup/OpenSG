@@ -44,14 +44,14 @@ TREE = os.path.dirname(DOCS)
 TESTS = os.path.join(TREE, "tests")
 TUT = os.path.join(DOCS, "tutorials")
 GEN = os.path.join(TUT, "_generated")
-CASE_DIR = os.path.join(TUT, "cases")
+CASE_DIR = os.path.join(TESTS, "data", "tutorials")   # inputs and references, one folder per tutorial
 RUNS = os.environ.get("OPENSG_TUTORIAL_RUNS", os.path.join(TREE, "..", "DOC2", "runs"))
 SC_BENCH = os.environ.get("OPENSG_SC_BENCH", "/home/msg/a/bagla0/20261212_OpenSG_homo_rebuild/swiftcomp_benchmark")
 MOVED = os.environ.get("OPENSG_TUTORIAL_MOVED",
                        "/home/msg/a/bagla0/claude_tmp_systematic/12132026/08_pypi_check/moved_pages/tutorials")
 PVPYTHON = os.environ.get("OPENSG_PVPYTHON", "/home/msg/a/bagla0/opt/paraview/bin/pvpython")
 PV_LIB = "/home/msg/a/bagla0/opt/paraview_extra_lib"
-IEA_S10 = os.environ.get("OPENSG_IEA_S10_SOLID", os.path.join(CASE_DIR, "airfoil_section", "iea_s10_coarse.yaml"))
+IEA_S10 = os.environ.get("OPENSG_IEA_S10_SOLID", os.path.join(CASE_DIR, "airfoil_section", "airfoil_section.yaml"))
 SAMPLE_1 = os.environ.get("OPENSG_SAMPLE_1_SC", "")
 SAMPLE_1_GIT = "v2.2.3:examples/OpenSG-solid/6_get_solid_props_from_3D_SG/sample_1/Sample_1.sc"
 SQUARE_TUBE_LOG = "/home/msg/a/bagla0/OpenSG_LLM_Eval/refs/C22/swiftcomp/square_tube_conv_run.log"
@@ -91,7 +91,7 @@ CASES = [
               "[OpenSG FEniCSx](https://github.com/wenbinyugroup/OpenSG-FEniCSx) (OpenSG 1.0), and the reference "
               "is the OpenSG FEniCSx result of the same segment (commit ef452e9, "
               "`examples/3_get_beam_props_from_3D_solid_segment.py` with `Taper=True`, solve time 33.2 s).",
-         src=("file", os.path.join(CASE_DIR, "tapered_segment", "bar_urc_solid_segment_10.yaml")),
+         src=("file", os.path.join(CASE_DIR, "tapered_segment", "tapered_segment.yaml")),
          ref=dict(kind="fenicsx", path=os.path.join(CASE_DIR, "tapered_segment", "fenicsx_segment_10.txt"))),
     # ---- msg_solid, plate
     dict(id="laminate_plate", group="msg_solid_plate", title="Laminate plate",
@@ -326,8 +326,8 @@ def source_text(c, run):
     if kind == "test":
         m = manifest_case(c["src"][1], c["src"][2])
         return open(os.path.join(m["root"], m["yaml"])).read()
-    if kind == "file":
-        return open(c["src"][1]).read()
+    if kind == "file":                          # a tutorial yaml of the data folder: its dehom line is written again
+        return "".join(ln for ln in open(c["src"][1]) if not ln.startswith("dehom:"))
     sc = SAMPLE_1
     if not sc:
         sc = os.path.join(run, "Sample_1.sc")
@@ -638,7 +638,7 @@ def run_session(run, yaml_name, mode=None):
     return first, second, p.returncode
 
 
-DATA = os.path.join(TESTS, "data", "tutorials")    # input yaml and load file of each tutorial, in the repo
+DATA = CASE_DIR
 DATA_URL = "https://github.com/wenbinyugroup/OpenSG/tree/main/tests/data/tutorials/%s"
 
 
@@ -688,7 +688,9 @@ def keep_inputs(cid, run):
     for n in names:
         shutil.copy(os.path.join(run, n), os.path.join(out, n))
     for p in reference_files(BY_ID[cid]):
-        shutil.copy(p, os.path.join(out, os.path.basename(p)))
+        q = os.path.join(out, os.path.basename(p))
+        if not (os.path.exists(q) and os.path.samefile(p, q)):
+            shutil.copy(p, q)
         names.append(os.path.basename(p))
     return names
 
@@ -710,7 +712,7 @@ def run_case(cid):
     dh = c.get("dehom")
     if dh:
         loads = cid + "_loads.txt"
-        if os.path.exists(os.path.join(CASE_DIR, cid, loads)):
+        if os.path.exists(os.path.join(CASE_DIR, cid, loads)) and not dh.get("rows"):
             shutil.copy(os.path.join(CASE_DIR, cid, loads), os.path.join(run, loads))
         else:
             with open(os.path.join(run, loads), "w") as f:
