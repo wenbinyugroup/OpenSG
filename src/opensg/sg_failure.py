@@ -478,9 +478,9 @@ def msg_failure(yaml_path, homo=None):
     block = _top_block(yaml_path, "failure")
     if not block:
         raise InputError("%s has no failure block" % yaml_path)
-    unknown = set(block) - {"criterion", "cases", "table", "strengths", "envelope"}
+    unknown = set(block) - {"criterion", "cases", "kind", "loads", "strengths", "envelope"}
     if unknown:
-        raise InputError("the failure block has the keys criterion, cases, table, strengths, envelope, it gives %s"
+        raise InputError("the failure block has the keys criterion, cases, kind, loads, strengths, envelope, it gives %s"
                          % ", ".join(sorted(unknown)))
     sg = read_sg(yaml_path)
     if sg.msg != "solid":

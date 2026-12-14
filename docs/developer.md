@@ -18,7 +18,7 @@
 | `sg_write.py` | the files of a run: `.out`, `.ech`, `_dehom.txt`, `_nonlinear.txt`, VTU | `write_sc_K`, `write_ech`, `write_dehom`, `write_nonlinear`, `write_vtu` |
 | `sg_main.py` | the `opensg` command, no physics | `main`, `run` |
 
-Rules of the code (SPEC, Rules and UPDATE 17, 22, 37, 44): only functions a tested route uses, one symbol per role,
+Rules of the code: only functions a tested route uses, one symbol per role,
 variable names that carry their shape after an underscore (`x_end`, `dphi_dxi_qnp`), NumPy docstrings, the
 physics in its module and `sg_homo` as orchestration only.
 
@@ -30,10 +30,10 @@ physics in its module and `sg_homo` as orchestration only.
 | regression of the laws | `tests/solid`, `tests/shell` (yaml trees with `manifest.json`) | `ci` for the CI subset | `python -m pytest tests/solid tests/shell` |
 | SwiftComp | `tests/swiftcomp`, and the `swiftcomp/` folders of the yaml trees | `swiftcomp` | `python -m pytest -m swiftcomp` |
 | CI | the CI set | `ci` | `python -m pytest -m ci tests/solid tests/swiftcomp` |
-| benchmark | `tests/benchmark/swiftcomp_benchmark.py` | none | run by hand, alone on a quiet machine (SPEC UPDATE 32) |
+| benchmark | `tests/benchmark/swiftcomp_benchmark.py` | none | run by hand, alone on a quiet machine |
 
 The markers are declared in `pyproject.toml` (`[tool.pytest.ini_options]`, `--strict-markers`). The reference
-numbers are plain-text `.dat` files read by one reader in `tests/conftest.py` (SPEC UPDATE 19). Split long runs into
+numbers are plain-text `.dat` files read by one reader in `tests/conftest.py`. Split long runs into
 processes, one per folder, with the BLAS threads capped (`OMP_NUM_THREADS`, `MKL_NUM_THREADS`,
 `OPENBLAS_NUM_THREADS`).
 
@@ -54,7 +54,7 @@ $ sphinx-build -W -b html docs docs/_build/html
 
 ## Release steps
 
-The order before a release (SPEC UPDATE 41, 44, 45):
+The order before a release:
 
 1. The renaming and docstring pass (shape suffixes, NumPy docstrings), gated bit for bit.
 2. The yaml check at read time, the remaining ports.

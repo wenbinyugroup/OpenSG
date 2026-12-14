@@ -63,11 +63,9 @@ html_copy_source = False
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
 html_show_sourcelink = False
+templates_path = ["_templates"]
+html_sidebars = {"**": ["site-nav.html"]}
 html_theme_options = {
-    "header_links_before_dropdown": 6,
-    "external_links": [
-        {"name": "CompositesAI", "url": "https://wenbinyugroup.github.io/OpenSG/compositesai/index.html"},
-    ],
     "icon_links": [
         {
             "name": "GitHub",
@@ -83,7 +81,8 @@ html_theme_options = {
     },
     "show_toc_level": 2,
     "navbar_align": "left",
-    "navbar_center": ["navbar-nav"],
+    "navbar_center": [],
+    "primary_sidebar_end": [],
     "navbar_persistent": [],
     "navbar_end": ["navbar-icon-links"],
     "navigation_with_keys": False,

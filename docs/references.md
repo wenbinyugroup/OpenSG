@@ -11,71 +11,81 @@ The finite-element core `fe_jax` (`src/fe_jax`) is by Keith Ballard (Air Force R
 [fea-in-jax](https://github.com/KeithBallard/fea-in-jax). Distribution Statement A, approved for public release,
 distribution is unlimited, case AFRL-2025-4644.
 
-## Theory papers
+## Theory
 
-(ref-yumsg)=
-**Yu, MSG.** W. Yu, *Mechanics of Structure Genome*, the MSG textbook (final version of 2024). Cited as "Yu, MSG"
-with section, equation and book page in {doc}`theory/index`.
+The works cited on the {doc}`theory/index` pages.
 
-(ref-yuhodges2004)=
-**Yu and Hodges 2004.** W. Yu and D. H. Hodges, nonlinear Reissner-Mindlin shell, *Journal of Applied Mechanics*
-71, 2004. The drilling rotation is not an independent variable.
+(ref-bagla2026)=
+- Bagla, A., Ballard, M. K., and Yu, W. (2026). Multiscale modeling of composites with AI/ML framework using JAX. In
+  *Proceedings of the ASME 2026 Aerospace Structures, Structural Dynamics, and Materials Conference (SSDM2026)*,
+  Long Beach, CA, Paper SSDM2026-183233. <https://doi.org/10.1115/SSDM2026-183233>
 
-(ref-yu2003)=
-**Yu, Hodges and Volovoi 2003.** W. Yu, D. H. Hodges and V. V. Volovoi, "Asymptotically accurate 3-D recovery from
-Reissner-like composite plate finite elements", *Computers and Structures* 81, 2003, 439-454. The two-step shell
-dehomogenization.
+(ref-bagla2025a)=
+- Bagla, A., Camarena, E., and Yu, W. (2025a). Theory of arbitrary shaped thin-walled composite beams. In
+  *Proceedings of the American Society for Composites, 40th Technical Conference*, Dayton, OH.
 
-(ref-yu2016)=
-**Yu 2016.** W. Yu, "A unified theory for constitutive modeling of composites", *Journal of Mechanics of Materials and
-Structures* 11(4), 2016, 379-411. The Mechanics of Structure Genome.
-
-(ref-yu2002)=
-**Yu, Hodges and Volovoi 2002.** W. Yu, D. H. Hodges and V. V. Volovoi, "Asymptotic construction of Reissner-like
-composite plate theory with accurate strain recovery", *International Journal of Solids and Structures* 39, 2002,
-5185-5203. The refined (Reissner-Mindlin) plate law of a layup.
-
-(ref-kolee2017)=
-**Ko, Lee and Bathe 2017.** Y. Ko, P.-S. Lee and K.-J. Bathe, "A new MITC4+ shell element", *Computers and Structures*
-182, 2017, 404-418. The 4-node surface element.
-
-(ref-leeleebathe2014)=
-**Lee, Lee and Bathe 2014.** Y. Lee, P.-S. Lee and K.-J. Bathe, "The MITC3+ shell element and its performance",
-*Computers and Structures* 138, 2014, 12-23. The 3-node surface element.
+(ref-bagla2025b)=
+- Bagla, A., Camarena, E., and Yu, W. (2025b). Timoshenko beam modeling of realistic wind turbine blades using
+  mechanics of structure genome. In *Proceedings of the ASME 2025 International Mechanical Engineering Congress and
+  Exposition (IMECE2025)*, Memphis, TN, Paper IMECE2025-167634. <https://doi.org/10.1115/IMECE2025-167634>
 
 (ref-bucalem1993)=
-**Bucalem and Bathe 1993.** M. L. Bucalem and K.-J. Bathe, "Higher-order MITC general shell elements",
-*International Journal for Numerical Methods in Engineering* 36, 1993, 3729-3754. The MITC9 tying of the 8- and
-9-node surface elements.
-
-(ref-kimbathe2009)=
-**Kim and Bathe 2009.** D.-N. Kim and K.-J. Bathe, "A triangular six-node shell element", *Computers and Structures*
-87, 2009, 1451-1460. The 6-node triangle (MITC6).
+- Bucalem, M. L., and Bathe, K. J. (1993). Higher-order MITC general shell elements. *International Journal for
+  Numerical Methods in Engineering*, 36(21), 3729–3754. <https://doi.org/10.1002/nme.1620362109>
 
 (ref-chapelle2011)=
-**Chapelle and Bathe 2011.** D. Chapelle and K.-J. Bathe, *The Finite Element Analysis of Shells: Fundamentals*, 2nd
-ed., Springer, 2011. Locking and the MITC tying principle.
+- Chapelle, D., and Bathe, K. J. (2011). *The finite element analysis of shells: Fundamentals* (2nd ed.). Springer,
+  Berlin. <https://doi.org/10.1007/978-3-642-16408-8>
 
-The papers are kept with the rebuild records in `M:\20261212_OpenSG_homo_rebuild\papers` (Purdue MSG group share).
+(ref-deoyu2020)=
+- Deo, A., and Yu, W. (2020). Thin-walled composite beam cross-sectional analysis using the mechanics of structure
+  genome. *Thin-Walled Structures*, 152, 106663. <https://doi.org/10.1016/j.tws.2020.106663>
+
+(ref-kolee2017)=
+- Ko, Y., Lee, P. S., and Bathe, K. J. (2017). A new MITC4+ shell element. *Computers & Structures*, 182, 404–418.
+  <https://doi.org/10.1016/j.compstruc.2016.11.004>
+
+(ref-leeleebathe2014)=
+- Lee, Y., Lee, P. S., and Bathe, K. J. (2014). The MITC3+ shell element and its performance. *Computers &
+  Structures*, 138, 12–23. <https://doi.org/10.1016/j.compstruc.2014.02.005>
+
+(ref-schenk2004)=
+- Schenk, O., and Gärtner, K. (2004). Solving unsymmetric sparse systems of linear equations with PARDISO. *Future
+  Generation Computer Systems*, 20(3), 475–487. <https://doi.org/10.1016/j.future.2003.07.011>
+
+(ref-yu2005)=
+- Yu, W. (2005). Mathematical construction of a Reissner-Mindlin plate theory for composite laminates.
+  *International Journal of Solids and Structures*, 42(26), 6680–6699.
+  <https://doi.org/10.1016/j.ijsolstr.2005.02.049>
+
+(ref-yu2016)=
+- Yu, W. (2016). A unified theory for constitutive modeling of composites. *Journal of Mechanics of Materials and
+  Structures*, 11(4), 379–411. <https://doi.org/10.2140/jomms.2016.11.379>
+
+(ref-yumsg)=
+- Yu, W. (2025). *Multiscale structural mechanics: Top-down modeling of composite structures using mechanics of
+  structure genome*. John Wiley & Sons, Hoboken, NJ. <https://doi.org/10.1002/9781119092704>
+
+(ref-yuhodges2004)=
+- Yu, W., and Hodges, D. H. (2004). A geometrically nonlinear shear deformation theory for composite shells.
+  *Journal of Applied Mechanics*, 71(1), 1–9. <https://doi.org/10.1115/1.1640367>
+
+(ref-yu2012)=
+- Yu, W., Hodges, D. H., and Ho, J. C. (2012). Variational asymptotic beam sectional analysis – an updated version.
+  *International Journal of Engineering Science*, 59, 40–64. <https://doi.org/10.1016/j.ijengsci.2012.03.006>
+
+(ref-yu2002)=
+- Yu, W., Hodges, D. H., and Volovoi, V. V. (2002). Asymptotic construction of Reissner-like composite plate theory
+  with accurate strain recovery. *International Journal of Solids and Structures*, 39(20), 5185–5203.
+  <https://doi.org/10.1016/S0020-7683(02)00410-9>
+
+(ref-yu2003)=
+- Yu, W., Hodges, D. H., and Volovoi, V. V. (2003). Asymptotically accurate 3-D recovery from Reissner-like
+  composite plate finite elements. *Computers & Structures*, 81(7), 439–454.
+  <https://doi.org/10.1016/S0045-7949(03)00011-7>
+
+## Reference code
 
 (ref-swiftcomp)=
-**SwiftComp 2.1 manual.** W. Yu, *SwiftComp manual*, AnalySwift. The reference code of the percent errors on the
-{doc}`verification` page and in the tutorials.
-
-## Sources of the numbers in this documentation
-
-(ref-rebuild-records)=
-The design decisions are dated entries of the rebuild record `SPEC.md` (written "SPEC UPDATE n" in these pages).
-The numbers come from the agent reports of the rebuild, `work/<agent>/README.md` of
-`M:\20261212_OpenSG_homo_rebuild`, each with the script that made it. The reports cited are:
-
-| report | what it holds |
-|---|---|
-| `work/K/README.md` | the direct KKT solve against a dense solve on 10 SGs |
-| `work/S1/README.md` | why PARDISO failed on the Lagrange rows with default settings, and the fix |
-| `work/ST/README.md` | the stage timing markers and the solve in the units of the SG size |
-| `work/SV2/README.md` | the iterative solver defaults (cg_amg) |
-| `work/OJ2/README.md` | the wall junction links of the line route and PARDISO with the link rows |
-| `work/M9/README.md` | MITC9 on the 8-node quad, the triangle choice |
-| `work/EN/README.md` | the conda environment `opensg_2_3` |
-| `work/DC/README.md` | dehomogenization against SwiftComp local analysis |
+- Yu, W. *SwiftComp 2.1 manual*. AnalySwift. The reference code of the percent errors on the
+  {doc}`comparison <tutorials/comparison>` page and in the tutorials.

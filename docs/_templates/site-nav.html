@@ -1,0 +1,10 @@
+{# The whole OpenSG site tree, the same on every page, sections expand on the current page. #}
+<nav class="bd-docs-nav bd-links" aria-label="Site navigation">
+  <div class="bd-toc-item navbar-nav">
+    {{ generate_toctree_html("sidebar", startdepth=0, maxdepth=3, collapse=True, includehidden=True,
+                             titles_only=True, show_nav_level=1) }}
+    <ul class="nav bd-sidenav">
+      <li class="toctree-l1"><a class="reference external" href="https://wenbinyugroup.github.io/OpenSG/compositesai/index.html">CompositesAI</a></li>
+    </ul>
+  </div>
+</nav>

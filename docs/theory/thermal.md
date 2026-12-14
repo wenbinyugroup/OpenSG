@@ -1,58 +1,68 @@
 # Thermal expansion and heat conduction
 
+Notation: $\varepsilon$ is a strain, $\Delta T$ the temperature change and $\langle\langle\cdot\rangle\rangle$ the
+integral over the SG. The SG problem is that of {doc}`basics`.
+
 ## Thermal expansion
 
-The material law with a temperature change $\Delta T$ is $\sigma = C(\epsilon - \alpha\Delta T)$ (Yu, MSG,
-sec. 3.3.6, Eq. 3.130), with $\alpha$ the CTE column $\lfloor \alpha_{11}\ \alpha_{22}\ \alpha_{33}\ 2\alpha_{23}\
-2\alpha_{13}\ 2\alpha_{12} \rfloor^T$ turned to the SG axes as the stiffness is (Eq. 3.128 and 3.132,
-`sg_constitutive:rotate_cte`, `rotate_cte_with_matrix`). The MSG sections of the book (sec. 4.11.3 and Ch. 7) carry
-no thermal term. OpenSG adds it in the same discrete form: the free thermal strain $\alpha\Delta T$ enters the
-energy of Eq. 7.51 next to $\Gamma_\epsilon\bar\epsilon$, which adds one more column to the classical solve,
+With a temperature change the material law is $\sigma = C(\Gamma - \alpha\,\Delta T)$, with the expansion column
+$\alpha = [\alpha_{11}\ \alpha_{22}\ \alpha_{33}\ 2\alpha_{23}\ 2\alpha_{13}\ 2\alpha_{12}]^T$ turned to the SG axes
+as the stiffness is (Yu 2025, Sec. 3.3.6). The free thermal strain enters the SG energy next to
+$\Gamma_\varepsilon\bar\varepsilon$ and adds one column to the zeroth-order solve:
 
 $$
-D_{h\alpha} = \langle\langle (\Gamma_h S)^T C \alpha \rangle\rangle,\quad
-D_{\epsilon\alpha} = \langle\langle \Gamma_\epsilon^T C \alpha \rangle\rangle,\quad
-E V_\alpha = -D_{h\alpha}
+D_{h\alpha} = \left\langle\!\left\langle (\Gamma_h S)^T C\, \alpha \right\rangle\!\right\rangle, \qquad
+D_{\varepsilon\alpha} = \left\langle\!\left\langle \Gamma_\varepsilon^T C\, \alpha \right\rangle\!\right\rangle,
+\qquad E\, V_\alpha = -D_{h\alpha} .
 $$
 
-and the thermal stress resultants per unit temperature
+The thermal stress resultants per unit temperature change are
 
 $$
-\beta = \frac{1}{\omega}\left( D_{\epsilon\alpha} + D_{h\epsilon}^T V_\alpha \right)
+\beta = \frac{1}{\omega}\left( D_{\varepsilon\alpha} + D_{h\varepsilon}^T V_\alpha \right),
 $$
 
-(`sg_assembly:thermal_columns`, `sg_assembly:thermal_direct`, `sg_constitutive:thermal_entries`, the column is
-scaled by the largest $|\alpha|$ and scaled back). The reciprocity $D_{\epsilon\alpha} + V_0^T D_{h\alpha}$ gives
-the same $\beta$ to round-off, and its relative difference is kept as `reciprocity`
-(`sg_constitutive:thermal_reciprocity`).
+and the reciprocal form $D_{\varepsilon\alpha} + V_0^T D_{h\alpha}$ gives the same $\beta$ to round-off, a check that
+OpenSG reports.
 
-| model | output | code |
-|---|---|---|
-| solid | $\beta$ and the effective CTE $\bar C^{-1}\beta$ | `thermal_entries` (`cte_eff`, `beta_eff`) |
-| plate | $N^T, M^T$ per unit temperature (the $N_T, M_T$ of Yu, MSG, sec. 5.4.5, Eq. 5.58 to 5.60) and the thermal strains $\bar C^{-1}\beta$ | `thermal_const_law("plate")`, RM: `"plate_rm"` with $Q^T = 0$ |
-| beam | $F_1^T, M_1^T, M_2^T, M_3^T$ and the thermal strains | `thermal_const_law("beam_eb")`, Timoshenko: `"beam_timo"` with zero shear entries |
+| model | output |
+|---|---|
+| 3-D solid | $\beta$ and the effective expansion $\bar C^{-1}\beta$ |
+| plate | the thermal resultants $N^T$, $M^T$ per unit temperature (Yu 2025, Sec. 5.4.5) and the thermal strains $\bar C^{-1}\beta$, with zero shear entries for Reissner-Mindlin |
+| beam | $F_1^T, M_1^T, M_2^T, M_3^T$ and the thermal strains, with zero shear entries for Timoshenko |
+
+Implementation: `sg_assembly.thermal_columns`, `sg_constitutive.thermal_entries`,
+`sg_constitutive.thermal_reciprocity`.
 
 ## Heat conduction
 
-For `n_model: 3` and a `conductivity` in every material, OpenSG computes the effective conductivity by the same
-variational structure with a scalar temperature fluctuation $\theta = S V$ and the macro temperature gradient
-$\bar g$ in place of $\bar\epsilon$. The book has no conduction chapter (a search of its text for "conductivity"
-finds none), so the formula is stated here as implemented:
+For the 3-D solid model the effective conductivity follows from the same variational structure, with a scalar
+temperature fluctuation $\theta = S V$ in place of $w$, the gradient $\nabla$ in place of $\Gamma_h$, the macro
+temperature gradient $\bar g$ in place of $\bar\varepsilon$ and the conductivity $k$ in place of $C$:
 
 $$
-E_\theta = \langle\langle (\nabla S)^T k\, \nabla S\rangle\rangle,\quad
-D_{hg} = \langle\langle (\nabla S)^T k \rangle\rangle,\quad
-D_{gg} = \langle\langle k \rangle\rangle,\quad
-E_\theta V = -D_{hg},\quad
-\bar k = \frac{1}{\omega}\left( D_{gg} + V^T D_{hg}\right)
+E_\theta = \left\langle\!\left\langle (\nabla S)^T k\, \nabla S \right\rangle\!\right\rangle, \quad
+D_{hg} = \left\langle\!\left\langle (\nabla S)^T k \right\rangle\!\right\rangle, \quad
+D_{gg} = \left\langle\!\left\langle k \right\rangle\!\right\rangle,
 $$
 
-with $\langle\theta\rangle = 0$ as the one Lagrange row (`sg_assembly:_conduction_elements`,
-`sg_assembly:conduction_system`, `sg_constitutive:conductivity_law`, solve in `sg_homo:homo_solid`). The
-conductivity tensor is turned to the SG axes as $M^T k M$ (`sg_utilities:_conductivity_ess`).
+$$
+E_\theta V = -D_{hg}, \qquad \bar k = \frac{1}{\omega}\left( D_{gg} + V^T D_{hg} \right),
+$$
 
-## Thermal dehomogenization
+with $\langle\theta\rangle = 0$ as the one constraint and $k$ turned to the SG axes as $M^T k M$ by the rotation $M$
+of the element.
 
-A load case with `dT` adds $V_\alpha\Delta T$ to the fluctuation and $-C\alpha\Delta T$ to the stress, and a case with
-`grad` gives the local temperature gradient and heat flux (`sg_dehom:temperature_fluctuations`,
-`sg_dehom:_batch_heat`).
+Implementation: `sg_assembly.conduction_system`, `sg_constitutive.conductivity_law`.
+
+## Dehomogenization
+
+A temperature change adds $V_\alpha\,\Delta T$ to the fluctuation and $-C\alpha\,\Delta T$ to the stress. A macro
+temperature gradient gives the local gradient and the heat flux.
+
+Implementation: `sg_dehom.temperature_fluctuations`.
+
+## References
+
+- Yu, W. (2025). *Multiscale structural mechanics: Top-down modeling of composite structures using mechanics of
+  structure genome*. John Wiley & Sons, Hoboken, NJ. <https://doi.org/10.1002/9781119092704>

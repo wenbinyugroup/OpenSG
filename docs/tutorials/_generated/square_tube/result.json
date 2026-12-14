@@ -1,0 +1,84 @@
+{
+ "id": "square_tube",
+ "yaml_short": "msg: solid      # the ENGINE this SG belongs to (opensg_solid); `opensg <yaml>` dispatches on it\nn_model: 3\nomega: 0.12     # SG measure: the material area of the walls, as the SwiftComp deck uses\nnodes:\n- [-0.515000 0.515000 0.000000]\n- [-0.485000 0.485000 0.000000]\n- [0.515000 0.515000 0.000000]\n...",
+ "screen": " =====================================================================\n  OpenSG: multiscale modeling code of composite structures and materials,\n  developed by the Multiscale Structural Mechanics Laboratory at Purdue University.\n  It computes the constitutive law of a beam, plate or solid model from a\n  Structure Genome (homogenization) and the local fields in it (dehomogenization).\n  Open source under the Apache License 2.0: free to use, modify and share.\n =====================================================================\n\n Homogenization computed\n Time taken: 2.69 sec\n Output: square_tube.out\n",
+ "command_wall_s": 4.15192346740514,
+ "returncode": 0,
+ "out_text": " OpenSG msg-solid 3D solid model\n Date:   2026-12-14T01:36:57\n Solver: direct\n\n The Effective Cauchy Continuum Stiffness Matrix\n --------------------------------------------\n     1.4295290E+011     1.5881777E+009     1.5881597E+009     1.5246646E+003     0.0000000E+000     0.0000000E+000\n     1.5881777E+009     5.1392768E+009     1.5464870E+008     9.4416355E+003     0.0000000E+000     0.0000000E+000\n     1.5881597E+009     1.5464870E+008     5.1392170E+009    -4.3594201E+003     0.0000000E+000     0.0000000E+000\n     1.5246646E+003     9.4416355E+003    -4.3594201E+003     9.6459156E+006     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.1448396E+009     5.4054696E+003\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     5.4054696E+003     3.1448339E+009\n\n The Effective Cauchy Continuum Compliance Matrix\n --------------------------------------------\n     7.0422535E-012    -2.1126761E-012    -2.1126761E-012     3.3063283E-026     0.0000000E+000     0.0000000E+000\n    -2.1126761E-012     1.9539006E-010    -5.2267793E-012    -1.9328039E-013     0.0000000E+000     0.0000000E+000\n    -2.1126761E-012    -5.2267793E-012     1.9539233E-010     9.3756544E-014     0.0000000E+000     0.0000000E+000\n    -2.2270986E-025    -1.9328039E-013     9.3756544E-014     1.0367082E-007     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.1798124E-010    -5.4655920E-016\n     0.0000000E+000     0.0000000E+000     0.0000000E+000     0.0000000E+000    -5.4655920E-016     3.1798182E-010\n\n The Engineering Constants (Approximated as Orthotropic)\n ----------------------------------------------------------\n  E1  =     1.4200000E+011\n  E2  =     5.1179676E+009\n  E3  =     5.1179082E+009\n  G12 =     3.1448339E+009\n  G13 =     3.1448396E+009\n  G23 =     9.6459156E+006\n  nu12=     3.0000000E-001\n  nu13=     3.0000000E-001\n  nu23=     2.6750487E-002\n\n Effective Density =     1.6000000E+003\n\n Time taken: 2.69 sec\n",
+ "model": "3-D solid",
+ "element": "tri3",
+ "shell": false,
+ "n_elements": 5384,
+ "n_nodes": 3228,
+ "dofs": 9684,
+ "n_sg": 2,
+ "sg_png": "sg.png",
+ "frames_drawn": true,
+ "comparison": [
+  {
+   "rows": [
+    [
+     "C11",
+     142952901215.8356,
+     142952900000.0,
+     8.505148211800115e-07
+    ],
+    [
+     "C12",
+     1588177662.3323326,
+     1588177700.0,
+     2.371753953535301e-06
+    ],
+    [
+     "C13",
+     1588159723.785909,
+     1588159700.0,
+     1.4977025885655092e-06
+    ],
+    [
+     "C22",
+     5139276839.25946,
+     5139276800.0,
+     7.639102149395563e-07
+    ],
+    [
+     "C23",
+     154648701.84831807,
+     154648700.0,
+     1.1951720707469663e-06
+    ],
+    [
+     "C33",
+     5139217044.104715,
+     5139217000.0,
+     8.581991254171607e-07
+    ],
+    [
+     "C44",
+     9645915.584517196,
+     9645915.6,
+     1.605114998794159e-07
+    ],
+    [
+     "C55",
+     3144839632.1220183,
+     3144839600.0,
+     1.0214199267030902e-06
+    ],
+    [
+     "C66",
+     3144833893.02558,
+     3144833900.0,
+     2.2177387717196107e-07
+    ]
+   ],
+   "max_pct": 2.371753953535301e-06,
+   "n_small": 12,
+   "kind": "swiftcomp",
+   "label": "square_tube.sc.k",
+   "key": "const_law",
+   "ref_s": 4.029999999998836
+  }
+ ],
+ "solvers": []
+}

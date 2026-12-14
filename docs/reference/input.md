@@ -165,7 +165,7 @@ Read by `sg_dehom.read_dehom`, for example `dehom: {kind: strain, loads: plate_l
 
 ## failure block
 
-Read by `sg_failure.msg_failure`. Without `cases` and `table` the dehom cases are used. The criteria: `max_principal_stress`, `max_principal_strain`, `max_shear_stress`, `max_shear_strain`, `mises`, `max_stress`, `max_strain`, `tsai_hill`, `tsai_wu`, `hashin` (the first five for isotropic materials).
+Read by `opensg.msg_failure(yaml)` (Python, msg: solid SGs). Without `cases` and `loads` the dehom cases are used. The criteria: `max_principal_stress`, `max_principal_strain`, `max_shear_stress`, `max_shear_strain`, `mises`, `max_stress`, `max_strain`, `tsai_hill`, `tsai_wu`, `hashin` (the first five for isotropic materials).
 
 | key | type | default | units | allowed | meaning |
 |---|---|---|---|---|---|

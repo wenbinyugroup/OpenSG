@@ -36,10 +36,7 @@ $ conda activate opensg
 ```
 
 Both files take `fenics-basix` 0.12.0 from pip. Its default quadrature on tetrahedra differs from basix 0.8 (tet10:
-23 points per element instead of 24). The laws agree with the 0.8 results to 1e-12. The development
-environment of the rebuild is `opensg_2_3` on the MSG server (`/home/msg/a/bagla0/conda_envs/opensg_2_3`), built by
-the environment report ({ref}`work/EN <ref-rebuild-records>`). Its laws equal those of the older `opensg_2_0` environment bit for bit once the OpenMP build of OpenBLAS
-and the same numba were installed (same report, step 4).
+23 points per element instead of 24).
 
 ## CPU and GPU
 
@@ -51,8 +48,8 @@ JAX takes the GPU when one is visible and the CUDA build of JAX is installed (`p
 
 ## Dependencies
 
-The list of `pyproject.toml`. The first block is the list of the finite-element core femx, kept as femx has it
-(SPEC UPDATE 37). The three packages marked "OpenSG" are what OpenSG adds on top (SPEC UPDATE 38).
+The list of `pyproject.toml`. The first block is the list of the finite-element core femx, kept as femx has it.
+The three packages marked "OpenSG" are what OpenSG adds on top.
 
 | package | used by |
 |---|---|

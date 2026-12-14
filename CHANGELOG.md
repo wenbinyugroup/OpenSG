@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.0 (not released yet)
+## 2.3.0
 
 OpenSG 2.3.0 is a rebuild of the homogenization code from first principles on new modules. Every function is used by
 a route that runs and is tested. The laws of the test SGs equal those of 2.2.3 and SwiftComp within the gates
@@ -12,20 +12,21 @@ stated in the tests (direct solves 1e-10 of max|K|).
   `__version__`, so `from opensg import msg_homo` works. These are the stable promise across versions. Every other
   function stays importable from its module.
 - `opensg.__version__` is the one place of the version. pyproject.toml reads it.
-- `sg_main.py`: the `opensg` command and `run(yaml)`, which calls `msg_homo` and, when the yaml asks, `msg_dehom`,
-  `msg_failure` and `msg_nonlinear`, and writes every output through `sg_write`. `opensg --profile` prints the time
+- `sg_main.py`: the `opensg` command and `run(yaml, mode)`. `opensg case.yaml` homogenizes (and runs the nonlinear
+  block when the yaml has one). `opensg case.yaml D` dehomogenizes from the saved homogenization. The failure
+  block runs from Python, `opensg.msg_failure(yaml)`, on solid SGs. Every output goes through `sg_write`. `opensg --profile` prints the time
   per stage (materials, assembly, solve, law). Plain `opensg case.yaml` carries no profiling cost.
 - `sg_errors.py`: `OpenSGError`, `InputError` and `MeshError` (also `ValueError`), `SolverError` (also
   `RuntimeError`), raised in place of the generic errors, so existing callers keep working.
 - `sg_dehom.py`: dehomogenization, `dehom_solid` and `dehom_shell` (shell two-step recovery as in 2.2.3), picked by
-  `msg_dehom`. Load cases from a dehom block in the SG yaml or from a plain text table (whitespace columns, `#`
-  comments, one header line). Thermal dehomogenization (thermal stress, heat flux).
+  `msg_dehom`. Load cases from a dehom block in the SG yaml or from a load file of numbers only (one row per load
+  case, the kind of load, strains or forces, given once in the yaml). Thermal dehomogenization (thermal stress, heat flux).
 - `sg_failure.py`: the SwiftComp failure criteria, failure index and strength ratio from the dehomogenized
   stresses. Strength and strain limits per material, a top-level failure block in the yaml. Tsai-Wu with
   SwiftComp's interaction terms.
 - `sg_nonlinear.py`: the nonlinear loop (state variables, load steps, Newton iterations) for the classical beam. Its
   first Newton step from zero state gives the `msg_homo` law.
-- Saved homogenization: `msg_homo` writes V0, V1 and the law to `<base>.npz` with a format number inside.
+- Saved homogenization: `opensg` writes the result to `<base>.npz` with a hash of the SG and a format number.
   `msg_dehom` reads it when it matches the SG of the yaml, else runs `msg_homo`.
 - Mass matrix in the result for beam, plate and solid models, shell line SGs included (density default 0). With
   equal principal inertias the `.out` says so, as SwiftComp does.
@@ -65,6 +66,8 @@ stated in the tests (direct solves 1e-10 of max|K|).
 - The solve runs in units of the SG size, so thin plies in SI units lose no digits.
 - The `.out` holds everything SwiftComp's `.sc.k` holds, in the same layout, with the date, the solver and the run
   time. No version number in it.
+- The screen shows a short banner and, per step, one line and its time. No matrices on the screen, they are in
+  the `.out`. Notes on the mesh go to the `.ech` and to Python warnings.
 - Thermal resultants keep OpenSG's sign (SwiftComp prints the opposite sign).
 - Shell surface mass: the wall offset follows the surface normal at each quadrature point (BAR-URC segment 12 mass
   moments change by up to 1.3e-3).
@@ -90,7 +93,7 @@ stated in the tests (direct solves 1e-10 of max|K|).
 - Dependent drilling rows on regular quad meshes: one drilling row per node in place of one per element.
 - BAR-URC segment 12 reference replaced by the corrected FEniCSx result (`segment_timo_12_fixed.txt`).
 
-## Unreleased
+## Fixes on the 2.2.3 line (branch akshat/opensg, after 2.2.3, not part of 2.3.0)
 
 ### Fixed
 

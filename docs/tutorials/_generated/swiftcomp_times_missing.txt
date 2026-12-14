@@ -1,2 +1,0 @@
-10_thermal_cte thermal_solid_two_phase_hex8 S2_two_phase_3d.sc.k
-11_conduction cond_two_phase_tet10 Q2_two_phase_tet10_3d.sc.k

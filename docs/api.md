@@ -1,7 +1,7 @@
 # API reference
 
 Every public function of `src/opensg`, read from the docstrings by `sphinx.ext.autodoc` with
-`sphinx.ext.napoleon` (NumPy style, SPEC UPDATE 44). A docstring that is not yet in the NumPy form is shown as
+`sphinx.ext.napoleon` (NumPy style). A docstring that is not yet in the NumPy form is shown as
 written until the renaming pass gives it that form (`conf.py`, `_verbatim_until_numpy`). The order follows the code
 map of {doc}`developer`, bottom to top.
 

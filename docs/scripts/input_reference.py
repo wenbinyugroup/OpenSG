@@ -57,7 +57,7 @@ BLOCKS = {
               "in the yaml come first, then the rows of the load file (see Load file below)."),
     "case": ("One load case (dehom and failure)", "`values` holds one number per macro strain of the model, in the "
              "order of the Load file table below: 4 Euler-Bernoulli beam, 6 the other models."),
-    "failure": ("failure block", "Read by `sg_failure.msg_failure`. Without `cases` and `table` the dehom cases "
+    "failure": ("failure block", "Read by `opensg.msg_failure(yaml)` (Python, msg: solid SGs). Without `cases` and `loads` the dehom cases "
                 "are used. The criteria: " + ", ".join("`%s`" % c for c in CRITERIA_NAMES) + " (the first five "
                 "for isotropic materials)."),
     "envelope": ("envelope block of the failure block", ""),

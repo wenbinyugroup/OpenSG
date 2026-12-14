@@ -175,3 +175,24 @@ def test_failure_load_file(tmp_path):
     with _pytest.raises(_InputError):
         F._cases(str(p), {"loads": "f.txt"})
 
+
+def test_msg_failure_load_file(tmp_path):
+    """In: tmp_path.  Out: None, msg_failure on a failure block with kind and a numbers-only load file: the axial force
+    case of the isotropic 1 x 2 rectangle gives sigma11 = F1 / A everywhere, so the von Mises FI is F1 / (A Xt)."""
+    import os as _os
+    from opensg import msg_failure
+    src = _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "dehom", "beam_isorect_quad9_r1",
+                        "beam_isorect_quad9_r1.yaml")
+    text = open(src).read()
+    mat = "  1: {type: 0, E: 2600000000.0, nu: 0.3, density: 1.0}"
+    assert mat in text
+    text = text.replace(mat, mat[:-1] + ", strength: {Xt: 50000000.0, Xc: 70000000.0, S: 30000000.0}}")
+    text += "failure:\n  criterion: mises\n  kind: force\n  loads: f.txt\n"
+    (tmp_path / "sg.yaml").write_text(text)
+    (tmp_path / "f.txt").write_text("1.0e6 0 0 0 0 0\n0 0 0 0 1.0e6 0\n")
+    r = msg_failure(str(tmp_path / "sg.yaml"))
+    assert [c["case"] for c in r["cases"]] == ["1", "2"]
+    fi = 1.0e6 / (2.0 * 5.0e7)
+    for part in ("element", "point"):
+        assert np.allclose(r["cases"][0][part]["fi"], fi, rtol=1e-10)
+        assert np.allclose(r["cases"][0][part]["sr"], 1.0 / fi, rtol=1e-10)

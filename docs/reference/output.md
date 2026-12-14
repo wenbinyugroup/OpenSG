@@ -73,8 +73,7 @@ direction pair the SG is checked along:
 
 Then one table per direction of the adjusted nodes (node, old and new coordinates, partner, gap, move/h) and of
 the unmatched nodes, with 1-based node numbers and the coordinates in the axes of the yaml mesh. A 2-D beam
-cross-section has no macro direction in its plane, so its table is empty (the example). When nodes were moved the
-screen prints `<n> points adjusted, see <base>.ech` (SPEC UPDATE 25).
+cross-section has no macro direction in its plane, so its table is empty (the example).
 
 ## `<base>_dehom.txt`, the local fields
 
@@ -102,10 +101,14 @@ or section id and the material axes of each element, nodal averages of strain an
 resultant, the displacement when the result carries it) and `<base>_<case>_gauss.vtu` (one vertex per
 integration point with strain and stress in the SG axes and in the material axes). VTK XML UnstructuredGrid,
 base64 binary. The writer exists and is tested (`tests/unit/test_write.py`). Which run writes it by default is set
-by `sg_main` (round 11 of the rebuild).
+by `sg_main`.
 
 ## `<base>.npz`, the saved homogenization
 
-SPEC UPDATE 42: `msg_homo` saves V0, V1 and the law to `<base>.npz`, and `msg_dehom` reads it when it matches the
-SG of the yaml. At the time of writing `sg_homo.msg_homo` writes no file (grep of `npz` in `src/opensg`), so this
-section is filled when that step lands.
+`opensg case.yaml` saves the homogenization result (the constitutive law, V0, V1 and the rest of the result) to
+`<base>.npz`, with a hash of the SG part of the yaml (every key except the `dehom`, `nonlinear` and `failure`
+blocks) and a format number. A shell SG also gets `<base>_layups.npz` with the wall records of its sections.
+
+`opensg case.yaml D` and `msg_dehom` read `<base>.npz` when its hash equals that of the yaml, so a new load case
+needs no new homogenization. When the file is missing, or the mesh, materials or header changed, they run the
+homogenization again. The file holds numbers and text only (no pickled objects).
