@@ -1667,7 +1667,7 @@ def profile(f, *args, n_calls=3, **kwargs):
     Parameters
     ----------
     f : callable
-        Function, called as f(*args, **kwargs).
+        Function, called as ``f(*args, **kwargs)``.
     n_calls : int
         Steady calls after the first.
 

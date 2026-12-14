@@ -599,7 +599,7 @@ class NB:
     def save(self, path):
         nb = dict(cells=self.cells, nbformat=4, nbformat_minor=5,
                   metadata=dict(kernelspec=dict(name="python3", display_name="Python 3", language="python"),
-                                language_info=dict(name="python")))
+                                language_info=dict(name="python", pygments_lexer="ipython3")))
         with open(path, "w") as f:
             json.dump(nb, f, indent=1)
 

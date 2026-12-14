@@ -51,7 +51,7 @@ opensg = "opensg.sg_main:main"
 [project.urls]
 Homepage = "https://github.com/wenbinyugroup/OpenSG"
 Repository = "https://github.com/wenbinyugroup/OpenSG"
-Documentation = "https://github.com/wenbinyugroup/OpenSG/tree/main/docs"
+Documentation = "https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/"
 Issues = "https://github.com/wenbinyugroup/OpenSG/issues"
 Changelog = "https://github.com/wenbinyugroup/OpenSG/blob/main/CHANGELOG.md"
 
@@ -78,7 +78,8 @@ dev = [
 docs = [
     "sphinx",
     "pydata-sphinx-theme",
-    "myst-parser",
+    "myst-nb",
+    "ipython",                                     # the ipython3 highlighter of the tutorial notebooks
     "sphinx-design",
     "sphinx-copybutton",
     "sphinxcontrib-mermaid",

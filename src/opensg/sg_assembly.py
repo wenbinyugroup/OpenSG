@@ -885,7 +885,7 @@ def thermal_columns(S, n_model, temp_ess):
     Returns
     -------
     dict
-        ``a_ref`` (float) max |temp_ess|, ``Dha`` (n, 1) and ``Dea`` (H,) of temp_ess / a_ref, both None when
+        ``a_ref`` (float) max ``|temp_ess|``, ``Dha`` (n, 1) and ``Dea`` (H,) of temp_ess / a_ref, both None when
         a_ref is 0.
     """
     a_ref = float(jnp.max(jnp.abs(temp_ess)))

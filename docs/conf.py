@@ -24,7 +24,7 @@ author = "Akshat Bagla, Wenbin Yu, Ernesto Camarena"
 copyright = "2026, the OpenSG developers"
 
 extensions = [
-    "myst_parser",
+    "myst_nb",                # MyST markdown and the tutorial notebooks (stored outputs, not executed)
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
     "sphinxcontrib.mermaid",
@@ -36,7 +36,8 @@ myst_heading_anchors = 3
 numfig = True
 numfig_format = {"figure": "Figure %s", "table": "Table %s", "code-block": "Listing %s"}
 
-source_suffix = {".md": "markdown", ".rst": "restructuredtext"}
+source_suffix = {".md": "myst-nb", ".ipynb": "myst-nb", ".rst": "restructuredtext"}
+nb_execution_mode = "off"
 master_doc = "index"
 exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 
@@ -44,6 +45,7 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 napoleon_google_docstring = False
 napoleon_numpy_docstring = True
 napoleon_use_rtype = False
+napoleon_use_ivar = True     # Attributes sections as fields: the dataclass fields are not listed twice
 autodoc_member_order = "bysource"
 autodoc_default_options = {"members": True, "undoc-members": False, "show-inheritance": False}
 autodoc_typehints = "none"

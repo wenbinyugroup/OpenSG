@@ -72,7 +72,7 @@ def batch_node_blocks(batches, n_unique, nd):
 
 
 def batch_abs_row_sums(batches, n_unique, nd):
-    """Sum over the elements of the row sums of |J_euu|, at least the row sums of |K|.
+    """Sum over the elements of the row sums of ``|J_euu|``, at least the row sums of ``|K|``.
 
     Parameters
     ----------
@@ -173,7 +173,7 @@ def cheb_shifts(abs_rows_n, blocks_vpq):
     Parameters
     ----------
     abs_rows_n : ndarray, shape (n,)
-        Row sums of |A|, 1 on an identity row.
+        Row sums of ``|A|``, 1 on an identity row.
     blocks_vpq : ndarray, shape (nodes, nd, nd)
         Node blocks of the preconditioner.
 

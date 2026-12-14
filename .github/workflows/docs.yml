@@ -1,0 +1,73 @@
+# Builds the OpenSG 2.x documentation (docs/, Sphinx) and publishes it with GitHub Pages under
+# https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/ . The site root keeps the static files of the gh-pages branch
+# (the OpenSG website and the OpenSG 1.0 documentation): one deployment serves both, gh-pages itself is not changed.
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "src/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site (gh-pages at the root, OpenSG 2.x under OpenSG_v2_0)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the sources
+        uses: actions/checkout@v7
+
+      - name: Check out the site root (gh-pages)
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: site
+
+      - name: Python of the OpenSG environment
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: MPI library for mpi4py
+        run: sudo apt-get update && sudo apt-get install -y libopenmpi-dev openmpi-bin
+
+      - name: Install OpenSG with the docs extra (the API pages import opensg)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[docs]"
+
+      - name: Build the OpenSG 2.x documentation into site/OpenSG_v2_0
+        run: |
+          rm -rf site/OpenSG_v2_0
+          python -m sphinx -W --keep-going -b html docs site/OpenSG_v2_0
+          rm -rf site/.git
+          touch site/.nojekyll
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -396,7 +396,7 @@ def thermal_reciprocity(row_h, col_h):
     Returns
     -------
     float
-        |row - col| / |row|.
+        ``|row - col| / |row|``.
     """
     return float(np.linalg.norm(np.asarray(row_h, float) - np.asarray(col_h, float))
                  / max(np.linalg.norm(np.asarray(row_h, float)), 1e-300))

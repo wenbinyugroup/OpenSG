@@ -208,7 +208,7 @@ class DirectFactor:
         Raises
         ------
         SolverError
-            When the residual stays above _RES_GUARD of |B|.
+            When the residual stays above _RES_GUARD of ``|B|``.
         """
         B_nm = np.asarray(B, float)
         # first call: analysis + factor + solve in one phase-13 call, later calls run phase 33 only
@@ -352,7 +352,7 @@ def make_superlu(K, C=None):
     Raises
     ------
     SolverError
-        From inner, when the residual is above _RES_GUARD of |B|.
+        From inner, when the residual is above _RES_GUARD of ``|B|``.
     """
     from scipy.sparse.linalg import splu
     n = K.shape[0]

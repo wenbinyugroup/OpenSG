@@ -97,11 +97,11 @@ pytest -m ci tests/solid tests/swiftcomp    # the set the continuous integration
 pytest -m swiftcomp                  # every case that has a SwiftComp reference
 ```
 
-The test tiers, the markers and how to add a case are described in [CONTRIBUTING.md](CONTRIBUTING.md).
+The test tiers, the markers and how to add a case are described in [CONTRIBUTING.md](https://github.com/wenbinyugroup/OpenSG/blob/main/CONTRIBUTING.md).
 
 ## Documentation
 
-The Sphinx documentation is in [docs/](docs/index.md): installation, getting started, the yaml input, the API
+The documentation is online at [wenbinyugroup.github.io/OpenSG/OpenSG_v2_0](https://wenbinyugroup.github.io/OpenSG/OpenSG_v2_0/) (Sphinx sources in `docs/`): installation, getting started, the yaml input, the API
 reference and the tutorials made from the test cases. Build it with
 
 ```bash
@@ -111,15 +111,15 @@ python -m sphinx -b html docs docs/_build/html
 
 ## Contributing, support and conduct
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): setting up the environment, the code rules, the tests, pull requests and
+- [CONTRIBUTING.md](https://github.com/wenbinyugroup/OpenSG/blob/main/CONTRIBUTING.md): setting up the environment, the code rules, the tests, pull requests and
   releases.
-- [SUPPORT.md](SUPPORT.md): where to ask a question or report a problem.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): the Contributor Covenant 2.1, which every contributor follows.
-- [CHANGELOG.md](CHANGELOG.md): the changes of each version.
+- [SUPPORT.md](https://github.com/wenbinyugroup/OpenSG/blob/main/SUPPORT.md): where to ask a question or report a problem.
+- [CODE_OF_CONDUCT.md](https://github.com/wenbinyugroup/OpenSG/blob/main/CODE_OF_CONDUCT.md): the Contributor Covenant 2.1, which every contributor follows.
+- [CHANGELOG.md](https://github.com/wenbinyugroup/OpenSG/blob/main/CHANGELOG.md): the changes of each version.
 
 ## How to cite
 
-The citation data are in [CITATION.cff](CITATION.cff). On GitHub, the "Cite this repository" button gives them as
+The citation data are in [CITATION.cff](https://github.com/wenbinyugroup/OpenSG/blob/main/CITATION.cff). On GitHub, the "Cite this repository" button gives them as
 BibTeX and APA.
 
 ## Authors and credit
@@ -133,4 +133,4 @@ BibTeX and APA.
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](https://github.com/wenbinyugroup/OpenSG/blob/main/LICENSE).

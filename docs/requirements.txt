@@ -2,7 +2,8 @@
 #   pip install -e ".[docs]"     (the docs extra of pyproject.toml lists the same packages)
 sphinx
 pydata-sphinx-theme
-myst-parser
+myst-nb
+ipython
 sphinx-design
 sphinx-copybutton
 sphinxcontrib-mermaid
