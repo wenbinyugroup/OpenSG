@@ -1016,19 +1016,13 @@ def bounds_text(res):
          "each of them before the segment (%.2f s and %.2f s). For a cross section OpenSG gives the VABS result (see "
          "the airfoil section tutorial), and on these two faces it agrees with OpenSG FEniCSx to 5e-4 %%.\n\n"
          "The Timoshenko law of the left end (x3 = %.3f m), the right end (x3 = %.3f m) and the tapered segment, every "
-         "unique term. Between: whether the segment term lies between the two end terms.\n\n"
-         "| entry | left end | right end | tapered segment | between |\n|---|---|---|---|---|\n"
+         "unique term.\n\n"
+         "| entry | left end | right end | tapered segment |\n|---|---|---|---|\n"
          % (L["face"], R["face"], L["time_s"], R["time_s"], L["x1"], R["x1"]))
     vl, vr, seg = np.asarray(L["opensg"]), np.asarray(R["opensg"]), np.asarray(res["const_law"])
-    big = max(np.abs(vl).max(), np.abs(vr).max())
     for i in range(6):
         for j in range(i, 6):
-            lo, hi = sorted((vl[i, j], vr[i, j]))
-            small = max(abs(vl[i, j]), abs(vr[i, j])) < SMALL * big
-            s += "| C%d%d | %.6e | %.6e | %.6e | %s |\n" % (i + 1, j + 1, vl[i, j], vr[i, j], seg[i, j],
-                                                           "-" if small else ("yes" if lo <= seg[i, j] <= hi else "no"))
-    s += ("\nA dash marks the coupling entries below 1/1000 of the largest entry, orders of magnitude smaller than the "
-          "major entries.\n")
+            s += "| C%d%d | %.6e | %.6e | %.6e |\n" % (i + 1, j + 1, vl[i, j], vr[i, j], seg[i, j])
     return s
 
 
