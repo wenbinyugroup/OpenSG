@@ -188,7 +188,7 @@ CASES = [
               "of each and the time SwiftComp took for the same SG.",
          src=("test", "solid", "plate_rhc_tri3_r1")),
 ]
-EXTRA = {"msg_solid_beam": ["failure"], "msg_shell_beam": ["tapered_shell_segment", "shell_cross_section"]}    # pages written by hand (docs/tutorials/failure.ipynb), kept and listed
+EXTRA = {"msg_solid_beam": ["failure"], "msg_shell_beam": ["shell_cross_section", "tapered_shell_segment"]}    # pages written by hand (docs/tutorials/failure.ipynb), kept and listed
 HOLD = {"airfoil_section_shell": "waits for the IEA blade input file"}     # cases left out of the pages
 CASES = [c for c in CASES if c["id"] not in HOLD]
 BY_ID = {c["id"]: c for c in CASES}
@@ -908,8 +908,9 @@ def ref_name(res):
 
 
 KIT = os.path.join(SC_BENCH, "tutorial_timing")      # timing kit of the reference codes, run by the user
-KIT_RUN = {"airfoil_section": ("vabs", "vabs", "iea_s10_coarse.sg")}   # tutorial: (tool folder, name in timing.txt, deck)
-KIT_SKIP = {"tapered_segment"}                       # its SwiftComp run is a different model, kept out of the page
+KIT_RUN = {}                                         # tutorial: (tool folder, name in timing.txt, deck)
+KIT_SKIP = {"tapered_segment",                       # its SwiftComp run is a different model, kept out of the page
+            "airfoil_section"}                       # the kit holds a first-call VABS time only, not representative
 
 
 def kit_time(cid):

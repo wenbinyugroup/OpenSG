@@ -269,17 +269,15 @@ for the segment.
         md("""
 ## Times
 
-| run | first call (s) | second call (s) |
-|---|---|---|
-| shell segment, `opensg tapered_shell_segment.yaml` | %.2f | **%.2f** |
-| shell end sections, both, inside the shell segment call | - | **%.2f** |
-| solid segment, `opensg tapered_segment.yaml` | %.2f | **%.2f** |
-| solid left end face, `opensg tapered_segment_left.yaml` | %.2f | **%.2f** |
-| solid right end face, `opensg tapered_segment_right.yaml` | %.2f | **%.2f** |
+Total time of each tapered segment, the two end sections included.
+
+| model | total time (s) |
+|---|---|
+| OpenSG solid, `opensg tapered_segment.yaml` | **%.2f** |
+| OpenSG shell, `opensg tapered_shell_segment.yaml` | **%.2f** |
 
 %s Each run used 4 threads on one node.
-""" % (t["shell"][0], t["shell"][1], sh["tend"].sum(), t["solid"][0], t["solid"][1], t["left"][0], t["left"][1],
-       t["right"][0], t["right"][1], second)),
+""" % (t["solid"][1], t["shell"][1], second)),
         md("""
 ## Run it
 

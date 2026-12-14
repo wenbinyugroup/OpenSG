@@ -219,6 +219,9 @@ Carbon and glass_triax agree within 2 %%.
 The same shell input run with OpenSG FEniCSx (`examples/2_get_beam_props_from_shell_cross_section.py`). It reads the
 2-node line elements and the e3 of the source file as they are.
 
+**THE OPENSG FENICSX SHELL IS BASED ON THE KIRCHHOFF-LOVE MODEL, A FOURTH-ORDER PDE, IMPLEMENTED WITH A
+DISCONTINUOUS GALERKIN (DG) APPROACH.**
+
 %s
 """ % pct_table(fx_shell, sh, "OpenSG FEniCSx shell", "OpenSG shell")),
         md("""
