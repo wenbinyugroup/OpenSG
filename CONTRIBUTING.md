@@ -25,12 +25,11 @@ Into an existing conda environment, without the pins (enough to use OpenSG, not 
 tests):
 
 ```bash
-conda install -c conda-forge python=3.13 pip fenics-basix=0.8.0
+conda install -c conda-forge python=3.13 pip
 pip install -e ".[dev]"
 ```
 
-`fenics-basix` 0.8.0 comes from conda-forge: the newer basix that pip takes from PyPI lacks a quadrature name OpenSG
-uses. Check the interpreter and the import:
+`pip` installs `fenics-basix` 0.12 from PyPI. Check the interpreter and the import:
 
 ```bash
 python -c "import struct; assert struct.calcsize('P') == 8; import opensg; print(opensg.__file__)"

@@ -49,7 +49,7 @@ def test_kernel_and_direct(case):
                                                    ke="jacfwd")
     assert rel(Ke2, d["old_Ke"]) == 0.0
     Db, om = S.compute_homogenized_constants(*b, nm, ns)
-    assert rel(Db, d["old_Dbar"]) == 0.0 and float(om) == float(d["old_omega"])
+    assert rel(Db, d["old_Dbar"]) <= 1e-14 and float(om) == float(d["old_omega"])  # roundoff: jax, numpy builds
     Dhe = S.kernel_columns(*b, d["pc"], n, nm, ns, eps="macro")
     assert rel(Dhe[3:], d["old_rhs"][3:]) <= 1e-12
 

@@ -3,8 +3,7 @@
 # JAX falls back to the CPU where it finds no GPU. For a CPU-only machine use environment-cpu.yml.
 #   conda env create -f environment.yml
 #   conda activate opensg
-# fenics-basix is pinned to 0.8.0 from conda-forge: the newer basix that pip takes from PyPI has no
-# QuadratureType.Default, which sg_mesh.py uses. The other versions are those of the environment in which every
+# fenics-basix 0.12.0 comes from pip (conda-forge stops at 0.11). The other versions are those of the environment in which every
 # test passes (newer jax, numpy or scipy change the last digits that some unit tests compare bit for bit).
 name: opensg
 channels:
@@ -13,7 +12,6 @@ dependencies:
   - python=3.13.15
   - pip
   # the femx (fe_jax) list
-  - fenics-basix=0.8.0
   - matplotlib=3.11.2
   - meshio=5.3.5
   - mpi4py=4.1.2
@@ -27,6 +25,7 @@ dependencies:
   # OpenSG on top of femx
   - pyyaml=6.0   # OpenSG
   - pip:
+    - fenics-basix==0.12.0
     - flax==0.12.9
     - jax[cuda12]==0.11.1
     - jaxopt==0.8.5

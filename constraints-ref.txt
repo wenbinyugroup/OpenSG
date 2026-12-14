@@ -2,7 +2,7 @@
 # repeatable in it). Use:  pip install -e ".[dev]" -c constraints-ref.txt
 # Bitwise equality with the reference also needs the OpenMP build of OpenBLAS and numpy, scipy from conda-forge,
 # which pip cannot give: environment-cpu.yml has the full pinned set. Without it the laws agree to about 1e-14.
-fenics-basix==0.8.0
+fenics-basix==0.12.0
 flax==0.12.9
 jax==0.11.1
 jaxlib==0.11.1

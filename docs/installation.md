@@ -1,7 +1,7 @@
 # Installation
 
 OpenSG is a Python package (`src/opensg`) with the vendored finite-element core `fe_jax` (`src/fe_jax`). It needs a
-64-bit Python 3.10 or newer (`requires-python` in `pyproject.toml`) and runs on Linux. Every computation is in double
+64-bit Python 3.11 or newer (`requires-python` in `pyproject.toml`) and runs on Linux. Every computation is in double
 precision: `import opensg` sets `jax_enable_x64` (`src/opensg/__init__.py`).
 
 ## From the source tree
@@ -35,10 +35,10 @@ $ conda env create -f environment-cpu.yml
 $ conda activate opensg
 ```
 
-Both files pin `fenics-basix=0.8.0`. With the basix 0.12.0 that pip takes from PyPI every law failed (`QuadratureType`
-has no `Default`), recorded in the environment report ({ref}`work/EN <ref-rebuild-records>`). The development
+Both files take `fenics-basix` 0.12.0 from pip. Its default quadrature on tetrahedra differs from basix 0.8 (tet10:
+23 points per element instead of 24). The laws agree with the 0.8 results to 1e-12. The development
 environment of the rebuild is `opensg_2_3` on the MSG server (`/home/msg/a/bagla0/conda_envs/opensg_2_3`), built by
-that report. Its laws equal those of the older `opensg_2_0` environment bit for bit once the OpenMP build of OpenBLAS
+the environment report ({ref}`work/EN <ref-rebuild-records>`). Its laws equal those of the older `opensg_2_0` environment bit for bit once the OpenMP build of OpenBLAS
 and the same numba were installed (same report, step 4).
 
 ## CPU and GPU

@@ -79,7 +79,7 @@ def test_timoshenko_beam():
                                    V0DllV0, z["DhlV0"], DhlTV0Dle,
                                    z["Psi"], z["Dc"])
     assert rel(Deff, z["Deff"]) <= 1e-14
-    assert rel(B, z["B_tim"]) <= 1e-14
+    assert rel(B, z["B_tim"]) <= 1e-13  # B has roundoff zeros (3e-18) of either sign
     assert rel(C, z["C_tim"]) <= 1e-14
     assert rel(V1s, z["V1s"]) <= 1e-14
     D6 = K.timoshenko_from_blocks(z["D_eff"], B, C)

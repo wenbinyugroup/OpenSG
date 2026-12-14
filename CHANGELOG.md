@@ -70,7 +70,8 @@ stated in the tests (direct solves 1e-10 of max|K|).
   moments change by up to 1.3e-3).
 - Void SGs: the SG measure comes from the SG bounds for every model, not from the element volume sum.
 - Names: one symbol per role across solid and shell, shape suffixes on variables, NumPy docstrings.
-- Dependencies: the femx list, with `fenics-basix` pinned to 0.8.0, plus `pyyaml`. `pypardiso` and `pyamg` moved to
+- Dependencies: the femx list, with `fenics-basix` 0.12 (pip wheels for Python 3.11 to 3.13 on Linux, macOS and
+  Windows), plus `pyyaml`. Python 3.11 or newer. `pypardiso` and `pyamg` moved to
   the `fast` extra.
 
 ### Removed

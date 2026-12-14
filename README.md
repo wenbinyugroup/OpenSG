@@ -52,12 +52,12 @@ pytest, so the `opensg` command is on the `PATH`. On a machine with an NVIDIA GP
 `environment.yml` instead. A plain pip install into an existing conda environment works as well:
 
 ```bash
-conda create -n opensg -c conda-forge python=3.13 pip fenics-basix=0.8.0
+conda create -n opensg -c conda-forge python=3.13 pip
 conda activate opensg
 pip install -e ".[dev]"
 ```
 
-`fenics-basix` 0.8.0 comes from conda-forge because the newer basix on PyPI lacks a quadrature name OpenSG uses.
+`pip` installs `fenics-basix` 0.12 from PyPI.
 
 ## Quick start
 

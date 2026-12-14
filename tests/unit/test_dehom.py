@@ -253,7 +253,7 @@ def _laminate(C, a, eps_I, dT, f=None, eps_O=None):
     Out: strain, stress (m, 6) of each layer: sigma_O the same in every layer (solid) or zero (plate), the in-plane
     strain given (lamination theory with the out-of-plane equilibrium of the layers, derived in the lines below)."""
     m = len(C)
-    CII, CIO, COI, COO = C[:, _I][:, :, _I], C[:, _I][:, :, _O], C[:, _O][:, :, _I], C[:, _O][:, :, _O]
+    COI, COO = C[:, _O][:, :, _I], C[:, _O][:, :, _O]
     free = np.einsum("eij,ej->ei", COI, eps_I - a[:, _I] * dT)
     S = np.linalg.inv(COO)
     s_O = np.zeros(3)
