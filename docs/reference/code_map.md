@@ -1,33 +1,48 @@
 # Code map
 
-How the code of `src/opensg` fits together, drawn from a code graph of the source (graphify, built from the Python syntax tree, no hand drawing). Each diagram is one step of the `opensg` command: the entry function in a bold box and, one box per module, the public functions it calls. The {doc}`Python API <../api>` describes each function. Private helpers and the helpers for timing, errors and number formats are left out.
+How the code of `src/opensg` fits together, drawn from a code graph of the source (graphify, built from the Python syntax tree) and checked against it. The {doc}`Python API <../api>` describes each function.
 
-## Modules
+## Architecture
 
-Each module of `src/opensg`, its role and the opensg modules it imports (at the top of the file or inside a function). The finite-element core `fe_jax` is imported by `sg_mesh`, `sg_elements`, `sg_assembly`, `sg_nonlinear` and `sg_solvers/cg_cheb`.
+The data path of one SG, one box per module with its main functions. Homogenization reads the SG, builds the element batches and the constraints (periodic map, Lagrange rows), assembles the element stiffness with the MSG strain operators, solves one KKT system for the fluctuations V0 (and V1 for the refined models) and forms the constitutive law. It saves the result in `<base>.npz`. Dehomogenization takes V0 and V1 from there, with the same element batches and periodic map, and recovers the local strain and stress of each load case without a new solve. The failure analysis evaluates the criteria on those stresses. `homo_solid` and `homo_shell` (`sg_homo`) call the homogenization steps in turn, `dehom_solid` and `dehom_shell` (`sg_dehom`) the dehomogenization steps.
 
-| module | role | imports from opensg |
-|---|---|---|
-| `opensg` | OpenSG: multiscale structural mechanics by the Mechanics of Structure Genome (MSG), in JAX. | `sg_dehom`, `sg_failure`, `sg_homo`, `sg_main`, `sg_utilities` |
-| `sg_assembly` | element residuals of SGs meshed with solid elements and with shell elements, and their assembly. | `sg_errors`, `sg_gamma`, `sg_mesh`, `sg_utilities` |
-| `sg_constitutive` | constitutive-law algebra of the SG from block products (no solve, no assembly). | `sg_elements`, `sg_errors`, `sg_mesh` |
-| `sg_constraints` | periodicity of the SG faces, periodic renumbering, Dirichlet values and Lagrange rows. | `sg_assembly`, `sg_elements`, `sg_errors` |
-| `sg_dehom` | linear dehomogenization of one SG: local strain and stress from the macro strains or forces. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_homo`, `sg_main`, `sg_mesh`, `sg_solvers`, `sg_utilities` |
-| `sg_elements` | the one table of OpenSG element types, keyed (element dimension, nodes). | `sg_errors` |
-| `sg_errors` | the error types OpenSG raises. | - |
-| `sg_failure` | initial failure of one SG: failure index and strength ratio from the dehomogenized stresses. | `sg_constitutive`, `sg_dehom`, `sg_errors`, `sg_homo`, `sg_utilities` |
-| `sg_gamma` | MSG strain operators of solid and shell elements and the shell tying, fixed unless the theory changes. | `sg_elements`, `sg_errors`, `sg_mesh` |
-| `sg_homo` | linear homogenization of one SG: its constitutive law, read from one yaml. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_mesh`, `sg_solvers`, `sg_solvers/direct`, `sg_types`, `sg_utilities` |
-| `sg_main` | the opensg command and run(yaml). | `sg_dehom`, `sg_errors`, `sg_failure`, `sg_homo`, `sg_nonlinear`, `sg_solvers`, `sg_utilities`, `sg_write` |
-| `sg_mesh` | basis and quadrature tables, basix node order, element batches of mixed meshes and the boundary SGs of an aperiodic direction. | `sg_elements`, `sg_errors` |
-| `sg_nonlinear` | geometrically nonlinear classical beam on a 2-D cross-section SG meshed with solid elements. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_homo`, `sg_main`, `sg_mesh`, `sg_solvers`, `sg_utilities` |
-| `sg_solvers` | linear solvers of the fluctuation system K X = B, one interface (make_solver -> solve). | `sg_constraints`, `sg_errors`, `sg_solvers/cg_amg`, `sg_solvers/cg_cheb`, `sg_solvers/direct` |
-| `sg_solvers/cg_amg` | smoothed-aggregation AMG (pyamg setup) preconditioned CG in jax, fine level element by element on GPU. | `sg_solvers/cg_cheb` |
-| `sg_solvers/cg_cheb` | block-Jacobi + Chebyshev preconditioned CG, matrix-free on the element tangents. | - |
-| `sg_solvers/direct` | stiffness csr from the element tangents and a sparse direct solve, one factorization per system. | `sg_errors` |
-| `sg_types` | the SG and the homogenization result as typed objects. | - |
-| `sg_utilities` | SG input and its key table, materials, element properties, the 1-D layup SG, profiling, batch run. | `sg_constitutive`, `sg_errors`, `sg_main`, `sg_solvers`, `sg_types` |
-| `sg_write` | the files of an opensg run: .out, .ech, dehomogenization and nonlinear text tables, VTU files. | `sg_constitutive`, `sg_constraints`, `sg_elements`, `sg_errors`, `sg_mesh`, `sg_utilities` |
+```{mermaid}
+%%{init: {"themeVariables": {"fontSize": "22px"}}}%%
+flowchart TB
+  subgraph H["Homogenization: opensg case.yaml"]
+    Y(["SG yaml"])
+    R["<b>sg_utilities</b><br/><i>nodes, elements, materials, header</i><br/>read_sg"]
+    M["<b>sg_mesh</b><br/><i>element batches, SG measure</i><br/>build_batches<br/>type_groups<br/>sg_measure"]
+    C["<b>sg_constraints</b><br/><i>periodic map, Lagrange rows, boundary SG values</i><br/>detect_periodicity<br/>periodic_remap<br/>rigid_body_rows<br/>boundary_values"]
+    G["<b>sg_gamma</b><br/><i>MSG strain operators</i><br/>_grad_rows<br/>_macro_Ge<br/>_operator_rows"]
+    A["<b>sg_assembly</b><br/><i>element stiffness and the operator columns</i><br/>solid_system<br/>element_tables<br/>system_columns"]
+    S["<b>sg_solvers</b><br/><i>one KKT solve: V0, then V1</i><br/>make_solver"]
+    L["<b>sg_constitutive</b><br/><i>constitutive law</i><br/>classical<br/>timoshenko<br/>rm_plate_law<br/>mass_law"]
+    W["<b>sg_main, sg_write</b><br/><i>.out, .ech, .npz</i><br/>save_homo<br/>write_sc_K"]
+  end
+  subgraph DF["Dehomogenization and failure: opensg case.yaml D, F"]
+    D["<b>sg_dehom</b><br/><i>macro strains of the load cases, local strain and stress</i><br/>macro_states<br/>dehom_solid<br/>dehom_shell"]
+    F["<b>sg_failure</b><br/><i>failure index, strength ratio, first failure, envelope</i><br/>msg_failure"]
+    O["<b>sg_write</b><br/><i>_dehom.txt, VTU, _failure.txt</i><br/>write_dehom<br/>write_failure"]
+  end
+  Y --> R
+  R --> M
+  R --> C
+  M --> A
+  G --> A
+  A --> S
+  C --> S
+  S --> L
+  L --> W
+  W --> D
+  M --> D
+  C --> D
+  D --> F
+  D --> O
+  F --> O
+```
+
+The sections below open each step: the entry function in a bold box and, one box per module, the public functions it calls. Private helpers and the helpers for timing, errors and number formats are left out.
 
 ## The opensg command
 
@@ -174,3 +189,30 @@ flowchart LR
   e --> m3
   style e stroke-width:3px
 ```
+
+## Modules
+
+Each module of `src/opensg`, its role and the opensg modules it imports (at the top of the file or inside a function). The finite-element core `fe_jax` is imported by `sg_mesh`, `sg_elements`, `sg_assembly`, `sg_nonlinear` and `sg_solvers/cg_cheb`.
+
+| module | role | imports from opensg |
+|---|---|---|
+| `opensg` | OpenSG: multiscale structural mechanics by the Mechanics of Structure Genome (MSG), in JAX. | `sg_dehom`, `sg_failure`, `sg_homo`, `sg_main`, `sg_utilities` |
+| `sg_assembly` | element residuals of SGs meshed with solid elements and with shell elements, and their assembly. | `sg_errors`, `sg_gamma`, `sg_mesh`, `sg_utilities` |
+| `sg_constitutive` | constitutive-law algebra of the SG from block products (no solve, no assembly). | `sg_elements`, `sg_errors`, `sg_mesh` |
+| `sg_constraints` | periodicity of the SG faces, periodic renumbering, Dirichlet values and Lagrange rows. | `sg_assembly`, `sg_elements`, `sg_errors` |
+| `sg_dehom` | linear dehomogenization of one SG: local strain and stress from the macro strains or forces. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_homo`, `sg_main`, `sg_mesh`, `sg_solvers`, `sg_utilities` |
+| `sg_elements` | the one table of OpenSG element types, keyed (element dimension, nodes). | `sg_errors` |
+| `sg_errors` | the error types OpenSG raises. | - |
+| `sg_failure` | initial failure of one SG: failure index and strength ratio from the dehomogenized stresses. | `sg_constitutive`, `sg_dehom`, `sg_errors`, `sg_homo`, `sg_utilities` |
+| `sg_gamma` | MSG strain operators of solid and shell elements and the shell tying, fixed unless the theory changes. | `sg_elements`, `sg_errors`, `sg_mesh` |
+| `sg_homo` | linear homogenization of one SG: its constitutive law, read from one yaml. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_mesh`, `sg_solvers`, `sg_solvers/direct`, `sg_types`, `sg_utilities` |
+| `sg_main` | the opensg command and run(yaml). | `sg_dehom`, `sg_errors`, `sg_failure`, `sg_homo`, `sg_nonlinear`, `sg_solvers`, `sg_utilities`, `sg_write` |
+| `sg_mesh` | basis and quadrature tables, basix node order, element batches of mixed meshes and the boundary SGs of an aperiodic direction. | `sg_elements`, `sg_errors` |
+| `sg_nonlinear` | geometrically nonlinear classical beam on a 2-D cross-section SG meshed with solid elements. | `sg_assembly`, `sg_constitutive`, `sg_constraints`, `sg_errors`, `sg_homo`, `sg_main`, `sg_mesh`, `sg_solvers`, `sg_utilities` |
+| `sg_solvers` | linear solvers of the fluctuation system K X = B, one interface (make_solver -> solve). | `sg_constraints`, `sg_errors`, `sg_solvers/cg_amg`, `sg_solvers/cg_cheb`, `sg_solvers/direct` |
+| `sg_solvers/cg_amg` | smoothed-aggregation AMG (pyamg setup) preconditioned CG in jax, fine level element by element on GPU. | `sg_solvers/cg_cheb` |
+| `sg_solvers/cg_cheb` | block-Jacobi + Chebyshev preconditioned CG, matrix-free on the element tangents. | - |
+| `sg_solvers/direct` | stiffness csr from the element tangents and a sparse direct solve, one factorization per system. | `sg_errors` |
+| `sg_types` | the SG and the homogenization result as typed objects. | - |
+| `sg_utilities` | SG input and its key table, materials, element properties, the 1-D layup SG, profiling, batch run. | `sg_constitutive`, `sg_errors`, `sg_main`, `sg_solvers`, `sg_types` |
+| `sg_write` | the files of an opensg run: .out, .ech, dehomogenization and nonlinear text tables, VTU files. | `sg_constitutive`, `sg_constraints`, `sg_elements`, `sg_errors`, `sg_mesh`, `sg_utilities` |

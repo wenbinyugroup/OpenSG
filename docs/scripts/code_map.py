@@ -150,6 +150,62 @@ def module_table(tree, imports):
     return "\n".join(rows)
 
 
+# architecture: (box id, module, functions, what the box does); the arrows are the data path; CHECK lists the calls
+# behind them, each verified in the graph (a missing one stops the page build)
+ARCH_HOMO = [
+    ("Y", "", [], "SG yaml"),
+    ("R", "sg_utilities", ["read_sg"], "nodes, elements, materials, header"),
+    ("M", "sg_mesh", ["build_batches", "type_groups", "sg_measure"], "element batches, SG measure"),
+    ("C", "sg_constraints", ["detect_periodicity", "periodic_remap", "rigid_body_rows", "boundary_values"],
+     "periodic map, Lagrange rows, boundary SG values"),
+    ("G", "sg_gamma", ["_grad_rows", "_macro_Ge", "_operator_rows"], "MSG strain operators"),
+    ("A", "sg_assembly", ["solid_system", "element_tables", "system_columns"], "element stiffness and the operator columns"),
+    ("S", "sg_solvers", ["make_solver"], "one KKT solve: V0, then V1"),
+    ("L", "sg_constitutive", ["classical", "timoshenko", "rm_plate_law", "mass_law"], "constitutive law"),
+    ("W", "sg_main, sg_write", ["save_homo", "write_sc_K"], ".out, .ech, .npz"),
+]
+ARCH_DEHOM = [
+    ("D", "sg_dehom", ["macro_states", "dehom_solid", "dehom_shell"],
+     "macro strains of the load cases, local strain and stress"),
+    ("F", "sg_failure", ["msg_failure"], "failure index, strength ratio, first failure, envelope"),
+    ("O", "sg_write", ["write_dehom", "write_failure"], "_dehom.txt, VTU, _failure.txt"),
+]
+ARCH_EDGES = [("Y", "R"), ("R", "M"), ("R", "C"), ("M", "A"), ("G", "A"), ("A", "S"), ("C", "S"), ("S", "L"),
+              ("L", "W"), ("W", "D"), ("M", "D"), ("C", "D"), ("D", "F"), ("D", "O"), ("F", "O")]
+CHECK = [("sg_homo.msg_homo", "read_sg"), ("sg_homo.homo_solid", "build_batches"),
+         ("sg_homo.homo_solid", "detect_periodicity"), ("sg_homo.homo_solid", "periodic_remap"),
+         ("sg_homo.homo_solid", "rigid_body_rows"), ("sg_homo.homo_solid", "solid_system"),
+         ("sg_assembly.element_tables", "_grad_rows"), ("sg_assembly.element_tables", "_macro_Ge"),
+         ("sg_homo.homo_solid", "make_solver"), ("sg_homo.homo_solid", "classical"),
+         ("sg_homo.homo_solid", "timoshenko"), ("sg_main.run", "save_homo"),
+         ("sg_dehom.dehom_solid", "macro_states"), ("sg_dehom.dehom_solid", "build_batches"),
+         ("sg_dehom.dehom_solid", "periodic_remap"), ("sg_failure.msg_failure", "msg_dehom"),
+         ("sg_main.run", "write_dehom"), ("sg_main.run", "write_failure")]
+
+
+def architecture(nodes, calls):
+    """The data path of homogenization and dehomogenization, module by module, every call behind it checked."""
+    for caller, callee in CHECK:
+        if not any(name(nodes[b]) == callee for b in calls[find(nodes, caller)]):
+            raise SystemExit("architecture: %s does not call %s in the graph" % (caller, callee))
+
+    def box(b):
+        key, mod, fns, what = b
+        if not mod:
+            return '    %s(["%s"])' % (key, what)
+        return '    %s["<b>%s</b><br/><i>%s</i><br/>%s"]' % (key, mod, what, "<br/>".join(fns))
+
+    lines = ["```{mermaid}", "%%{init: {\"themeVariables\": {\"fontSize\": \"22px\"}}}%%", "flowchart TB",
+             '  subgraph H["Homogenization: opensg case.yaml"]']
+    lines += [box(b) for b in ARCH_HOMO]
+    lines += ["  end", '  subgraph DF["Dehomogenization and failure: opensg case.yaml D, F"]']
+    lines += [box(b) for b in ARCH_DEHOM]
+    lines += ["  end"]
+    lines += ["  %s --> %s" % e for e in ARCH_EDGES]
+    lines += ["```"]
+    return "\n".join(lines)
+
+
 def module_boxes(entry, seen, nodes):
     """One box per module with the functions of the step in it, an arrow from the entry to each box."""
     by_mod = collections.defaultdict(list)
@@ -189,19 +245,30 @@ def main(argv):
     add_references(tree, nodes, calls, callers, imports)
     page = ["# Code map", "",
             "How the code of `src/opensg` fits together, drawn from a code graph of the source (graphify, built "
-            "from the Python syntax tree, no hand drawing). Each diagram is one step of the `opensg` command: the "
-            "entry function in a bold box and, one box per module, the public functions it calls. The "
-            "{doc}`Python API <../api>` describes each function. Private helpers and the helpers for timing, "
-            "errors and number formats are left out.", "",
-            "## Modules", "",
-            "Each module of `src/opensg`, its role and the opensg modules it imports (at the top of the file or inside "
-            "a function). The finite-element core `fe_jax` is imported by `sg_mesh`, `sg_elements`, `sg_assembly`, "
-            "`sg_nonlinear` and `sg_solvers/cg_cheb`.", "",
-            module_table(tree, imports), ""]
+            "from the Python syntax tree) and checked against it. The {doc}`Python API <../api>` describes each "
+            "function.", "",
+            "## Architecture", "",
+            "The data path of one SG, one box per module with its main functions. Homogenization reads the SG, "
+            "builds the element batches and the constraints (periodic map, Lagrange rows), assembles the element "
+            "stiffness with the MSG strain operators, solves one KKT system for the fluctuations V0 (and V1 for the "
+            "refined models) and forms the constitutive law. It saves the result in `<base>.npz`. Dehomogenization "
+            "takes V0 and V1 from there, with the same element batches and periodic map, and recovers the local "
+            "strain and stress of each load case without a new solve. The failure analysis evaluates the criteria "
+            "on those stresses. `homo_solid` and `homo_shell` (`sg_homo`) call the homogenization steps in turn, "
+            "`dehom_solid` and `dehom_shell` (`sg_dehom`) the dehomogenization steps.", "",
+            architecture(nodes, calls), "",
+            "The sections below open each step: the entry function in a bold box and, one box per module, the "
+            "public functions it calls. Private helpers and the helpers for timing, errors and number formats are "
+            "left out.", ""]
     for title, dotted, depth, text in STEPS:
         entry = find(nodes, dotted)
         seen, _ = walk(entry, depth, nodes, calls, public=True)
         page += ["## " + title, "", text, "", module_boxes(entry, seen, nodes), ""]
+    page += ["## Modules", "",
+             "Each module of `src/opensg`, its role and the opensg modules it imports (at the top of the file or "
+             "inside a function). The finite-element core `fe_jax` is imported by `sg_mesh`, `sg_elements`, "
+             "`sg_assembly`, `sg_nonlinear` and `sg_solvers/cg_cheb`.", "",
+             module_table(tree, imports), ""]
     open(out, "w").write("\n".join(page))
     if len(argv) > 4:
         report(nodes, calls, callers, argv[4])
