@@ -112,7 +112,7 @@ def test_shell_line_beam_rows():
     assert rel(r["C"][:, E:], z["C_avg"]) <= 1e-12
     assert rel(r["Cl"], z["Cl_drill"]) <= 1e-12
     assert rel(r["Ce"], z["Ce_drill"]) <= 1e-12
-    assert rel(r["Psi"], z["Psi"]) == 0.0
+    assert rel(r["Psi"], z["Psi"]) <= 1e-14
 
 
 def test_shell_line_solid_rows_and_law():

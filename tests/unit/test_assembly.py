@@ -47,7 +47,7 @@ def test_kernel_and_direct(case):
     assert rel(Ke, d["old_Ke"]) <= 1e-13
     _, Ke2 = S.calculate_RHS_and_Ke_batch_periodic(*b, jnp.asarray(d["pc"]), jnp.zeros(n), nm, ns,
                                                    ke="jacfwd")
-    assert rel(Ke2, d["old_Ke"]) == 0.0
+    assert rel(Ke2, d["old_Ke"]) <= 1e-14  # roundoff: BLAS of the machine
     Db, om = S.compute_homogenized_constants(*b, nm, ns)
     assert rel(Db, d["old_Dbar"]) <= 1e-14 and float(om) == float(d["old_omega"])  # roundoff: jax, numpy builds
     Dhe = S.kernel_columns(*b, d["pc"], n, nm, ns, eps="macro")
@@ -107,7 +107,7 @@ def test_mesh_tables_and_batches():
     for n_sg, nn in [(1, 2), (1, 3), (1, 5), (2, 3), (2, 4), (2, 6), (2, 9), (3, 4), (3, 8), (3, 10)]:
         for hi in (False, True):
             for k, o in zip(("phi", "dphi", "W"), M.fe_tables(n_sg, nn, hi)):
-                assert rel(o, tb[f"t{n_sg}_{nn}_{int(hi)}_{k}"]) == 0.0
+                assert rel(o, tb[f"t{n_sg}_{nn}_{int(hi)}_{k}"]) <= 1e-14  # basix tables: roundoff of the machine
         cells = jnp.array(np.arange(3 * nn, dtype=np.uint64).reshape(3, nn))
         assert rel(M.to_basix_order(cells, n_sg, nn), tb[f"o{n_sg}_{nn}"]) == 0.0
     for tag, n_sg in (("mix", 2), ("mix3", 3)):
@@ -115,7 +115,7 @@ def test_mesh_tables_and_batches():
         for k, bt in enumerate(M.build_batches(el, jnp.array(tb[tag + "_points"]), n_sg)):
             assert bt["nn"] == int(tb[f"{tag}{k}_nn"])
             for key in ("idx", "cells", "phi_qn", "dphi_dxi_qnp", "W_q", "x_end"):
-                assert rel(bt[key], tb[f"{tag}{k}_{key}"]) == 0.0, (tag, key)
+                assert rel(bt[key], tb[f"{tag}{k}_{key}"]) <= 1e-14, (tag, key)
 
 
 # ---- msg: shell

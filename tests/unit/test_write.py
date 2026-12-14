@@ -58,7 +58,39 @@ def test_writers(tmp_path):
         else:
             kw = {k: v for k, v in kw.items() if k != "mass"}
             W.write_sc_K(str(p), C, **kw)
-        assert _without_new(p.read_text()) == _without_mass(open(os.path.join(DATA, name)).read()), name
+        _same_text(_without_new(p.read_text()), _without_mass(open(os.path.join(DATA, name)).read()), name)
+
+
+def _numbers(line):
+    """In: line of an .out file. Out: (words list, numbers list): every token that parses as a float is a number."""
+    words, nums = [], []
+    for tok in line.split():
+        try:
+            nums.append(float(tok))
+        except ValueError:
+            words.append(tok)
+    return words, nums
+
+
+def _same_text(new, old, name):
+    """In: two .out texts and the file name. Out: None, the same lines and words, and every number of a block (lines
+    between blank lines) within 1e-12 of the largest number of that block (roundoff zeros differ between machines)."""
+    a, b = new.split("\n"), old.split("\n")
+    assert len(a) == len(b), name
+    block = []
+    for i in range(len(b) + 1):
+        if i == len(b) or not b[i].strip():
+            scale = max([abs(v) for _, _, nb in block for v in nb] + [0.0])
+            for j, na, nb in block:
+                assert len(na) == len(nb) and all(abs(x - y) <= 1e-12 * scale for x, y in zip(na, nb)), (name, j)
+            block = []
+            if i < len(b):
+                assert not a[i].strip(), (name, i)
+            continue
+        wa, na = _numbers(a[i])
+        wb, nb = _numbers(b[i])
+        assert wa == wb, (name, i, a[i], b[i])
+        block.append((i, na, nb))
 
 
 def test_knum():

@@ -114,7 +114,7 @@ def test_mass_law():
     assert abs(M[5, 5] - m * (b * b / 12 + c2 * c2)) <= 1e-13 * m
     assert abs(M[4, 5] + m * c2 * c3) <= 1e-13 * m and abs(M[0, 5] + m * c2) <= 1e-14 * m
     assert abs(r["i22"] - m * h * h / 12) <= 1e-13 * m and abs(r["i33"] - m * b * b / 12) <= 1e-13 * m
-    assert r["angle"] == 0.0
+    assert abs(r["angle"]) <= 1e-12  # roundoff angle (3e-15 rad on some machines)
     sg2 = SG(materials={1: {"density": 2540.0}, 2: {"density": 1200.0}}, mat_id=np.array([1, 1, 2, 2]))
     z = np.linspace(-5e-4, 5e-4, 5)[:, None]
     p = K.mass_law(2, 1.0, sg2, z, [[0, 1], [1, 2], [2, 3], [3, 4]])
