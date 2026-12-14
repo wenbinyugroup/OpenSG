@@ -1,10 +1,11 @@
 # Changelog
 
-## 2.3.0
+## 2.4.0 (2026-12-14)
 
-OpenSG 2.3.0 is a rebuild of the homogenization code from first principles on new modules. Every function is used by
-a route that runs and is tested. The laws of the test SGs equal those of 2.2.3 and SwiftComp within the gates
-stated in the tests (direct solves 1e-10 of max|K|).
+OpenSG 2.4.0 is a rebuild of the homogenization code from first principles on new modules. Every function is used by
+a route that runs and is tested. The laws of the test SGs equal those of 2.2.3 and SwiftComp within the gates stated
+in the tests (direct solves 1e-10 of max|K|). It is released as 2.4.0 because the tag v2.3.0 already exists on an
+earlier commit of the 2.2 code.
 
 ### Added
 
@@ -95,7 +96,7 @@ stated in the tests (direct solves 1e-10 of max|K|).
 - Dependent drilling rows on regular quad meshes: one drilling row per node in place of one per element.
 - BAR-URC segment 12 reference replaced by the corrected FEniCSx result (`segment_timo_12_fixed.txt`).
 
-## Fixes on the 2.2.3 line (branch akshat/opensg, after 2.2.3, not part of 2.3.0)
+## Fixes on the 2.2.3 line (branch akshat/opensg, after 2.2.3, not part of 2.4.0)
 
 ### Fixed
 

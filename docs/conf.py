@@ -33,6 +33,8 @@ extensions = [
 ]
 myst_enable_extensions = ["dollarmath", "amsmath", "colon_fence", "deflist", "attrs_inline"]
 myst_heading_anchors = 3
+mermaid_height = "auto"     # diagrams at their own size, not squeezed or stretched to a fixed box
+mermaid_width = "auto"
 numfig = True
 numfig_format = {"figure": "Figure %s", "table": "Table %s", "code-block": "Listing %s"}
 

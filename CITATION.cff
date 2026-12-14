@@ -6,8 +6,8 @@ abstract: >-
   finite-element mesh of the smallest building block of a structure, and recovers the local fields from the
   macro response. It is written in JAX.
 type: software
-version: 2.3.0
-# date-released: "YYYY-MM-DD"   (set on the day of the 2.3.0 release, then remove the leading "# ")
+version: 2.4.0
+date-released: "2026-12-14"
 repository-code: "https://github.com/wenbinyugroup/OpenSG"
 url: "https://github.com/wenbinyugroup/OpenSG"
 license: Apache-2.0

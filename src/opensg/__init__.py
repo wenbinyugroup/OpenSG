@@ -7,7 +7,7 @@ import os
 
 import jax
 
-__version__ = "2.3.0"
+__version__ = "2.4.0"
 
 jax.config.update("jax_enable_x64", True)
 # compiled kernels are kept on disk, so a new process reuses them instead of compiling again

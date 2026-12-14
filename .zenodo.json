@@ -1,7 +1,7 @@
 {
   "title": "OpenSG: multiscale structural mechanics by the Mechanics of Structure Genome",
   "description": "OpenSG computes the constitutive laws of beam, plate and 3-D solid models from a Structure Genome, a finite-element mesh of the smallest building block of a structure, and recovers the local fields from the macro response. It is written in JAX.",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "upload_type": "software",
   "license": "Apache-2.0",
   "access_right": "open",

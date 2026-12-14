@@ -11,7 +11,7 @@ body:
     attributes:
       label: OpenSG version
       description: The output of `pip show opensg` (Version line), or the commit you run.
-      placeholder: "2.3.0"
+      placeholder: "2.4.0"
     validations:
       required: true
   - type: input

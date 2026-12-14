@@ -19,7 +19,7 @@ conda activate opensg
 The environment file installs every dependency of `pyproject.toml` and OpenSG itself in editable mode with the `dev`
 extra (pytest), so edits under `src/` are live. It pins the versions with which every test passes: some unit tests
 compare arrays bit for bit, and newer jax, numpy or scipy releases change the last digits. Use it for development. Pass `-n <name>` to `conda env create` for another
-environment name, for example `-n opensg_2_3` for the 2.3 line.
+environment name, for example `-n opensg_2_4` for the 2.4 line.
 
 Into an existing conda environment, without the pins (enough to use OpenSG, not to reproduce the bit-for-bit unit
 tests):
