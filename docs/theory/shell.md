@@ -7,7 +7,8 @@ is the frame of a wall point, $\nabla_1, \nabla_2$ the derivatives along $a_1, a
 
 A thin-walled structure can be modeled by its walls instead of their thickness. The SG is meshed on the reference
 surface of the walls, and the original model is a Reissner-Mindlin shell model of each wall, as in the thin-walled MSG
-model of Deo and Yu (2020) and its Reissner-Mindlin form (Bagla et al. 2025a).
+model of Deo and Yu (2020) and its Reissner-Mindlin form (Bagla et al. 2025a). The Timoshenko modeling of shell
+structures follows Bagla et al. (2024).
 
 | SG | elements | macroscopic model |
 |---|---|---|
@@ -128,7 +129,7 @@ translations, the drilling rows and the junction links. The beam adds the first-
 Timoshenko law.
 
 A segment that is not periodic along the beam axis (a tapered segment, or `aperiodic: 1`) is solved as the solid
-segment of {doc}`beam`: each end is homogenized first and its $V_0$ and $V_1$ are prescribed on the end nodes of the
+segment of {doc}`beam` (Bagla et al. 2025b): each end is homogenized first and its $V_0$ and $V_1$ are prescribed on the end nodes of the
 segment. Each end is solved as a short periodic strip of the segment's own elements (the end contour extruded along
 $x_1$), so the end fields fit the element rule of the segment (MITC4+, MITC3+, MITC9). The drilling rows of the end
 nodes are not written on the segment: their multipliers $\mu_0$, $\mu_1$ come from the end strips, scaled to the
@@ -148,6 +149,11 @@ Implementation: `sg_dehom.dehom_shell`.
 
 - Bagla, A., Camarena, E., and Yu, W. (2025a). Theory of arbitrary shaped thin-walled composite beams. In
   *Proceedings of the American Society for Composites, 40th Technical Conference*, Dayton, OH.
+- Bagla, A., Camarena, E., and Yu, W. (2025b). Timoshenko beam modeling of realistic wind turbine blades using
+  mechanics of structure genome. In *Proceedings of the ASME 2025 International Mechanical Engineering Congress and
+  Exposition (IMECE2025)*, Memphis, TN, Paper IMECE2025-167634. <https://doi.org/10.1115/IMECE2025-167634>
+- Bagla, A., et al. (2024). Timoshenko modeling of shell structures (full entry to be added). In *Proceedings of the
+  American Society for Composites, 39th Technical Conference*.
 - Deo, A., and Yu, W. (2020). Thin-walled composite beam cross-sectional analysis using the mechanics of structure
   genome. *Thin-Walled Structures*, 152, 106663. <https://doi.org/10.1016/j.tws.2020.106663>
 - Yu, W., and Hodges, D. H. (2004). A geometrically nonlinear shear deformation theory for composite shells.

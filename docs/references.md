@@ -20,6 +20,10 @@ The works cited on the {doc}`theory/index` pages.
   *Proceedings of the ASME 2026 Aerospace Structures, Structural Dynamics, and Materials Conference (SSDM2026)*,
   Long Beach, CA, Paper SSDM2026-183233. <https://doi.org/10.1115/SSDM2026-183233>
 
+(ref-bagla2024)=
+- Bagla, A., et al. (2024). Timoshenko modeling of shell structures (full entry to be added). In *Proceedings of the
+  American Society for Composites, 39th Technical Conference*.
+
 (ref-bagla2025a)=
 - Bagla, A., Camarena, E., and Yu, W. (2025a). Theory of arbitrary shaped thin-walled composite beams. In
   *Proceedings of the American Society for Composites, 40th Technical Conference*, Dayton, OH.

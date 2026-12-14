@@ -190,8 +190,10 @@ two ways: a shell model (surface elements, MITC4+ quads, the layups of
 and a solid model (hex8, `examples/data/Solid_3DSG/bar_urc_npl_1_ar_5-segment_10.yaml` of the same repository).
 Both give the Timoshenko beam 6x6 stiffness of the segment (homogenization only).
 
-The tapered route: each end of the segment is solved first as its own cross-section, and the end solutions are
-imposed on the segment. So the page compares the two ends first, then the segment.
+The segment is not periodic along the span (aperiodic), so the boundary solution is used: OpenSG takes each end of
+the segment out of the segment mesh as its own cross-section, with its elements, nodes, layups and the material
+orientation of every element, solves it first, and maps its fluctuation solutions onto the end nodes of the segment
+as boundary values. So the page compares the two ends first, then the segment.
 """),
         md("""
 ## Inputs

@@ -2,7 +2,8 @@
 
 Notation: $(r, s)$ are the parametric coordinates of an element and $t$ its thickness direction. $e_{rt}, e_{st}$
 are the covariant transverse shear strains and $e_{rr}, e_{ss}, e_{rs}$ the covariant in-plane strains. A superscript
-names the tying point where a strain is sampled.
+names the tying point where a strain is sampled. The MITC elements carry the Timoshenko modeling of shell
+structures of Bagla et al. (2024).
 
 ## Locking and tying
 
@@ -87,6 +88,8 @@ Implementation: `sg_gamma._line_tied_rows`.
 
 ## References
 
+- Bagla, A., et al. (2024). Timoshenko modeling of shell structures (full entry to be added). In *Proceedings of the
+  American Society for Composites, 39th Technical Conference*.
 - Bucalem, M. L., and Bathe, K. J. (1993). Higher-order MITC general shell elements. *International Journal for
   Numerical Methods in Engineering*, 36(21), 3729–3754. <https://doi.org/10.1002/nme.1620362109>
 - Chapelle, D., and Bathe, K. J. (2011). *The finite element analysis of shells: Fundamentals* (2nd ed.). Springer,

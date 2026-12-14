@@ -40,10 +40,21 @@ $x_2$ for the plate, $x_1$, $x_2$ and $x_3$ for the solid, each within the dimen
   and its fluctuation is prescribed on the face nodes. The interior then has no rigid motion left, so no constraint
   row is added ({doc}`beam`).
 
+**Unique dofs before assembly (the map $R$).** The usual route assembles the stiffness $K$ of every node and then
+reduces it with a transformation matrix $T$, $K_r = T^T K T$: the full $K$ is built and stored, and two sparse matrix
+products follow. OpenSG reduces the mesh instead of the matrix. The periodicity check gives every node a master
+node: a node of one face maps to its partner on the opposite face, and an edge or corner node on two or three pairs is
+followed through each pair to one master. This map $R$ (node $\to$ unique node) rewrites the element connectivity
+before any assembly, so every element scatters its stiffness and its operator columns straight into the unique dofs.
+The assembled system has the size of the solve from the start, the periodicity holds exactly with no constraint row
+and no penalty, and the full $K$ is never formed. The same element batches and kernels serve the periodic and the
+non-periodic SG, only the connectivity differs. After the solve, the values on the unique dofs are copied back to
+every node through $R$ for the output and the dehomogenization.
+
 An aperiodic pair is accepted along $x_1$ only, and for the elastic law only: thermal and conduction SGs are refused.
 
 Implementation: `sg_constraints.detect_periodicity`, `sg_constraints.periodic_remap`,
-`sg_constraints.boundary_values`.
+`sg_constraints.expand_columns`, `sg_constraints.boundary_values`.
 
 ## References
 
