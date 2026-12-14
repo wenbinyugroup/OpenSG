@@ -197,7 +197,7 @@ def architecture(nodes, calls):
             return '    %s(["%s"])' % (key, what)
         return '    %s["<b>%s</b><br/><i>%s</i><br/>%s"]' % (key, mod, what, "<br/>".join(fns))
 
-    lines = ["```{mermaid}", "%%{init: {\"themeVariables\": {\"fontSize\": \"22px\"}}}%%", "flowchart TB",
+    lines = ["```{mermaid}", "%%{init: {\"themeVariables\": {\"fontSize\": \"22px\"}}}%%", "flowchart LR",
              '  subgraph H["Homogenization: opensg case.yaml"]']
     lines += [box(b) for b in ARCH_HOMO]
     lines += ["  end", '  subgraph DF["Dehomogenization and failure: opensg case.yaml D, F"]']
