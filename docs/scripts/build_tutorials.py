@@ -465,7 +465,7 @@ def sg_picture(sg, c, png):
         ori = sg.get("orientation")
         if ori is not None:
             ori = np.asarray(ori, float).reshape(len(cells), 9)
-            if np.ptp(ori, axis=0).max() > 1e-9:            # element frames differ: draw the in-plane axis
+            if np.ptp(ori, axis=0).max() > 1e-9 and len(cells) <= 2000:   # frames differ, mesh not dense: draw the in-plane axis
                 cen = np.array([p.mean(0) for p in polys])
                 pick = np.linspace(0, len(cells) - 1, min(len(cells), 250)).astype(int)
                 e1, e2 = ori[pick, 0:3], ori[pick, 3:6]
