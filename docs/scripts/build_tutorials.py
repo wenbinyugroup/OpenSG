@@ -638,6 +638,33 @@ def run_session(run, yaml_name, mode=None):
     return first, second, p.returncode
 
 
+DATA = os.path.join(TESTS, "data", "tutorials")    # input yaml and load file of each tutorial, in the repo
+DATA_URL = "https://github.com/wenbinyugroup/OpenSG/tree/main/tests/data/tutorials/%s"
+
+
+def keep_inputs(cid, run):
+    """Copy the yaml and the load file of one tutorial run into tests/data/tutorials/<id>/.
+
+    Parameters
+    ----------
+    cid : str
+        Tutorial id.
+    run : str
+        Run folder of the tutorial.
+
+    Returns
+    -------
+    list of str
+        File names copied.
+    """
+    out = os.path.join(DATA, cid)
+    os.makedirs(out, exist_ok=True)
+    names = [n for n in (cid + ".yaml", cid + "_loads.txt") if os.path.exists(os.path.join(run, n))]
+    for n in names:
+        shutil.copy(os.path.join(run, n), os.path.join(out, n))
+    return names
+
+
 def run_case(cid):
     from opensg.sg_homo import msg_homo
     from opensg.sg_utilities import read_sg
@@ -757,6 +784,7 @@ def run_case(cid):
                                           for lc, v in loc.items() if int(lc[2:]) <= n_cases}
             except Exception as e:
                 res["local_swiftcomp_error"] = repr(e)[:300]
+    res["inputs"] = keep_inputs(cid, run)
     with open(os.path.join(gen, "result.json"), "w") as f:
         json.dump(res, f, indent=1)
     print("%s done: rc %d, comparison %s" % (cid, rc, [x.get("max_pct") for x in res["comparison"]]))
@@ -881,7 +909,11 @@ def page(res, c):
     nb = NB()
     g = "_generated/%s" % c["id"]
     nb.md("# %s\n\n%s" % (c["title"], c["text"]))
-    nb.md("## 1. Input\n\n%s The SG yaml, shortened.\n\n```yaml\n%s\n```" % (mesh_line(res), plain_yaml(res["yaml_short"])))
+    files = res.get("inputs") or [c["id"] + ".yaml"]
+    nb.md("## 1. Input\n\n%s The input files of this tutorial are in the repository, folder [`tests/data/tutorials/%s`]"
+          "(%s): %s. The SG yaml, shortened.\n\n```yaml\n%s\n```"
+          % (mesh_line(res), c["id"], DATA_URL % c["id"], ", ".join("`%s`" % n for n in files),
+             plain_yaml(res["yaml_short"])))
     if res.get("sg_png"):
         nb.md("The SG as solved: the mesh of the yaml, coloured by %s.%s\n\n![SG](%s/sg.png)"
               % ("layup" if res.get("shell") else "material",

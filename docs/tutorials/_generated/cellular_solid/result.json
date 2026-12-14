@@ -124,5 +124,9 @@
    "case": "2",
    "shell": true
   }
+ ],
+ "inputs": [
+  "cellular_solid.yaml",
+  "cellular_solid_loads.txt"
  ]
 }

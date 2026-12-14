@@ -146,5 +146,8 @@
    "ref_s": null
   }
  ],
- "solvers": []
+ "solvers": [],
+ "inputs": [
+  "schwarz_p_lattice.yaml"
+ ]
 }

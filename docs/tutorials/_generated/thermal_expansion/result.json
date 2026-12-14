@@ -170,5 +170,9 @@
    "case": "7",
    "log": null
   }
+ ],
+ "inputs": [
+  "thermal_expansion.yaml",
+  "thermal_expansion_loads.txt"
  ]
 }

@@ -150,5 +150,9 @@
    "strain": 7.087969413836233e-09,
    "stress": 3.983139686164028e-08
   }
- }
+ },
+ "inputs": [
+  "ud_composite.yaml",
+  "ud_composite_loads.txt"
+ ]
 }

@@ -168,5 +168,9 @@
    "strain": 4.0916186377535357e-08,
    "stress": 1.5436102594845738e-08
   }
- }
+ },
+ "inputs": [
+  "sandwich_plate.yaml",
+  "sandwich_plate_loads.txt"
+ ]
 }

@@ -124,5 +124,9 @@
    "case": "2",
    "log": null
   }
+ ],
+ "inputs": [
+  "square_tube.yaml",
+  "square_tube_loads.txt"
  ]
 }
