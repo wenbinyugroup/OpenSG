@@ -2,7 +2,10 @@
 
 Two steps, both on MSG with the 64-bit OpenSG environment:
   python build_tutorials.py --case <id>   runs one case as a user runs it: "opensg <id>.yaml" and, for a case with
-                                          dehomogenization, "opensg <id>.yaml D". Then the SG picture, the stress plots
+                                          dehomogenization, "opensg <id>.yaml D", each called twice in one Python
+                                          session (opensg.run): the page shows the screen and the .out of the second
+                                          call, the first call's time stays in result.json. Then the SG picture, the
+                                          stress plots
                                           (pvpython), the comparison with the reference and, where the page has one,
                                           the time of each solver. Writes docs/tutorials/_generated/<id>/.
   python build_tutorials.py --pages       writes one notebook (.ipynb, outputs stored) and one plain script (.py) per
@@ -17,7 +20,7 @@ SC_BENCH:  folder of the SwiftComp benchmark logs, env OPENSG_SC_BENCH
 MOVED:     folder that receives the pages no longer generated, env OPENSG_TUTORIAL_MOVED
 PVPYTHON:  ParaView pvpython used for the stress plots, env OPENSG_PVPYTHON
 IEA_S10:   2-D solid SG of the IEA blade station s10 (yaml), env OPENSG_IEA_S10_SOLID
-SAMPLE_1:  SwiftComp deck of the 3-D SG sample (.sc), env OPENSG_SAMPLE_1_SC, read from git origin/main when unset
+SAMPLE_1:  SwiftComp deck of the 3-D SG sample (.sc), env OPENSG_SAMPLE_1_SC, read from git tag v2.2.3 when unset
 """
 import struct
 assert struct.calcsize("P") == 8
@@ -51,7 +54,7 @@ PV_LIB = "/home/msg/a/bagla0/opt/paraview_extra_lib"
 IEA_S10 = os.environ.get("OPENSG_IEA_S10_SOLID",
                          "/home/msg/a/bagla0/OpenSG_TWbeam_IEA/IEA_51/2d_yaml/sg/iea_s10_solid.yaml")
 SAMPLE_1 = os.environ.get("OPENSG_SAMPLE_1_SC", "")
-SAMPLE_1_GIT = "origin/main:examples/OpenSG-solid/6_get_solid_props_from_3D_SG/sample_1/Sample_1.sc"
+SAMPLE_1_GIT = "v2.2.3:examples/OpenSG-solid/6_get_solid_props_from_3D_SG/sample_1/Sample_1.sc"
 SQUARE_TUBE_LOG = "/home/msg/a/bagla0/OpenSG_LLM_Eval/refs/C22/swiftcomp/square_tube_conv_run.log"
 TIMING = "one run on a shared server"
 ALL_SOLVERS = ["direct", "superlu", "cg_cheb", "cg_amg"]
@@ -145,6 +148,9 @@ CASES = [
               "of each and the time SwiftComp took for the same SG.",
          src=("test", "solid", "plate_rhc_tri3_r1")),
 ]
+EXTRA = {"msg_solid_beam": ["failure"]}    # pages written by hand (docs/tutorials/failure.ipynb), kept and listed
+HOLD = {"airfoil_section_shell": "waits for the IEA blade input file"}     # cases left out of the pages
+CASES = [c for c in CASES if c["id"] not in HOLD]
 BY_ID = {c["id"]: c for c in CASES}
 
 TREE_PAGES = [("msg_solid", "SGs meshed with solid elements.",
@@ -175,12 +181,6 @@ def manifest_case(tree, case):
         if m["case"] == case:
             return m
     raise KeyError(case)
-
-
-def opensg_cmd():
-    exe = os.path.join(os.path.dirname(sys.executable), "opensg")
-    return [exe] if os.path.exists(exe) else [sys.executable, "-c", "import sys\nfrom opensg.sg_main import main\n"
-                                                                    "sys.exit(main())"]
 
 
 def env():
@@ -558,13 +558,21 @@ def layup_plot(r, png):
 
 
 # ================================================================ one case
-def run_opensg(run, yaml_name, mode=None):
-    """In: run folder, yaml file name, None or "D". Out: (screen, return code, wall seconds)."""
-    t0 = time.perf_counter()
-    p = subprocess.run(opensg_cmd() + [yaml_name] + ([mode] if mode else []), cwd=run, capture_output=True,
-                       text=True, env=env())
-    screen = p.stdout + (("\n" + p.stderr) if p.returncode and p.stderr else "")
-    return screen, p.returncode, time.perf_counter() - t0
+SECOND = ("The time is that of a second call in one Python session (`opensg.run`): the first call of a session "
+          "loads and compiles the JAX kernels.")
+MARK = "@@ second call @@"
+
+
+def run_session(run, yaml_name, mode=None):
+    """In: run folder, yaml file name, None or "D". Out: (first screen, second screen, return code): opensg.run called
+    twice in one Python session, so the second call shows the time without loading and compiling the JAX kernels."""
+    code = ("import sys\nfrom opensg.sg_main import run\nm = %r\nrun(%r, mode=m)\nprint(%r, flush=True)\n"
+            "run(%r, mode=m)\n" % (mode or "H", yaml_name, MARK, yaml_name))
+    p = subprocess.run([sys.executable, "-c", code], cwd=run, capture_output=True, text=True, env=env())
+    first, _, second = p.stdout.partition(MARK + "\n")
+    if p.returncode and p.stderr:
+        second += "\n" + p.stderr
+    return first, second, p.returncode
 
 
 def run_case(cid):
@@ -592,12 +600,14 @@ def run_case(cid):
         f.write(text)
     res["yaml_short"] = short_yaml(os.path.join(run, yaml_name))
     # ---- the commands, exactly as a user runs them
-    res["screen"], rc, res["command_wall_s"] = run_opensg(run, yaml_name)
+    first, res["screen"], rc = run_session(run, yaml_name)              # the page shows the second call
+    res["time_first_s"] = screen_time(first)
     res["returncode"] = rc
     out_path = os.path.join(run, cid + ".out")
     res["out_text"] = open(out_path).read() if os.path.exists(out_path) else None
     if dh:
-        res["screen_d"], res["returncode_d"], res["command_d_wall_s"] = run_opensg(run, yaml_name, "D")
+        first_d, res["screen_d"], res["returncode_d"] = run_session(run, yaml_name, "D")
+        res["time_first_d_s"] = screen_time(first_d)
     # ---- SG picture
     sg = read_sg(os.path.join(run, yaml_name))
     hdr = sg["header"]
@@ -763,7 +773,7 @@ def page(res, c):
               % ("layup" if res.get("shell") else "material",
                  " Black arrows: the in-plane material axis of each element frame (one element in several)."
                  if res.get("frames_drawn") else "", g))
-    nb.md("## 2. Command\n\n" + console("opensg %s.yaml" % c["id"], res["screen"]))
+    nb.md("## 2. Command\n\n" + console("opensg %s.yaml" % c["id"], res["screen"]) + "\n\n" + SECOND)
     nb.md("## 3. Output\n\nThe .out file the run writes.")
     nb.code("print(open(\"%s.out\").read())" % c["id"], res["out_text"] or "(no .out written)")
     n = 4
@@ -773,7 +783,7 @@ def page(res, c):
               "`dehom: {kind: %s, loads: %s, vtu: true}`. The load file holds one row per load case, the values in "
               "the order %s. Load cases are numbered by row.\n\n```text\n%s\n```\n\n%s"
               % (dh["kind"], res["loads"], dh["columns"], res["loads_text"].rstrip("\n"),
-                 console("opensg %s.yaml D" % c["id"], res["screen_d"])))
+                 console("opensg %s.yaml D" % c["id"], res["screen_d"]) + "\n\n" + SECOND))
         case = res["contours"][0]["case"] if res.get("contours") else "-"
         nb.md("The run writes `%s_dehom.txt` and, with `vtu: true`, one pair of VTU files per load case. The plots "
               "below are made from the integration-point file of load case %s." % (c["id"], case))
@@ -804,7 +814,7 @@ def solver_page(res, c):
     nb.md("# %s\n\n%s\n\nThe solver is chosen in the yaml with one line, for example `solver: cg_amg`. Without the "
           "line OpenSG uses `auto`: the direct solver up to 1.2 million dofs, cg_amg above." % (c["title"], c["text"]))
     nb.md("```yaml\n%s\n```" % plain_yaml(res["yaml_short"]))
-    nb.md("The run with the default solver:\n\n" + console("opensg %s.yaml" % c["id"], res["screen"]))
+    nb.md("The run with the default solver:\n\n" + console("opensg %s.yaml" % c["id"], res["screen"]) + "\n\n" + SECOND)
     nb.md("Each solver on a copy of the yaml with the line `solver: <name>`, timed in Python. The first call includes "
           "the JAX compilation unless the compile cache holds it, the second call is the steady time.")
     code = ("import time\nfrom opensg.sg_homo import msg_homo\n\n"
@@ -841,13 +851,15 @@ def move_stale(ids):
 def tree_pages():
     """Writes msg_solid.md, msg_shell.md and one page per group of CASES."""
     for name, text, groups in TREE_PAGES:
+        groups = [(g, t) for g, t in groups if any(c["group"] == g for c in CASES) or g in EXTRA]
         with open(os.path.join(TUT, name + ".md"), "w") as f:
             f.write("# %s\n\n%s\n\n```{toctree}\n:maxdepth: 1\n\n%s```\n"
                     % (name, text, "".join(g + "\n" for g, _ in groups)))
         for g, title in groups:
             with open(os.path.join(TUT, g + ".md"), "w") as f:
                 f.write("# %s\n\n```{toctree}\n:maxdepth: 1\n\n%s```\n"
-                        % (title, "".join(c["id"] + "\n" for c in CASES if c["group"] == g)))
+                        % (title, "".join(c["id"] + "\n" for c in CASES if c["group"] == g)
+                           + "".join(x + "\n" for x in EXTRA.get(g, []))))
 
 
 def pages():
@@ -864,13 +876,13 @@ def pages():
         with open(os.path.join(TUT, c["id"] + ".py"), "w") as f:
             f.write(script(res, c))
         allres.append((c, res))
-    print("moved:", move_stale({c["id"] for c in CASES}))
+    print("moved:", move_stale({c["id"] for c in CASES} | {x for v in EXTRA.values() for x in v}))
     tree_pages()
     with open(os.path.join(TUT, "index.md"), "w") as f:
         f.write(INDEX)
     comp = ("# Comparison with SwiftComp and VABS\n\nOne line per tutorial. Largest difference: the largest 100 "
             "|OpenSG - reference| / |reference| over the unique entries with |reference| >= 1e-6 max|reference|. "
-            "OpenSG time: the time the opensg command prints. Reference time: begin and end times of the SwiftComp "
+            "OpenSG time: the time the opensg command prints, second call in one Python session. Reference time: begin and end times of the SwiftComp "
             "log where one is stored (%s).\n\n| tutorial | element | elements | dofs | reference | largest %% "
             "difference | OpenSG time (s) | reference time (s) |\n|---|---|---|---|---|---|---|---|\n" % TIMING)
     for c, res in allres:

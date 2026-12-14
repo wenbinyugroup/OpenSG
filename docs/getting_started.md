@@ -41,11 +41,11 @@ $ opensg beam_prism_quad4_r0.yaml
   Open source under the Apache License 2.0: free to use, modify and share.
  =====================================================================
  Homogenization computed
- Time taken: 1.97 sec
+ Time taken: 0.01 sec
  Output: beam_prism_quad4_r0.out
 ```
 
-The constitutive law is in the .out file. The time is one run on a shared server, not a benchmark. The axial
+The constitutive law is in the .out file. The times shown are those of a second call in one Python session (`opensg.run`) on a shared server: the first call of a session also loads and compiles the JAX kernels, about 2 s for this SG. The axial
 stiffness 2.8e8 N is E A = 70 GPa x 0.004 m^2.
 
 The local strain and stress under the load cases of the `dehom` block come from a second command, `D`:
@@ -56,7 +56,7 @@ $ opensg beam_prism_quad4_r0.yaml D
   ...
  =====================================================================
  Dehomogenization computed
- Time taken: 0.34 sec
+ Time taken: 0.01 sec
 ```
 
 It reads the homogenization the first command saved (`beam_prism_quad4_r0.npz`), so a new load case needs no new
