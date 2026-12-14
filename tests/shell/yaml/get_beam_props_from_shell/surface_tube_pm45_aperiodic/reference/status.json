@@ -1,4 +1,7 @@
 {
+ "periodic.dat": {
+  "reference": "the periodic route of the same mesh: a prismatic segment gives one law on both routes (aperiodic vs periodic agree to 3e-14)"
+ },
  "old.dat": {
   "reference": "old aperiodic surface segment route, oml reference, MITC4 on both shear rows of the segment quads, end cross-sections at the line-element MITC setting",
   "segment_length": 1.5

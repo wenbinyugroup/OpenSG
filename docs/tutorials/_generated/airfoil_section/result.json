@@ -3,13 +3,13 @@
  "loads": "airfoil_section_loads.txt",
  "loads_text": "1.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  1.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  1.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+00  0.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+00  0.00000000000e+00\n0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  0.00000000000e+00  1.00000000000e+00\n",
  "yaml_short": "msg: solid\nrefined: 1\nn_model: 1\ndehom: {kind: force, loads: airfoil_section_loads.txt, vtu: true}\nnodes:\n- [2.09614715 0.84890100 0.00000000]\n- [2.07625315 0.77439730 0.00000000]\n- [3.86311715 0.35146580 0.00000000]\n...",
- "screen": "==============================================================================\n                                    OpenSG\n------------------------------------------------------------------------------\n  OpenSG  is  a  multiscale  modeling  code  for  composite  structures  and\n  materials,  developed by the Multiscale Structural Mechanics Laboratory at\n  Purdue University. From a Structure Genome (SG) meshed with solid elements\n  (1D,  2D  or  3D)  or  shell  elements  (line or surface), it computes the\n  constitutive  law of a beam, plate or solid model (homogenization) and the\n  local strain and stress fields in the SG (dehomogenization).\n\n  Open source under the Apache License 2.0: free to use, modify and share.\n==============================================================================\n\n Homogenization computed\n Time taken: 0.59 sec\n Output: airfoil_section.out\n",
- "time_first_s": 3.36,
+ "screen": "==============================================================================\n                                    OpenSG\n------------------------------------------------------------------------------\n  OpenSG  is  a  multiscale  modeling  code  for  composite  structures  and\n  materials,  developed by the Multiscale Structural Mechanics Laboratory at\n  Purdue University. From a Structure Genome (SG) meshed with solid elements\n  (1D,  2D  or  3D)  or  shell  elements  (line or surface), it computes the\n  constitutive  law of a beam, plate or solid model (homogenization) and the\n  local strain and stress fields in the SG (dehomogenization).\n\n  Open source under the Apache License 2.0: free to use, modify and share.\n==============================================================================\n\n Homogenization computed\n Time taken: 0.54 sec\n Output: airfoil_section.out\n",
+ "time_first_s": 2.79,
  "returncode": 0,
- "out_text": " OpenSG msg-solid beam model\n Date:   2026-12-14T13:55:45\n Solver: direct\n\n The Effective Timoshenko Beam Stiffness Matrix\n --------------------------------------------\n     2.8066470E+010     0.0000000E+000     0.0000000E+000     0.0000000E+000     1.6851294E+009    -8.1424506E+008\n     0.0000000E+000     7.3526643E+008     5.6821803E+007    -1.0326742E+008     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     5.6821803E+007     4.3165980E+008    -1.8296746E+008     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -1.0326742E+008    -1.8296746E+008     2.4554388E+009     0.0000000E+000     0.0000000E+000\n     1.6851294E+009     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.5194437E+010    -5.5386965E+009\n    -8.1424506E+008     0.0000000E+000     0.0000000E+000     0.0000000E+000    -5.5386965E+009     7.0021973E+010\n\n The Effective Timoshenko Beam Compliance Matrix\n --------------------------------------------\n     3.5737993E-011     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.6664991E-012     2.8375738E-013\n     0.0000000E+000     1.3790252E-009    -1.6206437E-010     4.5920862E-011     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -1.6206437E-010     2.4112420E-009     1.7285825E-010     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     4.5920862E-011     1.7285825E-010     4.2207102E-010     0.0000000E+000     0.0000000E+000\n    -1.6664991E-012     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.8849449E-011     2.2625955E-012\n     2.8375738E-013     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.2625955E-012     1.4463501E-011\n\n The Euler-Bernoulli Beam Stiffness Matrix, condensed from the Timoshenko law\n ----------------------------------------------------------\n     2.8066470E+010     0.0000000E+000     1.6851294E+009    -8.1424506E+008\n     0.0000000E+000     2.3692695E+009     0.0000000E+000     0.0000000E+000\n     1.6851294E+009     0.0000000E+000     3.5194437E+010    -5.5386965E+009\n    -8.1424506E+008     0.0000000E+000    -5.5386965E+009     7.0021973E+010\n\n The Euler-Bernoulli Beam Compliance Matrix, condensed from the Timoshenko law\n ----------------------------------------------------------\n     3.5737993E-011     0.0000000E+000    -1.6664991E-012     2.8375738E-013\n     0.0000000E+000     4.2207102E-010     0.0000000E+000     0.0000000E+000\n    -1.6664991E-012     0.0000000E+000     2.8849449E-011     2.2625955E-012\n     2.8375738E-013     0.0000000E+000     2.2625955E-012     1.4463501E-011\n\n Tension Centre and Principal Bending Stiffness\n ----------------------------------------------------------\n  x2     =     2.9011310E-002\n  x3     =     6.0040661E-002\n  EA     =     2.8066470E+010\n  GJ     =     2.3692695E+009\n  EI22   =     3.4250196E+010\n  EI33   =     7.0841415E+010\n  The principal bending axes are turned about x1 from the user axes by     8.7306495E+000 degrees\n\n Shear Centre and Principal Shear Stiffness\n ----------------------------------------------------------\n  x2     =    -4.0954779E-001\n  x3     =     1.0879890E-001\n  GA22   =     7.4555249E+008\n  GA33   =     4.2137374E+008\n  The principal shear axes are turned about x1 from the user axes by     1.0260739E+001 degrees\n\n Effective Mass Matrix =\n --------------------------------------------\n     7.7150512E+002     0.0000000E+000     0.0000000E+000     0.0000000E+000     5.0158376E+001    -4.9283787E+002\n     0.0000000E+000     7.7150512E+002     0.0000000E+000    -5.0158376E+001     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     7.7150512E+002     4.9283787E+002     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -5.0158376E+001     4.9283787E+002     4.4639124E+003     0.0000000E+000     0.0000000E+000\n     5.0158376E+001     0.0000000E+000     0.0000000E+000     0.0000000E+000     6.3012199E+002    -1.3360755E+002\n    -4.9283787E+002     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.3360755E+002     3.8337905E+003\n\n Mass Center Location\n --------------------------------------------\n     6.3880051E-001     6.5013666E-002\n\n Mass per unit span     7.7150512E+002\n Mass moment of inertia i11     4.1458264E+003\n Mass moments of inertia  i22     6.2329854E+002\n Mass moments of inertia  i33     3.5225278E+003\n The principal inertial axes rotated from the user coordinate system by     2.0088425E+000 degrees\n Mass-Weighted Radius of Gyration     2.3181213E+000\n\n Time taken: 0.59 sec\n",
- "screen_d": "==============================================================================\n                                    OpenSG\n------------------------------------------------------------------------------\n  OpenSG  is  a  multiscale  modeling  code  for  composite  structures  and\n  materials,  developed by the Multiscale Structural Mechanics Laboratory at\n  Purdue University. From a Structure Genome (SG) meshed with solid elements\n  (1D,  2D  or  3D)  or  shell  elements  (line or surface), it computes the\n  constitutive  law of a beam, plate or solid model (homogenization) and the\n  local strain and stress fields in the SG (dehomogenization).\n\n  Open source under the Apache License 2.0: free to use, modify and share.\n==============================================================================\n\n Dehomogenization computed\n Time taken: 4.06 sec\n",
+ "out_text": " OpenSG msg-solid beam model\n Date:   2026-12-14T15:19:38\n Solver: direct\n\n The Effective Timoshenko Beam Stiffness Matrix\n --------------------------------------------\n     2.8066470E+010     0.0000000E+000     0.0000000E+000     0.0000000E+000     1.6851294E+009    -8.1424506E+008\n     0.0000000E+000     7.3526643E+008     5.6821803E+007    -1.0326742E+008     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     5.6821803E+007     4.3165980E+008    -1.8296746E+008     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -1.0326742E+008    -1.8296746E+008     2.4554388E+009     0.0000000E+000     0.0000000E+000\n     1.6851294E+009     0.0000000E+000     0.0000000E+000     0.0000000E+000     3.5194437E+010    -5.5386965E+009\n    -8.1424506E+008     0.0000000E+000     0.0000000E+000     0.0000000E+000    -5.5386965E+009     7.0021973E+010\n\n The Effective Timoshenko Beam Compliance Matrix\n --------------------------------------------\n     3.5737993E-011     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.6664991E-012     2.8375738E-013\n     0.0000000E+000     1.3790252E-009    -1.6206437E-010     4.5920862E-011     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -1.6206437E-010     2.4112420E-009     1.7285825E-010     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     4.5920862E-011     1.7285825E-010     4.2207102E-010     0.0000000E+000     0.0000000E+000\n    -1.6664991E-012     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.8849449E-011     2.2625955E-012\n     2.8375738E-013     0.0000000E+000     0.0000000E+000     0.0000000E+000     2.2625955E-012     1.4463501E-011\n\n The Euler-Bernoulli Beam Stiffness Matrix, condensed from the Timoshenko law\n ----------------------------------------------------------\n     2.8066470E+010     0.0000000E+000     1.6851294E+009    -8.1424506E+008\n     0.0000000E+000     2.3692695E+009     0.0000000E+000     0.0000000E+000\n     1.6851294E+009     0.0000000E+000     3.5194437E+010    -5.5386965E+009\n    -8.1424506E+008     0.0000000E+000    -5.5386965E+009     7.0021973E+010\n\n The Euler-Bernoulli Beam Compliance Matrix, condensed from the Timoshenko law\n ----------------------------------------------------------\n     3.5737993E-011     0.0000000E+000    -1.6664991E-012     2.8375738E-013\n     0.0000000E+000     4.2207102E-010     0.0000000E+000     0.0000000E+000\n    -1.6664991E-012     0.0000000E+000     2.8849449E-011     2.2625955E-012\n     2.8375738E-013     0.0000000E+000     2.2625955E-012     1.4463501E-011\n\n Tension Centre and Principal Bending Stiffness\n ----------------------------------------------------------\n  x2     =     2.9011310E-002\n  x3     =     6.0040661E-002\n  EA     =     2.8066470E+010\n  GJ     =     2.3692695E+009\n  EI22   =     3.4250196E+010\n  EI33   =     7.0841415E+010\n  The principal bending axes are turned about x1 from the user axes by     8.7306495E+000 degrees\n\n Shear Centre and Principal Shear Stiffness\n ----------------------------------------------------------\n  x2     =    -4.0954779E-001\n  x3     =     1.0879890E-001\n  GA22   =     7.4555249E+008\n  GA33   =     4.2137374E+008\n  The principal shear axes are turned about x1 from the user axes by     1.0260739E+001 degrees\n\n Effective Mass Matrix =\n --------------------------------------------\n     7.7150512E+002     0.0000000E+000     0.0000000E+000     0.0000000E+000     5.0158376E+001    -4.9283787E+002\n     0.0000000E+000     7.7150512E+002     0.0000000E+000    -5.0158376E+001     0.0000000E+000     0.0000000E+000\n     0.0000000E+000     0.0000000E+000     7.7150512E+002     4.9283787E+002     0.0000000E+000     0.0000000E+000\n     0.0000000E+000    -5.0158376E+001     4.9283787E+002     4.4639124E+003     0.0000000E+000     0.0000000E+000\n     5.0158376E+001     0.0000000E+000     0.0000000E+000     0.0000000E+000     6.3012199E+002    -1.3360755E+002\n    -4.9283787E+002     0.0000000E+000     0.0000000E+000     0.0000000E+000    -1.3360755E+002     3.8337905E+003\n\n Mass Center Location\n --------------------------------------------\n     6.3880051E-001     6.5013666E-002\n\n Mass per unit span     7.7150512E+002\n Mass moment of inertia i11     4.1458264E+003\n Mass moments of inertia  i22     6.2329854E+002\n Mass moments of inertia  i33     3.5225278E+003\n The principal inertial axes rotated from the user coordinate system by     2.0088425E+000 degrees\n Mass-Weighted Radius of Gyration     2.3181213E+000\n\n Time taken: 0.54 sec\n",
+ "screen_d": "==============================================================================\n                                    OpenSG\n------------------------------------------------------------------------------\n  OpenSG  is  a  multiscale  modeling  code  for  composite  structures  and\n  materials,  developed by the Multiscale Structural Mechanics Laboratory at\n  Purdue University. From a Structure Genome (SG) meshed with solid elements\n  (1D,  2D  or  3D)  or  shell  elements  (line or surface), it computes the\n  constitutive  law of a beam, plate or solid model (homogenization) and the\n  local strain and stress fields in the SG (dehomogenization).\n\n  Open source under the Apache License 2.0: free to use, modify and share.\n==============================================================================\n\n Dehomogenization computed\n Time taken: 3.40 sec\n",
  "returncode_d": 0,
- "time_first_d_s": 4.79,
+ "time_first_d_s": 3.87,
  "model": "Timoshenko beam",
  "element": "tri3",
  "shell": false,
@@ -25,83 +25,133 @@
     [
      "C11",
      28066470402.05935,
-     28066760300.0,
-     0.0010328870790653382
+     28066470405.0,
+     1.0477451911507667e-08
     ],
     [
      "C15",
      1685129426.661913,
-     1685115444.8,
-     0.000829727242493183
+     1685129426.7,
+     2.2601901663708873e-09
     ],
     [
      "C16",
      -814245060.2405739,
-     -812433491.75,
-     0.2229805281256591
+     -814245048.23,
+     1.4750564206797024e-06
     ],
     [
      "C22",
      735266434.4863179,
-     733597259.88,
-     0.2275328300150572
+     735266434.95,
+     6.306314998782022e-08
     ],
     [
      "C23",
      56821803.09670355,
-     56715084.438,
-     0.18816626962834515
+     56821803.289,
+     3.3842017366412357e-07
     ],
     [
      "C24",
      -103267420.5783487,
-     -102888164.11,
-     0.3686103952085542
+     -103267420.75,
+     1.6622019076443134e-07
     ],
     [
      "C33",
      431659795.5901607,
-     430582178.19,
-     0.250269856660258
+     431659796.73,
+     2.6405963682680686e-07
     ],
     [
      "C34",
      -182967463.11489826,
-     -181724011.3,
-     0.6842528986692318
+     -182967465.06,
+     1.0630861269998043e-06
     ],
     [
      "C44",
      2455438786.8511496,
-     2446991039.3,
-     0.3452300157815853
+     2455438789.7,
+     1.1602204307411006e-07
     ],
     [
      "C55",
      35194436782.10557,
-     35194070217.0,
-     0.0010415536006712519
+     35194436783.0,
+     2.541401851053721e-09
     ],
     [
      "C56",
      -5538696454.985431,
-     -5538629748.6,
-     0.0012043842693618828
+     -5538696455.5,
+     9.290440208557811e-09
     ],
     [
      "C66",
      70021972868.40881,
-     70023604205.0,
-     0.0023296952644863127
+     70021972871.0,
+     3.7005334428539856e-09
     ]
    ],
-   "max_pct": 0.6842528986692318,
+   "max_pct": 1.4750564206797024e-06,
    "n_small": 9,
    "kind": "vabs",
-   "label": "iea_s10.sg.K",
+   "label": "iea_s10_coarse.sg.K",
    "key": "const_law",
    "ref_s": null
   }
+ ],
+ "const_law": [
+  [
+   28066470402.05935,
+   0.0,
+   0.0,
+   0.0,
+   1685129426.661913,
+   -814245060.2405739
+  ],
+  [
+   0.0,
+   735266434.4863179,
+   56821803.09670355,
+   -103267420.5783487,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   56821803.09670355,
+   431659795.5901607,
+   -182967463.11489826,
+   0.0,
+   0.0
+  ],
+  [
+   0.0,
+   -103267420.5783487,
+   -182967463.11489826,
+   2455438786.8511496,
+   0.0,
+   0.0
+  ],
+  [
+   1685129426.6685493,
+   0.0,
+   0.0,
+   0.0,
+   35194436782.10557,
+   -5538696454.985431
+  ],
+  [
+   -814245060.3240786,
+   0.0,
+   0.0,
+   0.0,
+   -5538696455.011388,
+   70021972868.40881
+  ]
  ],
  "solvers": [],
  "n_load_cases": 6,
@@ -146,6 +196,6 @@
  "inputs": [
   "airfoil_section.yaml",
   "airfoil_section_loads.txt",
-  "iea_s10.sg.K"
+  "iea_s10_coarse.sg.K"
  ]
 }

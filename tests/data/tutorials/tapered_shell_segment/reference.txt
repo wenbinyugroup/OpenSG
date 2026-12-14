@@ -1,0 +1,5 @@
+BAR-URC shell segment 11 (span z 37.93 to 41.38 m), node and element numbers from 1, from OpenSG FEniCSx
+examples/data/Shell_3D_Taper/BAR_URC_numEl_52_segment_11.yaml (https://github.com/wenbinyugroup/OpenSG-FEniCSx).
+The solid model it is compared with, its two end faces and the OpenSG FEniCSx 6x6 of the solid segment are in
+tests/data/tutorials/tapered_segment (tapered_segment.yaml, tapered_segment_left.yaml, tapered_segment_right.yaml,
+fenicsx_segment_10.txt). Page: docs/tutorials/tapered_shell_segment.ipynb, made by docs/scripts/tapered_shell_tutorial.py.

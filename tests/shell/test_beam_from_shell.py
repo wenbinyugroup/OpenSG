@@ -36,8 +36,6 @@ def marks(c):
         The marks of the case.
     """
     out = [pytest.mark.slow] if c["slow"] else []
-    if c["case"] in APERIODIC:
-        out.append(pytest.mark.xfail(raises=NotImplementedError, strict=True, reason=APERIODIC_REASON))
     return out
 
 

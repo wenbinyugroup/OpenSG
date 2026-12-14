@@ -41,7 +41,7 @@
    "benchmark": [
     {
      "kind": "dat",
-     "file": "yaml/get_beam_props_from_shell/surface_tube_pm45_aperiodic/reference/old.dat",
+     "file": "yaml/get_beam_props_from_shell/surface_tube_pm45_aperiodic/reference/periodic.dat",
      "key": "const_law",
      "tol": 1e-10
     }
@@ -57,9 +57,10 @@
    "benchmark": [
     {
      "kind": "dat",
-     "file": "yaml/get_beam_props_from_shell/surface_bar_urc_segment12_aperiodic/reference/old.dat",
+     "file": "yaml/get_beam_props_from_shell/surface_bar_urc_segment12_aperiodic/reference/opensg.dat",
      "key": "const_law",
-     "tol": 1e-10
+     "tol": 1e-09,
+     "note": "regression reference of the fixed route: 1e-9 because the thread count changes the round-off of this 2240-element solve by about 1e-10"
     }
    ],
    "slow": true

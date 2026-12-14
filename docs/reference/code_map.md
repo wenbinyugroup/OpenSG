@@ -110,20 +110,20 @@ flowchart LR
 
 ## Shell route
 
-The shell route: the layup SGs of the walls (1-D solid SGs), the wall strips and junctions, the shell system, the solve and the law.
+The shell route: the layup SGs of the walls (1-D solid SGs), the wall strips and junctions, the shell system, the solve and the law. A segment that is not periodic along the beam axis solves its two ends first as short periodic strips (segment_end_strips) and prescribes their fields on the segment, as the solid route does.
 
 ```{mermaid}
 flowchart LR
   e["homo_shell"]
   m0["<b>sg_assembly</b><br/>gamma_l_columns<br/>shell_C_ess<br/>shell_system<br/>shell_system_columns"]
   e --> m0
-  m1["<b>sg_constitutive</b><br/>classical<br/>mass_law<br/>tapered_timoshenko<br/>timoshenko<br/>timoshenko_rhs"]
+  m1["<b>sg_constitutive</b><br/>classical<br/>mass_law<br/>timoshenko<br/>timoshenko_from_blocks<br/>timoshenko_rhs"]
   e --> m1
-  m2["<b>sg_constraints</b><br/>boundary_values<br/>detect_periodicity<br/>dirichlet_lift<br/>lagrange_parts<br/>periodic_remap<br/>reduced_node_map<br/>restore_dirichlet<br/>rigid_link_rows<br/>shell_constraint_rows"]
+  m2["<b>sg_constraints</b><br/>boundary_values<br/>detect_periodicity<br/>dirichlet_lift<br/>expand_columns<br/>lagrange_parts<br/>periodic_remap<br/>reduced_node_map<br/>restore_dirichlet<br/>rigid_link_rows<br/>shell_constraint_rows"]
   e --> m2
-  m3["<b>sg_homo</b><br/>homo_solid<br/>solve_ends"]
+  m3["<b>sg_homo</b><br/>end_field<br/>homo_solid<br/>solve_ends"]
   e --> m3
-  m4["<b>sg_mesh</b><br/>is_line_mesh<br/>line_junctions<br/>line_order<br/>line_strip<br/>segment_axis<br/>segment_end_sections<br/>sg_measure<br/>shell_batches<br/>strip_tables<br/>surface_e1<br/>type_groups"]
+  m4["<b>sg_mesh</b><br/>is_line_mesh<br/>line_junctions<br/>line_order<br/>line_strip<br/>segment_axis<br/>segment_end_strips<br/>sg_measure<br/>shell_batches<br/>strip_tables<br/>surface_e1<br/>type_groups"]
   e --> m4
   m5["<b>sg_solvers</b><br/>make_solver"]
   e --> m5

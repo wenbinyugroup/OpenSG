@@ -2,5 +2,8 @@
  "old.dat": {
   "reference": "old aperiodic surface segment route, oml reference, MITC4 on both shear rows of the segment quads, end cross-sections at the line-element MITC setting",
   "segment_length": 3.452931034482809
+ },
+ "opensg.dat": {
+  "reference": "regression reference of the aperiodic route with the end drilling multipliers handed over (2026-12-14), checked on prismatic tubes against the periodic route and on BAR-URC shell segment 11 against the solid segment"
  }
 }

@@ -12,7 +12,7 @@ model of Deo and Yu (2020) and its Reissner-Mindlin form (Bagla et al. 2025a).
 | SG | elements | macroscopic model |
 |---|---|---|
 | cross-section contour | lines of 3 to 5 nodes | beam ($4\times4$, $6\times6$), 3-D solid |
-| segment or cell surface | triangles of 3 and 6 nodes, quadrilaterals of 4, 8 and 9 nodes | beam (periodic segment), 3-D solid |
+| segment or cell surface | triangles of 3 and 6 nodes, quadrilaterals of 4, 8 and 9 nodes | beam (periodic or aperiodic segment), 3-D solid |
 
 A line element is treated as a strip of the wall along $x_1$. The wall elements are those of {doc}`mitc`.
 
@@ -126,6 +126,16 @@ The SG problem of {doc}`basics` holds with $w_s$, $\Gamma_s$ and the wall law in
 with the drilling multipliers solved together with $V$. The constraints are $\langle w_i\rangle = 0$ on the
 translations, the drilling rows and the junction links. The beam adds the first-order step of {doc}`beam` for the
 Timoshenko law.
+
+A segment that is not periodic along the beam axis (a tapered segment, or `aperiodic: 1`) is solved as the solid
+segment of {doc}`beam`: each end is homogenized first and its $V_0$ and $V_1$ are prescribed on the end nodes of the
+segment. Each end is solved as a short periodic strip of the segment's own elements (the end contour extruded along
+$x_1$), so the end fields fit the element rule of the segment (MITC4+, MITC3+, MITC9). The drilling rows of the end
+nodes are not written on the segment: their multipliers $\mu_0$, $\mu_1$ come from the end strips, scaled to the
+segment's units, and act on the inside nodes next to the ends as the two-sided rows of the periodic route do. A
+prismatic segment gives the law of the periodic route on both routes.
+
+Implementation: `sg_homo.homo_shell`, `sg_mesh.segment_end_strips`, `sg_constraints.boundary_values`.
 
 ## Dehomogenization
 

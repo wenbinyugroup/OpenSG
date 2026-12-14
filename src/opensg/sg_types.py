@@ -179,8 +179,10 @@ class Result(dict):
         Thermal law of the beam and plate models (sg_constitutive.thermal_const_law).
     k_eff : numpy.ndarray, shape (3, 3) or None
         Effective conductivity.
+    drill : dict or None
+        Drilling multipliers of a surface shell beam (mu0, mu1 per input node, units L and E of the solve).
     """
-    KEYS = ("const_law", "V0", "V1", "periodicity", "mass", "cte_eff", "beta_eff", "thermal", "k_eff")
+    KEYS = ("const_law", "V0", "V1", "periodicity", "mass", "cte_eff", "beta_eff", "thermal", "k_eff", "drill")
 
     const_law = _key("const_law", "numpy.ndarray, shape (n_h, n_h): effective law")
     V0 = _key("V0", "numpy.ndarray, shape (n_dof, n_e) or None: zeroth-order fluctuation")
