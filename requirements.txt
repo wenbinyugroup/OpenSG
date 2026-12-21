@@ -7,13 +7,13 @@ libigl
 matplotlib
 meshio
 mpi4py
-numba
-numpy
+numba>=0.60
+numpy>=2.0
 psutil
 scipy
 # OpenSG on top: yaml reader, direct solver (PARDISO), cg_amg and the "auto" route
 pyyaml        # OpenSG
-pypardiso     # OpenSG
+pypardiso; platform_machine == 'x86_64' or platform_machine == 'AMD64'   # OpenSG, MKL has no Apple Silicon or ARM build
 pyamg         # OpenSG
 
 # Optional CUDA 12 GPU backend

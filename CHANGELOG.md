@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- Install on macOS and Windows: `environment-cpu.yml` now works on Linux, macOS (Apple Silicon and Intel) and Windows.
+  pypardiso is installed only on x86-64 (MKL has no Apple Silicon build), and Intel Macs take JAX 0.4.38 with flax
+  0.10.4. `numba>=0.60` and `numpy>=2.0` stop pip from falling back to numba 0.56 (no Python 3.11 build) in an
+  environment with an old llvmlite. The installation guide gives the steps and notes per system.
+
 ### Added
 
 - Tapered (aperiodic) shell surface segments for the beam law: `homo_shell` solves each end as a short periodic strip

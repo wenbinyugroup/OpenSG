@@ -45,16 +45,17 @@ OpenSG needs a 64-bit Python 3.11 or newer. No GPU is needed. `pip install "open
 solver and the algebraic-multigrid solver (without them the direct solves use SciPy SuperLU), and
 `pip install "opensg[cuda12]"` runs JAX on an NVIDIA GPU.
 
-For development, install from the source tree with conda:
+From the source tree with conda, the same four commands on Linux, macOS (Apple Silicon and Intel) and Windows
+(Windows: in the Anaconda or Miniforge Prompt):
 
 ```bash
 git clone https://github.com/wenbinyugroup/OpenSG.git
 cd OpenSG
-conda env create -f environment-cpu.yml      # environment.yml on a machine with an NVIDIA GPU (CUDA 12)
+conda env create -f environment-cpu.yml      # environment.yml on Linux with an NVIDIA GPU (CUDA 12)
 conda activate opensg
 ```
 
-This installs OpenSG in editable mode with pytest. Details are in the [installation guide](https://wenbinyugroup.github.io/OpenSG/installation.html).
+This installs OpenSG in editable mode with pytest in a new environment named `opensg`. Install into a new environment: an existing one (an Anaconda base environment, for example) may hold an old numba or llvmlite that blocks the install. Details are in the [installation guide](https://wenbinyugroup.github.io/OpenSG/installation.html).
 
 ## Quick start
 
