@@ -1,6 +1,7 @@
 # GPU environment of OpenSG (NVIDIA, CUDA 12): Python and the dependencies of pyproject.toml ([project] dependencies)
 # with the CUDA 12 build of JAX, then the package itself in editable mode with the dev extra (pytest).
-# JAX falls back to the CPU where it finds no GPU. For a CPU-only machine use environment-cpu.yml.
+# JAX falls back to the CPU where it finds no GPU. Linux only (CUDA). For macOS, Windows or a CPU-only machine use
+# environment-cpu.yml.
 #   conda env create -f environment.yml
 #   conda activate opensg
 # fenics-basix 0.12.0 comes from pip (conda-forge stops at 0.11). The other versions are those of the environment in which every

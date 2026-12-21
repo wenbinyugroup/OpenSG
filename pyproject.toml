@@ -37,8 +37,8 @@ dependencies = [
     "matplotlib",
     "meshio",
     "mpi4py",
-    "numba",
-    "numpy",
+    "numba>=0.60",                                 # floor: else an old llvmlite makes pip fall back to numba 0.56 (no Python 3.11 build)
+    "numpy>=2.0",
     "psutil",
     "scipy",
     # OpenSG on top: the yaml reader
@@ -58,7 +58,7 @@ Changelog = "https://github.com/wenbinyugroup/OpenSG/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 # OpenSG on top: PARDISO direct solver and cg_amg. Without them "direct" falls back to superlu, cg_amg to cg_cheb
 fast = [
-    "pypardiso",                                   # OpenSG
+    "pypardiso; platform_machine == 'x86_64' or platform_machine == 'AMD64'",   # OpenSG, MKL has no Apple Silicon or ARM build
     "pyamg",                                       # OpenSG
 ]
 cuda12 = [
